@@ -1,0 +1,19 @@
+{
+  "name": "MK Captura 360",
+  "short_name": "Captura 360",
+  "description": "Captura 360 da MK Audiovisual: grava o vídeo da plataforma 360, câmera lenta, reverso, moldura e compartilha com o cliente.",
+  "lang": "pt-BR",
+  "id": "/mk-captura-360/",
+  "start_url": "/mk-captura-360/",
+  "scope": "/mk-captura-360/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#101116",
+  "theme_color": "#101116",
+  "icons": [
+    {"src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+    {"src": "icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any"}
+  ]
+}
