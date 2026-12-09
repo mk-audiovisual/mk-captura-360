@@ -186,9 +186,12 @@ details li{font-size:13px;color:#ddd;line-height:1.5}
 <p class="mut" id="shareReady">Gere o vídeo final primeiro.</p>
 <label for="guestName">Nome do convidado</label>
 <input id="guestName" placeholder="Ex.: Maria Silva">
+<label for="whatsNumber">Número do WhatsApp da pessoa (com DDD)</label>
+<input id="whatsNumber" inputmode="tel" placeholder="Ex.: 11999998888">
+<p class="mut">O vídeo vai como anexo: ao tocar em WhatsApp, o celular abre a tela de compartilhar com o vídeo já anexado — é só escolher o WhatsApp e a pessoa. Se o celular não permitir anexar direto, o vídeo é baixado no aparelho e abre a conversa com o número acima para você enviar o anexo. Os vídeos ficam salvos no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai.</p>
 <button class="btn big sharebtn" id="btnQR" disabled>🔳 QR Code</button>
 <button class="btn big sharebtn" id="btnWhats" disabled>💬 WhatsApp</button>
-<button class="btn big sharebtn" id="btnShare" disabled>📤 Compartilhar (AirDrop / apps)</button>
+<button class="btn big sharebtn" id="btnShare" disabled>📤 Compartilhar (WhatsApp / apps)</button>
 <button class="btn big sharebtn" id="btnDownload" disabled>⬇ Baixar vídeo</button>
 <label for="hostedLink">Link do vídeo hospedado (opcional — o QR Code agora aponta para a pasta do evento no Drive)</label>
 <input id="hostedLink" placeholder="Ex.: https://drive.google.com/...">
@@ -482,9 +485,15 @@ function loadQR(){
   return new Promise(function(resolve){
     if(window.QRCode){ resolve(true); return; }
     var s = document.createElement("script");
-    s.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+    s.src = "qrcode.min.js";
     s.onload = function(){ resolve(true); };
-    s.onerror = function(){ resolve(false); };
+    s.onerror = function(){
+      var s2 = document.createElement("script");
+      s2.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+      s2.onload = function(){ resolve(true); };
+      s2.onerror = function(){ resolve(false); };
+      document.head.appendChild(s2);
+    };
     document.head.appendChild(s);
   });
 }
@@ -905,6 +914,8 @@ $("btnDownload").addEventListener("click", function(){
   var a = document.createElement("a");
   a.href = finalURL; a.download = finalBlob.type === "image/gif" ? "gif-360-mk-audiovisual.gif" : "video-360-mk-audiovisual.webm"; a.click();
 });
+function shareBtnLabel(){ return isIOS() ? "📤 Compartilhar (AirDrop / apps)" : "📤 Compartilhar (WhatsApp / apps)"; }
+if(isIOS()){ var _bs = $("btnShare"); if(_bs) _bs.textContent = shareBtnLabel(); }
 $("btnShare").addEventListener("click", async function(){
   if(!finalBlob) return;
   var isGif = finalBlob.type === "image/gif";
@@ -921,21 +932,40 @@ $("btnShare").addEventListener("click", async function(){
   }catch(e){}
   alert("Este navegador não permite compartilhar o arquivo direto. Use Baixar e envie pelo WhatsApp, ou use o botão do WhatsApp abaixo.");
 });
+function onlyDigits(s){ return String(s || "").replace(/\D/g, ""); }
+async function sendVideoWhatsApp(blob, name){
+  var file = new File([blob], name, {type: blob.type || "video/webm"});
+  if(navigator.canShare && navigator.canShare({files:[file]})){
+    await navigator.share({files:[file], title:"Vídeo 360 — MK Audiovisual", text:"Seu vídeo da Plataforma 360 — MK Audiovisual"});
+    return;
+  }
+  var num = onlyDigits(($("whatsNumber") ? $("whatsNumber").value : "") || "");
+  var waNum = num ? ((num.length > 11 && num.indexOf("55") === 0) ? num : "55" + num) : "";
+  downloadBlob(blob, name);
+  var msg = "Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 Baixei o vídeo no celular, estou te enviando o anexo por aqui.";
+  window.open(waNum ? "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg) : "https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+  alert("Este celular não permite anexar o vídeo direto. O vídeo foi baixado no aparelho: na conversa do WhatsApp, toque no anexo e envie o vídeo que acabou de baixar.");
+}
 $("btnWhats").addEventListener("click", function(){
-  var txt = encodeURIComponent("Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 Baixei o vídeo, estou te enviando por aqui.");
-  window.open("https://wa.me/?text=" + txt, "_blank");
+  if(!finalBlob) return;
+  var isGif = finalBlob.type === "image/gif";
+  sendVideoWhatsApp(finalBlob, isGif ? "video-360-mk-audiovisual.gif" : "video-360-mk-audiovisual.webm").catch(function(){ alert("Compartilhamento cancelado. Tente de novo quando quiser."); });
 });
 $("btnQR").addEventListener("click", async function(){
   var link = ($("hostedLink").value || "").trim();
   var ev = currentEventId ? await idbGet("events", currentEventId) : null;
-  var target = (ev && ev.driveLink) || link || location.href;
+  var target = (ev && ev.driveLink) || link;
+  if(!target){
+    alert("A pasta do evento ainda não foi criada no Drive, então o QR não tem para onde apontar.\n\nConecte o Google Drive nas Configurações e toque em \"Enviar pro Drive\" na Galeria: a pasta do evento é criada dentro de \"Plataforma 360\" e o QR passa a apontar para ela.");
+    return;
+  }
   var ok = await loadQR();
   var box = $("qrBox"); box.innerHTML = "";
   if(ok && window.QRCode){
     var div = document.createElement("div"); div.className = "qr"; box.appendChild(div);
     new QRCode(div, {text: target, width: 180, height: 180});
     var p = document.createElement("p"); p.className = "mut";
-    p.textContent = (ev && ev.driveLink) ? "QR Code da pasta do evento no Drive (dentro de \"Plataforma 360\"). O cliente aponta a câmera e baixa todos os vídeos." : link ? "QR Code do link do vídeo hospedado. Aponte a câmera do celular para abrir." : "QR Code desta página do aplicativo. A pasta do evento ainda não foi criada no Drive: conecte o Drive nas Configurações para o QR apontar para a pasta do evento.";
+    p.textContent = (ev && ev.driveLink) ? "QR Code da pasta do evento no Drive (dentro de \"Plataforma 360\"). O cliente aponta a câmera e baixa todos os vídeos." : "QR Code do link do vídeo hospedado. Aponte a câmera do celular para abrir.";
     box.appendChild(p);
     $("qrNote").textContent = "Link do QR: " + target;
   } else {
@@ -1094,7 +1124,7 @@ async function renderVideos(){
       '<p class="mut" style="margin:0">' + when + (v.driveLink ? ' • <a href="' + esc(v.driveLink) + '" target="_blank" style="color:#f0b429">Ver no Drive</a>' : "") + '</p>' +
       '<div class="vid-actions">' +
       '<button class="btn sec" data-act="dl" data-vid="' + v.id + '">⬇ Baixar</button>' +
-      '<button class="btn sec" data-act="share" data-vid="' + v.id + '">📤 Compartilhar (AirDrop / apps)</button>' +
+      '<button class="btn sec" data-act="share" data-vid="' + v.id + '">' + shareBtnLabel() + '</button>' +
       '<button class="btn sec" data-act="whats" data-vid="' + v.id + '">💬 WhatsApp</button>' +
       '<button class="btn sec" data-act="qr" data-vid="' + v.id + '">🔳 QR Code</button>' +
       '</div><div class="vid-qr" style="margin-top:8px"></div>';
@@ -1113,13 +1143,14 @@ async function videoAction(act, vid, btn){
     catch(e){ alert("Compartilhamento cancelado ou não permitido. Use Baixar."); }
   }
   else if(act === "whats"){
-    var txt = encodeURIComponent("Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 " + (v.driveLink ? "Link do vídeo: " + v.driveLink : "Baixei o vídeo, estou te enviando por aqui."));
-    window.open("https://wa.me/?text=" + txt, "_blank");
+    try{ await sendVideoWhatsApp(v.blob, name); }
+    catch(e){ alert("Compartilhamento cancelado. Tente de novo quando quiser."); }
   }
   else if(act === "qr"){
     var box = btn.closest(".vid-item").querySelector(".vid-qr");
-    var target = v.driveLink || v.hostedLink || location.href;
-    showQR(box, target, v.driveLink ? "QR Code do vídeo no Drive. Aponte a câmera do celular." : "QR Code desta página. Para o cliente abrir o vídeo pelo QR, envie este vídeo pro Drive primeiro (botão no evento) e gere o QR de novo.");
+    var target = v.driveLink || v.hostedLink;
+    if(!target){ alert("Este vídeo ainda não está no Drive. Toque em \"Enviar pro Drive\" no evento para gerar o link e o QR dele."); return; }
+    showQR(box, target, v.driveLink ? "QR Code do vídeo no Drive. Aponte a câmera do celular." : "QR Code do link do vídeo hospedado. Aponte a câmera do celular.");
   }
 }
 async function ensureEvent(){
@@ -1203,8 +1234,8 @@ $("btnShareEvent").addEventListener("click", async function(){
 $("btnQREvent").addEventListener("click", async function(){
   if(!currentEventId) return;
   var ev = await idbGet("events", currentEventId);
-  var target = ev.driveLink || location.href;
-  showQR($("evQRBox"), target, ev.driveLink ? "QR Code da pasta do evento no Drive. O cliente aponta a câmera e baixa todos os vídeos." : "QR Code desta página. Para o cliente baixar todos os vídeos pelo QR, envie o evento pro Drive primeiro.");
+  if(!ev.driveLink){ alert("A pasta do evento ainda não foi criada no Drive, então o QR não tem para onde apontar.\n\nConecte o Google Drive nas Configurações e toque em \"Enviar pro Drive\": a pasta do evento é criada dentro de \"Plataforma 360\" e o QR passa a apontar para ela."); return; }
+  showQR($("evQRBox"), ev.driveLink, "QR Code da pasta do evento no Drive. O cliente aponta a câmera e baixa todos os vídeos.");
 });
 
 /* ================= Google Drive ================= */
@@ -1283,8 +1314,8 @@ async function ensureEventFolder(ev){
   else {
     var folder = await driveApi("/drive/v3/files", "POST", {name: folderName, mimeType: "application/vnd.google-apps.folder", parents: [rootId]});
     folderId = folder.id;
-    try{ await driveApi("/drive/v3/files/" + folderId + "/permissions", "POST", {role:"reader", type:"anyone"}); }catch(e){}
   }
+  try{ await driveApi("/drive/v3/files/" + folderId + "/permissions", "POST", {role:"reader", type:"anyone"}); }catch(e){}
   ev.driveFolderId = folderId;
   ev.driveLink = "https://drive.google.com/drive/folders/" + folderId;
   ev.driveFolderPending = false;
