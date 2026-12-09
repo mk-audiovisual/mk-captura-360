@@ -123,6 +123,31 @@ details li{font-size:13px;color:#ddd;line-height:1.5}
 <span class="chip" data-fx="boomerang">Boomerang</span>
 <span class="chip" data-fx="gif">GIF</span>
 </div>
+<h3>Aplicar efeito em:</h3>
+<div id="fxScopeRow">
+<span class="chip on" data-scope="all">Todo o vídeo</span>
+<span class="chip" data-scope="start">Só no começo</span>
+<span class="chip" data-scope="middle">Só no meio</span>
+<span class="chip" data-scope="end">Só no final</span>
+</div>
+<h3>Tempo de gravação</h3>
+<div id="durRow">
+<span class="chip on" data-dur="5">5 segundos</span>
+<span class="chip" data-dur="10">10 segundos</span>
+<span class="chip" data-dur="15">15 segundos</span>
+</div>
+<p class="mut" id="finalDurInfo">Tempo do vídeo final: ~5 segundos.</p>
+<h3>Moldura da Mayara</h3>
+<p class="mut">Use o PNG que a Mayara criou no aplicativo da MK (720×1280, meio transparente).</p>
+<button class="btn sec" id="btnCustomFrame">🖼 Usar moldura PNG da Mayara</button>
+<input id="customFrameFile" type="file" accept="image/png,image/*" style="display:none">
+<img id="customFramePreview" alt="Prévia da moldura PNG" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px">
+<p class="mut" id="customFrameInfo">Moldura atual: tema escolhido nas Configurações.</p>
+<button class="btn ghost" id="btnRemoveCustomFrame" style="display:none">✕ Remover moldura PNG e voltar ao tema</button>
+<h3>Música de fundo</h3>
+<button class="btn sec" id="btnMusicCap">🎵 Escolher música de fundo</button>
+<input id="musicFileCap" type="file" accept="audio/*" style="display:none">
+<p class="mut" id="musicNameCap">Sem música — o vídeo final sai sem áudio de fundo.</p>
 <button class="btn big" id="btnGoPreview" style="margin-top:16px">Ver prévia →</button>
 </section>
 
@@ -146,6 +171,7 @@ details li{font-size:13px;color:#ddd;line-height:1.5}
 <section class="screen" id="screen-share">
 <div class="backrow"><button class="back" id="btnBackPreview">← Voltar</button></div>
 <h2>Compartilhar</h2>
+<p class="mut" id="shareReady">Gere o vídeo final primeiro.</p>
 <label for="guestName">Nome do convidado</label>
 <input id="guestName" placeholder="Ex.: Maria Silva">
 <button class="btn big sharebtn" id="btnQR" disabled>🔳 QR Code</button>
@@ -213,6 +239,12 @@ details li{font-size:13px;color:#ddd;line-height:1.5}
 <input id="bottomText" value="PLATAFORMA 360">
 <label><input type="checkbox" id="chkFrame" checked style="width:auto"> Aplicar a moldura no vídeo final</label>
 <label><input type="checkbox" id="chkSparkles" style="width:auto"> Brilhos animados na moldura</label>
+<label>Moldura PNG da Mayara (criada no aplicativo da MK)</label>
+<button class="btn sec" id="btnCustomFrameSet">🖼 Usar moldura PNG da Mayara</button>
+<input id="customFrameFileSet" type="file" accept="image/png,image/*" style="display:none">
+<img id="customFramePreviewSet" alt="Prévia da moldura PNG" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px">
+<p class="mut" id="customFrameInfoSet">Moldura atual: tema escolhido nas Configurações.</p>
+<button class="btn ghost" id="btnRemoveCustomFrameSet" style="display:none">✕ Remover moldura PNG e voltar ao tema</button>
 <label for="filterSel">Filtro do vídeo final</label>
 <select id="filterSel">
 <option value="normal">Normal — sem filtro</option>
@@ -225,7 +257,7 @@ details li{font-size:13px;color:#ddd;line-height:1.5}
 
 <div class="setcard">
 <h3>Gravação</h3>
-<label><input type="checkbox" id="chkCountdown" checked style="width:auto"> Contagem regressiva 3-2-1 com som antes de gravar</label>
+<p class="mut">⏱ Contagem regressiva 3-2-1 com som: sempre ativa antes de gravar.</p>
 <label><input type="checkbox" id="chkMotion" style="width:auto"> Iniciar sozinho quando alguém se mexer na frente da câmera</label>
 <label><input type="checkbox" id="chkLiveFrame" checked style="width:auto"> Mostrar a moldura na prévia</label>
 <label for="musicFile">Música de fundo (opcional)</label>
@@ -261,6 +293,9 @@ details li{font-size:13px;color:#ddd;line-height:1.5}
 <li>O envio para o Drive precisa <b>autorizar o Google uma vez por aparelho</b>. O envio pode demorar com internet móvel: cada vídeo sobe um por vez.</li>
 <li>O <b>AirDrop só aparece no iPhone</b>, na tela de compartilhar do sistema. No Android aparecem WhatsApp, Drive, e-mail e os outros aplicativos.</li>
 <li>O <b>GIF</b> sai em 360×640, até 3 segundos, sem som.</li>
+<li>A <b>moldura PNG da Mayara</b> fica salva neste aparelho; para usar em outro celular, escolha o arquivo PNG de novo.</li>
+<li>O <b>efeito em parte do vídeo</b> (começo/meio/fim) vale para câmera lenta, reverso e boomerang; no GIF não muda nada.</li>
+<li>O <b>tempo do vídeo final</b> depende do efeito: câmera lenta e boomerang dobram o tempo; reverso mantém; GIF tem no máximo 3 segundos.</li>
 <li>Não há <b>estabilização</b> de imagem nem remoção de fundo por IA, e não há impressão de fotos: este aplicativo só faz vídeo.</li>
 <li>A <b>música de fundo</b> pode não entrar no vídeo final em alguns celulares — nesse caso o vídeo sai sem música e o original com áudio continua guardado.</li>
 <li>O <b>início por movimento</b> pode disparar se a luz mudar ou alguém passar atrás.</li>
@@ -292,6 +327,8 @@ var $ = function(id){ return document.getElementById(id); };
 var stream = null, rec = null, chunks = [], origBlob = null, origURL = null;
 var finalBlob = null, finalURL = null, recStart = 0, recTimer = null;
 var facing = "environment", fx = "normal";
+var customFrameImg = null, customFrameName = "";
+var fxScope = "all", recSeconds = 5, recAutoStop = null;
 var filterSel = "normal", musicBlob = null, musicURL = null, musicEl = null;
 var motionPrev = null, motionHits = 0, motionCooldownUntil = 0;
 var motionCanvas = document.createElement("canvas"); motionCanvas.width = 48; motionCanvas.height = 36;
@@ -310,6 +347,11 @@ function fmt(s){ s=Math.floor(s); return String(Math.floor(s/60)).padStart(2,"0"
 function setProg(p, txt){ $("progBar").style.width = Math.max(0, Math.min(100, p)) + "%"; if(txt) $("progText").textContent = txt; }
 function drawFrame(ctx, W, H, elapsed){
   if(!$("chkFrame").checked) return;
+  if(customFrameImg){
+    try{ ctx.drawImage(customFrameImg, 0, 0, W, H); }catch(e){}
+    drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280)));
+    return;
+  }
   var t = THEMES[$("themeSel").value] || THEMES.ouro;
   var sc = H/1280;
   var bh = Math.round(190*sc);
@@ -452,7 +494,7 @@ function showOverlay(num, sub){
 function hideOverlay(){ $("countOverlay").style.display = "none"; }
 function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 async function countdownAndRecord(){
-  if($("chkCountdown") && $("chkCountdown").checked){
+  {
     showOverlay("📸", "Prepare-se...");
     await wait(700);
     for(var n=3; n>=1; n--){ showOverlay(String(n), "Prepare-se..."); beep(880, 180); await wait(700); }
@@ -510,29 +552,107 @@ function startRecording(){
   };
   rec.start(250);
   recStart = Date.now();
-  recTimer = setInterval(function(){ $("recTime").textContent = fmt((Date.now()-recStart)/1000); }, 500);
+  recTimer = setInterval(function(){ $("recTime").textContent = fmt((Date.now()-recStart)/1000) + " / " + fmt(recSeconds); }, 500);
+  if(recAutoStop) clearTimeout(recAutoStop);
+  recAutoStop = setTimeout(function(){ stopRecording(); }, recSeconds*1000);
   $("btnRec").disabled = true; $("btnStopRec").disabled = false;
   $("camStatus").textContent = "Gravando... toque em Parar quando a volta terminar.";
 }
-$("btnRec").addEventListener("click", function(){ countdownAndRecord(); });
-$("btnStopRec").addEventListener("click", function(){
+function stopRecording(){
+  if(recAutoStop){ clearTimeout(recAutoStop); recAutoStop = null; }
   if(rec && rec.state !== "inactive"){ rec.stop(); }
   if(recTimer) clearInterval(recTimer);
   $("recTime").textContent = "00:00";
-});
+}
+$("btnRec").addEventListener("click", function(){ countdownAndRecord(); });
+$("btnStopRec").addEventListener("click", function(){ stopRecording(); });
 $("filterSel").addEventListener("change", function(){ filterSel = this.value; });
-$("musicFile").addEventListener("change", function(){
-  var f = this.files && this.files[0];
-  if(!f){ musicBlob = null; musicURL = null; musicEl = null; $("musicInfo").textContent = "Nenhuma música escolhida."; return; }
+function setMusicFile(f){
+  if(!f){ musicBlob = null; musicURL = null; musicEl = null; $("musicInfo").textContent = "Nenhuma música escolhida."; $("musicNameCap").textContent = "Sem música — o vídeo final sai sem áudio de fundo."; return; }
   musicBlob = f;
   if(musicURL) URL.revokeObjectURL(musicURL);
   musicURL = URL.createObjectURL(f);
   musicEl = new Audio(musicURL); musicEl.loop = true; musicEl.preload = "auto";
   $("musicInfo").textContent = "Música escolhida: " + f.name + ". Ela será misturada no vídeo final quando o navegador permitir.";
-});
+  $("musicNameCap").textContent = "🎵 Música: " + f.name + " — vai entrar no vídeo final.";
+}
+$("musicFile").addEventListener("change", function(){ setMusicFile(this.files && this.files[0]); });
+$("musicFileCap").addEventListener("change", function(){ setMusicFile(this.files && this.files[0]); });
+$("btnMusicCap").addEventListener("click", function(){ $("musicFileCap").click(); });
 $("chkMotion").addEventListener("change", function(){
   if(this.checked && stream){ motionPrev = null; motionHits = 0; motionTick(); }
 });
+/* ============ Moldura PNG da Mayara + efeito por trecho + duração ============ */
+function updateCustomFrameUI(){
+  var has = !!customFrameImg;
+  var label = has ? ("Moldura atual: PNG da Mayara (" + customFrameName + ").") : "Moldura atual: tema escolhido nas Configurações.";
+  ["customFrameInfo","customFrameInfoSet"].forEach(function(id){ var el = $(id); if(el) el.textContent = label; });
+  ["customFramePreview","customFramePreviewSet"].forEach(function(id){ var el = $(id); if(!el) return; if(has){ el.src = customFrameImg.src; el.style.display = "block"; } else { el.style.display = "none"; } });
+  ["btnRemoveCustomFrame","btnRemoveCustomFrameSet"].forEach(function(id){ var el = $(id); if(el) el.style.display = has ? "inline-block" : "none"; });
+}
+function loadCustomFrameFile(f){
+  if(!f) return;
+  if(f.type && f.type.indexOf("image/") !== 0){ alert("Escolha um arquivo de imagem (PNG da moldura)."); return; }
+  var rd = new FileReader();
+  rd.onload = function(){
+    var im = new Image();
+    im.onload = function(){
+      customFrameImg = im; customFrameName = f.name || "moldura.png";
+      try{ localStorage.setItem("mk360CustomFrame", rd.result); localStorage.setItem("mk360CustomFrameName", customFrameName); }catch(e){}
+      updateCustomFrameUI();
+      alert("Moldura PNG da Mayara aplicada! Ela vai aparecer no vídeo final no lugar do tema.");
+    };
+    im.onerror = function(){ alert("Não consegui abrir esse arquivo de imagem. Tente outro PNG."); };
+    im.src = rd.result;
+  };
+  rd.readAsDataURL(f);
+}
+function removeCustomFrame(){
+  customFrameImg = null; customFrameName = "";
+  try{ localStorage.removeItem("mk360CustomFrame"); localStorage.removeItem("mk360CustomFrameName"); }catch(e){}
+  updateCustomFrameUI();
+}
+function restoreCustomFrame(){
+  try{
+    var data = localStorage.getItem("mk360CustomFrame");
+    if(!data) return;
+    var im = new Image();
+    im.onload = function(){ customFrameImg = im; customFrameName = localStorage.getItem("mk360CustomFrameName") || "moldura.png"; updateCustomFrameUI(); };
+    im.src = data;
+  }catch(e){}
+}
+$("customFrameFile").addEventListener("change", function(){ loadCustomFrameFile(this.files && this.files[0]); this.value = ""; });
+$("customFrameFileSet").addEventListener("change", function(){ loadCustomFrameFile(this.files && this.files[0]); this.value = ""; });
+$("btnCustomFrame").addEventListener("click", function(){ $("customFrameFile").click(); });
+$("btnCustomFrameSet").addEventListener("click", function(){ $("customFrameFileSet").click(); });
+$("btnRemoveCustomFrame").addEventListener("click", removeCustomFrame);
+$("btnRemoveCustomFrameSet").addEventListener("click", removeCustomFrame);
+function estimateFinalSeconds(){
+  if(fx === "gif") return Math.min(recSeconds, 3);
+  if(fx === "slow" || fx === "boomerang") return recSeconds * 2;
+  return recSeconds;
+}
+function updateFinalDurInfo(){
+  var el = $("finalDurInfo"); if(!el) return;
+  var s = estimateFinalSeconds();
+  el.textContent = "Tempo do vídeo final: ~" + s + " segundo" + (s === 1 ? "" : "s") + " (gravação de " + recSeconds + "s" + (fx === "slow" ? " × câmera lenta 0,5x" : fx === "boomerang" ? " × boomerang (vai e volta)" : fx === "gif" ? " — GIF tem no máximo 3s" : "") + ").";
+}
+document.querySelectorAll("#fxScopeRow .chip").forEach(function(c){
+  c.addEventListener("click", function(){
+    document.querySelectorAll("#fxScopeRow .chip").forEach(function(x){ x.classList.remove("on"); });
+    c.classList.add("on"); fxScope = c.getAttribute("data-scope"); updateFinalDurInfo();
+  });
+});
+document.querySelectorAll("#durRow .chip").forEach(function(c){
+  c.addEventListener("click", function(){
+    document.querySelectorAll("#durRow .chip").forEach(function(x){ x.classList.remove("on"); });
+    c.classList.add("on"); recSeconds = parseInt(c.getAttribute("data-dur"), 10) || 5; updateFinalDurInfo();
+  });
+});
+document.querySelectorAll("#fxRow .chip").forEach(function(c){
+  c.addEventListener("click", function(){ updateFinalDurInfo(); });
+});
+restoreCustomFrame(); updateCustomFrameUI(); updateFinalDurInfo();
 var galList = [], galIdx = 0, galURLs = [];
 function galShow(i){
   if(!galList.length) return;
@@ -654,9 +774,40 @@ function showFinal(blob, label){
     var fv = $("finalVideo"); fv.src = finalURL; fv.style.display = "block";
   }
   $("finalInfo").textContent = label;
+  var sr = $("shareReady");
+  if(sr){
+    var mold = !$("chkFrame").checked ? "sem moldura" : (customFrameImg ? "com a moldura PNG da Mayara" : "com a moldura do tema");
+    var mus = musicEl ? ("com música" + (musicBlob ? " (" + musicBlob.name + ")" : "")) : "sem música";
+    sr.textContent = "✅ Vídeo pronto " + mold + " e " + mus + " — já pode compartilhar com o cliente.";
+  }
   setProg(100, "Pronto!");
   $("btnDownload").disabled = false; $("btnShare").disabled = false; $("btnWhats").disabled = false; $("btnQR").disabled = false; $("btnConfirm").disabled = false;
   saveFinalVideo();
+}
+function effectLabel(){
+  var base = fx === "slow" ? "câmera lenta 0,5x" : fx === "reverse" ? "reverso" : fx === "boomerang" ? "boomerang (vai e volta)" : "normal";
+  if(fxScope === "start") return base + " só no começo";
+  if(fxScope === "middle") return base + " só no meio";
+  if(fxScope === "end") return base + " só no final";
+  return base;
+}
+function buildEffectOrder(imgs, fxName, scope){
+  var n = imgs.length;
+  if(scope === "all"){
+    if(fxName === "boomerang") return imgs.concat(imgs.slice(0,-1).reverse());
+    if(fxName === "reverse") return imgs.slice().reverse();
+    if(fxName === "slow"){ var d = []; imgs.forEach(function(im){ d.push(im); d.push(im); }); return d; }
+    return imgs.slice();
+  }
+  var a = scope === "start" ? 0 : scope === "middle" ? Math.floor(n/3) : Math.floor(2*n/3);
+  var b = scope === "start" ? Math.ceil(n/3) : scope === "middle" ? Math.floor(2*n/3) : n;
+  var seg = imgs.slice(a, b);
+  var out = imgs.slice(0, a);
+  if(fxName === "slow"){ seg.forEach(function(im){ out.push(im); out.push(im); }); }
+  else if(fxName === "reverse"){ out = out.concat(seg.slice().reverse()); }
+  else if(fxName === "boomerang"){ out = out.concat(seg).concat(seg.slice(0,-1).reverse()); }
+  else { out = out.concat(seg); }
+  return out.concat(imgs.slice(b));
 }
 $("btnProcess").addEventListener("click", async function(){
   if(!origBlob){ alert("Grave um vídeo primeiro."); return; }
@@ -674,17 +825,17 @@ $("btnProcess").addEventListener("click", async function(){
       showFinal(finalBlob, "GIF pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 360x640, sem som. Baixe ou compartilhe.");
     } else {
       if(musicEl){ try{ musicEl.currentTime = 0; await musicEl.play(); }catch(e){} }
-      if(fx === "reverse" || fx === "boomerang"){
+      if(fx === "reverse" || fx === "boomerang" || (fxScope !== "all" && fx !== "gif")){
         setProg(10, "Extraindo os quadros... isso pode demorar um pouco.");
         var fr = await extractFrames(src, dur, 10);
-        var order = (fx === "boomerang") ? fr.imgs.concat(fr.imgs.slice(0,-1).reverse()) : fr.imgs.slice().reverse();
+        var order = buildEffectOrder(fr.imgs, fx, fxScope);
         var outDur = order.length * 100;
         finalBlob = await recordCanvas(canvas, null, outDur, function(el){
           var idx = Math.min(order.length-1, Math.floor(el / 100));
           var im = order[idx]; if(!im) return;
           ctx.clearRect(0,0,720,1280); ctx.drawImage(im, 0, 0, 720, 1280);
         });
-        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, WebM, " + (fx==="boomerang" ? "boomerang (vai e volta)" : "reverso") + (musicEl ? ", com música" : "") + ". Assista antes de compartilhar.");
+        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, WebM, " + effectLabel() + (musicEl ? ", com música" : "") + ". Assista antes de compartilhar.");
       } else {
         var rate = (fx === "slow") ? 0.5 : 1;
         var outDur2 = dur * 1000 / rate;
