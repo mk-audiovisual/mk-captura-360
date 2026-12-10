@@ -5,13 +5,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
 <title>Captura 360 — MK Audiovisual</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
 <style>
-:root{--gold:#d4af37;--gold2:#f0b429;--bg:#000;--card:#141414;--txt:#fff;--mut:#bbb;--line:#333}
+:root{--gold:#d4af37;--gold2:#f0b429;--bg:#000;--card:#141414;--txt:#fff;--mut:#bbb;--line:#333;color-scheme:dark}
 *{box-sizing:border-box}
+::placeholder{color:#9a9a9a;opacity:1}
 body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
 .topbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#000;z-index:5}
 .topbar img{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid var(--gold)}
@@ -646,9 +648,17 @@ function drawFrame(ctx, W, H, elapsed){
   ctx.fillStyle = g2; ctx.fillRect(0,H-bh,W,bh);
   ctx.fillStyle = t.grad; ctx.fillRect(0,bh-6,W,6); ctx.fillRect(0,H-bh,W,6);
   ctx.fillStyle = t.text; ctx.textAlign = "center";
+  /* Contorno escuro no texto da moldura: as faixas são gradientes (ex.: ouro
+     #8a6404→#f0b429, princesa #d6336c→#f783ac, neon #0e0e12→#00e5ff) e o texto
+     claro ficava ilegível no meio da faixa (contraste ~1,7–3,4:1). O contorno
+     garante leitura em todos os temas sem mudar as cores do tema. */
+  ctx.lineJoin = "round"; ctx.strokeStyle = "rgba(0,0,0,0.65)";
+  ctx.lineWidth = Math.max(3, Math.round(8*sc));
   ctx.font = "800 " + Math.round(52*sc) + "px sans-serif";
+  ctx.strokeText(($("topText").value||"MK AUDIOVISUAL").toUpperCase(), W/2, bh/2+Math.round(18*sc), W-60*sc);
   ctx.fillText(($("topText").value||"MK AUDIOVISUAL").toUpperCase(), W/2, bh/2+Math.round(18*sc), W-60*sc);
   ctx.font = "700 " + Math.round(38*sc) + "px sans-serif";
+  ctx.strokeText(($("bottomText").value||"PLATAFORMA 360").toUpperCase(), W/2, H-bh/2+Math.round(14*sc), W-60*sc);
   ctx.fillText(($("bottomText").value||"PLATAFORMA 360").toUpperCase(), W/2, H-bh/2+Math.round(14*sc), W-60*sc);
   if(frameImg){
     var iw = Math.round(170*sc), ih = iw * frameImg.height / frameImg.width;
@@ -1978,7 +1988,7 @@ $("btnBackPreview").addEventListener("click", function(){ showScreen("screen-pre
 $("btnBackGallery").addEventListener("click", function(){ showScreen("screen-welcome"); });
 $("btnBackSettings").addEventListener("click", function(){ showScreen("screen-welcome"); });
 $("btnManageEvent").addEventListener("click", function(){ showScreen("screen-settings"); });
-$("btnGalleryEvent").addEventListener("click", function(){ showScreen("screen-settings"); });
+$("btnGalleryEvent").addEventListener("click", function(){ showScreen("screen-gallery"); });
 showScreen("screen-welcome");
 
 </script>
