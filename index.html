@@ -432,6 +432,19 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <div id="shareDriveQR"></div>
 <p class="mut" id="shareDriveNote"></p>
 </div>
+<div class="drivebox" id="sbBox" style="display:none">
+<b>☁ Servidor MK — link por 5 dias</b>
+<p class="mut">Envie o vídeo para o servidor da MK e gere um link com QR Code para o cliente baixar. O link fica válido por 5 dias — depois o servidor apaga sozinho. O vídeo continua salvo neste aparelho.</p>
+<button class="btn" id="btnSbUpload">☁ Enviar para o servidor</button>
+<button class="btn sec" id="btnSbCopy" style="display:none">🔗 Copiar link</button>
+<div class="progress"><i id="sbProgBar" style="width:0%"></i></div>
+<p class="mut" id="sbStatus">Gere o vídeo final primeiro.</p>
+<div id="sbLinkWrap" style="display:none">
+<p><a id="sbLink" href="#" target="_blank" style="color:#f0b429;word-break:break-all"></a></p>
+<div id="sbQR"></div>
+<p class="mut" id="sbNote"></p>
+</div>
+</div>
 </section>
 
 <!-- 5. GALERIA -->
@@ -536,6 +549,14 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 </div>
 
 <div class="setcard">
+<h3>☁ Vídeos no servidor (5 dias)</h3>
+<p class="mut">Os vídeos enviados para o servidor da MK ficam com link e QR Code por 5 dias. Ao abrir o aplicativo, os vídeos com mais de 5 dias são apagados do servidor sozinhos. O vídeo continua salvo neste aparelho. Se faltar 1 dia, avise o cliente para baixar logo.</p>
+<button class="btn sec" id="btnSbCleanup">🧹 Verificar e apagar expirados agora</button>
+<p class="mut" id="sbCleanupStatus"></p>
+<div id="sbList" style="margin-top:10px"></div>
+</div>
+
+<div class="setcard">
 <h3>Instalar o Captura 360</h3>
 <p class="mut" id="installStatusSettings">Abra este link no Chrome do celular para instalar o Captura 360.</p>
 <button class="btn" id="btnInstallSettings" style="display:none">⬇ Instalar aplicativo Captura 360</button>
@@ -552,6 +573,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <li>Os vídeos ficam salvos <b>neste aparelho</b>, dentro do evento, até você enviar para o Drive ou baixar. Se apagar os dados do navegador, os vídeos somem.</li>
 <li>A pasta "Plataforma 360" é procurada e criada pelo próprio aplicativo; uma pasta com o mesmo nome criada fora dele não é encontrada (limite da permissão do Google).</li>
 <li>O envio para o Drive precisa <b>autorizar o Google uma vez por aparelho</b>. O envio pode demorar com internet móvel: cada vídeo sobe um por vez.</li>
+<li>O envio para o <b>servidor MK</b> deixa o vídeo com link e QR por <b>5 dias</b> — depois o servidor apaga sozinho. O vídeo continua salvo neste aparelho. O plano grátis do servidor tem 1 GB: se muitos vídeos ficarem lá ao mesmo tempo, pode acabar o espaço — os mais antigos precisam sair antes do prazo.</li>
 <li>O <b>AirDrop só aparece no iPhone</b>, na tela de compartilhar do sistema. No Android aparecem WhatsApp, Drive, e-mail e os outros aplicativos.</li>
 <li>O <b>GIF</b> sai em 360×640, até 3 segundos, sem som.</li>
 <li>A <b>moldura PNG da Mayara</b> fica salva neste aparelho; para usar em outro celular, escolha o arquivo PNG de novo.</li>
@@ -587,6 +609,7 @@ var frameImg = null;
 var $ = function(id){ return document.getElementById(id); };
 var stream = null, rec = null, chunks = [], origBlob = null, origURL = null;
 var finalBlob = null, finalURL = null, recStart = 0, recTimer = null;
+var lastSavedVideo = null; /* último vídeo salvo na pasta do evento (para o envio ao servidor) */
 var facing = "environment", fxList = [];
 function hasFx(n){ return fxList.indexOf(n) >= 0; }
 var customFrameImg = null, customFrameName = "";
@@ -1058,7 +1081,7 @@ function showFinal(blob, label){
   }
   setProg(100, "Pronto!");
   $("btnDownload").disabled = false; $("btnShare").disabled = false; $("btnWhats").disabled = false; $("btnQR").disabled = false; $("btnConfirm").disabled = false;
-  saveFinalVideo().then(function(){ updateShareDriveBox(); });
+  saveFinalVideo().then(function(rec){ lastSavedVideo = rec || null; updateShareDriveBox(); updateSbBox(); });
 }
 function effectLabel(){
   var parts = [];
@@ -1347,15 +1370,26 @@ async function renderVideos(){
     var d = document.createElement("div"); d.className = "vid-item";
     var dt = new Date(v.createdAt); var when = dt.toLocaleDateString("pt-BR") + " " + dt.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"});
     var url = URL.createObjectURL(v.blob);
+    var sbDias = sbDiasRestantes(v);
+    var sbLine = "";
+    if(v.sbLink){
+      if(sbDias === null || sbDias <= 0) sbLine = '<span style="color:#ff8a8a">☁ Link expirado no servidor</span>';
+      else if(sbDias <= 1) sbLine = '<span style="color:#ff8a8a">☁ No servidor • ⚠ expira ' + (sbDias === 1 ? "amanhã" : "hoje") + '</span>';
+      else sbLine = '<span style="color:#f0b429">☁ No servidor • restam ' + sbDias + ' dia(s)</span>';
+    }
     d.innerHTML = '<video src="' + url + '" playsinline controls></video>' +
       '<p style="margin:8px 0 2px"><b>' + esc(v.name) + '</b>' + (v.guest ? ' <span class="tag">👤 ' + esc(v.guest) + '</span>' : '') + ' <span class="tag">' + esc(v.fxLabel || "Normal") + '</span> <span class="tag">' + (v.blob.size/1048576).toFixed(1) + ' MB</span></p>' +
-      '<p class="mut" style="margin:0">' + when + (v.driveLink ? ' • <a href="' + esc(v.driveLink) + '" target="_blank" style="color:#f0b429">Ver no Drive</a>' : "") + '</p>' +
+      '<p class="mut" style="margin:0">' + when + (v.driveLink ? ' • <a href="' + esc(v.driveLink) + '" target="_blank" style="color:#f0b429">Ver no Drive</a>' : "") + (sbLine ? ' • ' + sbLine : "") + '</p>' +
       '<div class="vid-actions">' +
       '<button class="btn sec" data-act="dl" data-vid="' + v.id + '">⬇ Baixar</button>' +
       '<button class="btn sec" data-act="share" data-vid="' + v.id + '">' + shareBtnLabel() + '</button>' +
       '<button class="btn sec" data-act="whats" data-vid="' + v.id + '">💬 WhatsApp</button>' +
       '<button class="btn sec" data-act="qr" data-vid="' + v.id + '">🔳 QR Code</button>' +
-      '</div><div class="vid-qr" style="margin-top:8px"></div>';
+      (v.sbLink
+        ? '<button class="btn sec" data-act="sbcopy" data-vid="' + v.id + '">🔗 Copiar link</button>' +
+          '<button class="btn sec" data-act="sbqr" data-vid="' + v.id + '">🔳 QR servidor</button>'
+        : '<button class="btn sec" data-act="sbupload" data-vid="' + v.id + '">☁ Enviar p/ servidor</button>') +
+      '</div><div class="vid-qr" style="margin-top:8px"></div><div class="vid-sbqr" style="margin-top:8px"></div>';
     list.appendChild(d);
   });
   list.querySelectorAll("[data-act]").forEach(function(b){
@@ -1380,6 +1414,13 @@ async function videoAction(act, vid, btn){
     if(!target){ alert("Este vídeo ainda não está no Drive. Toque em \"Enviar pro Drive\" no evento para gerar o link e o QR dele."); return; }
     showQR(box, target, v.driveLink ? "QR Code do vídeo no Drive. Aponte a câmera do celular." : "QR Code do link do vídeo hospedado. Aponte a câmera do celular.");
   }
+  else if(act === "sbupload"){ sbEnviarVideo(v, btn); }
+  else if(act === "sbcopy"){ copiarTexto(v.sbLink); }
+  else if(act === "sbqr"){
+    var box2 = btn.closest(".vid-item").querySelector(".vid-sbqr");
+    if(!v.sbLink){ alert("Este vídeo ainda não foi enviado para o servidor. Toque em \"☁ Enviar p/ servidor\"."); return; }
+    showQR(box2, v.sbLink, "QR Code do vídeo no servidor (válido por 5 dias). Aponte a câmera do celular.");
+  }
 }
 async function ensureEvent(){
   if(currentEventId) return currentEventId;
@@ -1400,9 +1441,11 @@ async function saveFinalVideo(){
     var guest = ($("guestName").value || "").trim().replace(/[^a-zA-Z0-9À-ÿ]+/g, "-").replace(/^-+|-+$/g, "");
     var ext = finalBlob.type === "image/gif" ? ".gif" : ".webm";
     var name = "video-360-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ext;
-    await idbPut("videos", {id: uid(), eventId: evId, name: name, blob: finalBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), driveLink: ""});
+    var rec = {id: uid(), eventId: evId, name: name, blob: finalBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), driveLink: "", sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
+    await idbPut("videos", rec);
     $("finalInfo").textContent += " Salvo na pasta do evento \"" + ev.name + "\".";
     await renderVideos();
+    return rec;
   }catch(e){ alert("O vídeo final ficou pronto, mas não consegui salvar na pasta do evento: " + e.message); }
 }
 $("btnCreateEvent").addEventListener("click", async function(){
@@ -1594,7 +1637,250 @@ $("btnDriveUpload").addEventListener("click", async function(){
     alert("Não consegui enviar para o Drive: " + e.message + "\nVerifique a internet e se a conta do Google autorizou o acesso.");
   }
 });
+
+/* ================= Servidor Supabase — vídeos 360 (5 dias) =================
+   Caminho a mais, não substitui o Google Drive. O vídeo fica no celular,
+   sobe para o bucket público "videos-360" no Supabase (projeto central-uso-mk),
+   gera link público + QR Code para o cliente baixar e é apagado do servidor
+   depois de 5 dias. Não cria tabela nova: o prazo usa a data de criação que
+   a API de listagem do Storage devolve (created_at) e a data do envio
+   guardada no próprio vídeo (sbUploadedAt). Usa a mesma chave pública anon
+   (SB_URL/SB_KEY) que a trava de login e o rastreador já usam. */
+var SB360_BUCKET = "videos-360";
+var SB360_DIAS = 5;
+var SB360_MS = SB360_DIAS * 24 * 3600 * 1000;
+var SB360_URL = (typeof SB_URL !== "undefined" && SB_URL) ? SB_URL : "https://pxgseazqbdsiqinrosio.supabase.co";
+function sb360Key(){ return (typeof SB_KEY !== "undefined" && SB_KEY) ? SB_KEY : ""; }
+function sbPublicUrl(path){ return SB360_URL + "/storage/v1/object/public/" + SB360_BUCKET + "/" + path.split("/").map(function(p){ return encodeURIComponent(p); }).join("/"); }
+function sbPathFor(v){ return v.eventId + "/" + v.id + "_" + v.name; }
+function sbExpiraEm(v){ var base = v.sbCreatedAt ? Date.parse(v.sbCreatedAt) : (v.sbUploadedAt || v.createdAt || 0); return base + SB360_MS; }
+function sbDiasRestantes(v){ if(!v.sbLink) return null; return Math.ceil((sbExpiraEm(v) - Date.now()) / 86400000); }
+function sbSetStatus(txt){ var el = $("sbStatus"); if(el) el.textContent = txt; }
+function copiarTexto(txt){
+  if(!txt) return;
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(function(){ alert("Link copiado! Cole no WhatsApp do cliente."); }, function(){ copiarTextoFallback(txt); });
+  } else copiarTextoFallback(txt);
+}
+function copiarTextoFallback(txt){
+  var ta = document.createElement("textarea"); ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); alert("Link copiado! Cole no WhatsApp do cliente."); }catch(e){ alert("Copie o link: " + txt); }
+  document.body.removeChild(ta);
+}
+/* Upload com barra de progresso (fetch não mostra o progresso de envio, por isso XMLHttpRequest). */
+function sbUploadArquivo(path, blob, onProgress){
+  return new Promise(function(resolve, reject){
+    var key = sb360Key();
+    if(!key){ reject(new Error("Servidor não configurado neste aparelho.")); return; }
+    var xhr = new XMLHttpRequest();
+    var parts = path.split("/").map(function(p){ return encodeURIComponent(p); });
+    xhr.open("POST", SB360_URL + "/storage/v1/object/" + SB360_BUCKET + "/" + parts.join("/"));
+    xhr.setRequestHeader("apikey", key);
+    xhr.setRequestHeader("Authorization", "Bearer " + key);
+    xhr.setRequestHeader("Content-Type", blob.type || "video/webm");
+    xhr.setRequestHeader("x-upsert", "true");
+    xhr.timeout = 180000; /* 3 minutos: vídeo de 360 no 4G pode demorar */
+    if(xhr.upload && onProgress){
+      xhr.upload.onprogress = function(e){ if(e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+    }
+    xhr.onload = function(){
+      if(xhr.status >= 200 && xhr.status < 300){ resolve(xhr.responseText); return; }
+      var msg = "";
+      try{ var j = JSON.parse(xhr.responseText); msg = j.message || j.error || ""; }catch(e){}
+      reject(new Error("Servidor respondeu " + xhr.status + (msg ? ": " + msg : "")));
+    };
+    xhr.onerror = function(){ reject(new Error("Falha de rede ao enviar. Verifique a internet.")); };
+    xhr.ontimeout = function(){ reject(new Error("O envio demorou demais (3 minutos) e foi cancelado. Tente de novo com internet melhor ou um vídeo mais curto.")); };
+    xhr.send(blob);
+  });
+}
+function sbListarArquivos(prefix){
+  var key = sb360Key();
+  if(!key) return Promise.reject(new Error("Servidor não configurado neste aparelho."));
+  return fetchTimeout(SB360_URL + "/storage/v1/object/list/" + SB360_BUCKET, {
+    method: "POST",
+    headers: {apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json"},
+    body: JSON.stringify({prefix: prefix, limit: 200, offset: 0, sortBy: {column: "created_at", order: "asc"}})
+  }, 15000).then(function(r){
+    if(!r.ok) throw new Error("Servidor respondeu " + r.status);
+    return r.json();
+  });
+}
+function sbApagarArquivo(path){
+  var key = sb360Key();
+  if(!key) return Promise.reject(new Error("Servidor não configurado neste aparelho."));
+  var parts = path.split("/").map(function(p){ return encodeURIComponent(p); });
+  return fetchTimeout(SB360_URL + "/storage/v1/object/" + SB360_BUCKET + "/" + parts.join("/"), {
+    method: "DELETE",
+    headers: {apikey: key, Authorization: "Bearer " + key}
+  }, 15000).then(function(r){ if(!r.ok && r.status !== 404) throw new Error("Servidor respondeu " + r.status); });
+}
+async function sbEnviarVideo(v, btn){
+  if(!v || !v.blob){ alert("Não encontrei o vídeo neste aparelho."); return; }
+  if(typeof navigator !== "undefined" && navigator.onLine === false){ alert("Sem internet. Conecte e tente de novo — o vídeo continua salvo no aparelho."); return; }
+  var path = sbPathFor(v);
+  var oldLabel = btn ? btn.textContent : "";
+  if(btn){ btn.disabled = true; btn.textContent = "☁ Enviando... 0%"; }
+  sbSetStatus("Enviando " + v.name + " para o servidor... 0%");
+  var bar = $("sbProgBar"); if(bar) bar.style.width = "0%";
+  try{
+    await sbUploadArquivo(path, v.blob, function(p){
+      if(btn) btn.textContent = "☁ Enviando... " + p + "%";
+      sbSetStatus("Enviando " + v.name + " para o servidor... " + p + "%");
+      var b2 = $("sbProgBar"); if(b2) b2.style.width = p + "%";
+    });
+    v.sbPath = path;
+    v.sbLink = sbPublicUrl(path);
+    v.sbUploadedAt = Date.now();
+    v.sbCreatedAt = new Date(v.sbUploadedAt).toISOString();
+    await idbPut("videos", v);
+    if(lastSavedVideo && lastSavedVideo.id === v.id) lastSavedVideo = v;
+    sbSetStatus("✅ Enviado! Link válido por 5 dias.");
+    var b3 = $("sbProgBar"); if(b3) b3.style.width = "100%";
+    updateSbBox();
+    await renderVideos(); renderSbList();
+  }catch(e){
+    if(btn){ btn.disabled = false; btn.textContent = oldLabel || "☁ Enviar p/ servidor"; }
+    sbSetStatus("❌ Não consegui enviar: " + (e && e.message ? e.message : e) + " O vídeo continua salvo no aparelho, tente de novo.");
+    alert("Não consegui enviar para o servidor: " + (e && e.message ? e.message : e));
+  }
+}
+async function sbTargetVideo(){
+  if(lastSavedVideo && lastSavedVideo.eventId === currentEventId) return lastSavedVideo;
+  if(!currentEventId) return null;
+  var all = await idbAll("videos");
+  var vids = all.filter(function(v){ return v.eventId === currentEventId; }).sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
+  return vids.length ? vids[0] : null;
+}
+async function updateSbBox(){
+  var box = $("sbBox"); if(!box) return;
+  if(!currentEventId){ box.style.display = "none"; return; }
+  box.style.display = "block";
+  var btn = $("btnSbUpload"), copyBtn = $("btnSbCopy"), linkWrap = $("sbLinkWrap");
+  var v = await sbTargetVideo();
+  if(!v){
+    if(btn) btn.disabled = true;
+    if(copyBtn) copyBtn.style.display = "none";
+    if(linkWrap) linkWrap.style.display = "none";
+    sbSetStatus("Gere o vídeo final primeiro.");
+    return;
+  }
+  if(v.sbLink){
+    if(btn) btn.disabled = false;
+    if(copyBtn) copyBtn.style.display = "";
+    if(linkWrap){
+      linkWrap.style.display = "block";
+      var a = $("sbLink"); a.href = v.sbLink; a.textContent = v.sbLink;
+    }
+    var dias = sbDiasRestantes(v);
+    if(dias === null || dias <= 0) sbSetStatus("⚠ O link deste vídeo expirou no servidor. Envie de novo para gerar um link novo.");
+    else if(dias <= 1) sbSetStatus("✅ Vídeo no servidor — ⚠ expira " + (dias === 1 ? "amanhã" : "hoje") + ". Avise o cliente para baixar logo.");
+    else sbSetStatus("✅ Vídeo no servidor — link válido por mais " + dias + " dia(s).");
+    var bar = $("sbProgBar"); if(bar) bar.style.width = "100%";
+    showQR($("sbQR"), v.sbLink, "QR Code do vídeo no servidor. Aponte a câmera do celular.");
+    var note = $("sbNote");
+    if(note) note.textContent = "Link gerado em " + new Date(v.sbUploadedAt).toLocaleString("pt-BR") + " • expira em " + new Date(sbExpiraEm(v)).toLocaleString("pt-BR") + ". Depois disso o servidor apaga sozinho e o vídeo continua salvo neste aparelho.";
+  } else {
+    if(btn) btn.disabled = false;
+    if(copyBtn) copyBtn.style.display = "none";
+    if(linkWrap) linkWrap.style.display = "none";
+    var q = $("sbQR"); if(q) q.innerHTML = "";
+    var bar2 = $("sbProgBar"); if(bar2) bar2.style.width = "0%";
+    sbSetStatus("Este vídeo ainda não foi enviado para o servidor. Toque em \"Enviar para o servidor\" para gerar o link e o QR por 5 dias.");
+  }
+}
+$("btnSbUpload").addEventListener("click", async function(){
+  var v = await sbTargetVideo();
+  if(!v){ alert("Gere o vídeo final primeiro."); return; }
+  await sbEnviarVideo(v, this);
+});
+$("btnSbCopy").addEventListener("click", async function(){
+  var v = await sbTargetVideo();
+  if(v && v.sbLink) copiarTexto(v.sbLink);
+});
+$("btnSbCleanup").addEventListener("click", async function(){
+  var el = $("sbCleanupStatus");
+  if(el) el.textContent = "Verificando vídeos expirados no servidor...";
+  var n = await limparVideosExpirados();
+  if(el) el.textContent = n > 0 ? ("Pronto! " + n + " vídeo(s) expirado(s) apagado(s) do servidor.") : "Nenhum vídeo expirado no servidor. Tudo certo.";
+  await renderSbList();
+});
+async function renderSbList(){
+  var list = $("sbList"); if(!list) return;
+  try{
+    var all = await idbAll("videos");
+    var evs = await idbAll("events");
+    var byId = {}; evs.forEach(function(e){ byId[e.id] = e; });
+    var ups = all.filter(function(v){ return v.sbLink; }).sort(function(a,b){ return (b.sbUploadedAt||0)-(a.sbUploadedAt||0); });
+    if(!ups.length){ list.innerHTML = '<p class="mut">Nenhum vídeo enviado para o servidor ainda. Envie um vídeo na tela de Compartilhar ou na Galeria do evento.</p>'; return; }
+    list.innerHTML = "";
+    ups.forEach(function(v){
+      var ev = byId[v.eventId];
+      var dias = sbDiasRestantes(v);
+      var d = document.createElement("div"); d.className = "ev-item";
+      var warn = (dias === null || dias <= 0)
+        ? ' <span class="tag" style="border-color:#b3232a;color:#ff8a8a">⚠ expirado</span>'
+        : dias <= 1
+        ? ' <span class="tag" style="border-color:#b3232a;color:#ff8a8a">⚠ expira ' + (dias === 1 ? "amanhã" : "hoje") + '</span>'
+        : ' <span class="tag">restam ' + dias + ' dia(s)</span>';
+      d.innerHTML = "<b>" + esc(v.name) + "</b>" + (ev ? " — " + esc(ev.name) : "") + warn +
+        '<p class="mut" style="margin:4px 0">Enviado em ' + new Date(v.sbUploadedAt).toLocaleString("pt-BR") + ' • <a href="' + esc(v.sbLink) + '" target="_blank" style="color:#f0b429">Abrir link</a></p>' +
+        '<div><button class="btn sec" data-sbcopy="' + v.id + '">🔗 Copiar link</button> <button class="btn sec" data-sbqr="' + v.id + '">🔳 Ver QR</button></div><div class="sb-qr" style="margin-top:8px"></div>';
+      list.appendChild(d);
+    });
+    list.querySelectorAll("[data-sbcopy]").forEach(function(b){
+      b.addEventListener("click", async function(){ var v = await idbGet("videos", b.getAttribute("data-sbcopy")); if(v && v.sbLink) copiarTexto(v.sbLink); });
+    });
+    list.querySelectorAll("[data-sbqr]").forEach(function(b){
+      b.addEventListener("click", async function(){
+        var v = await idbGet("videos", b.getAttribute("data-sbqr")); if(!v || !v.sbLink) return;
+        var box = b.closest(".ev-item").querySelector(".sb-qr");
+        showQR(box, v.sbLink, "QR Code do vídeo no servidor. Aponte a câmera do celular.");
+      });
+    });
+  }catch(e){ list.innerHTML = '<p class="mut">Não consegui listar os vídeos enviados.</p>'; }
+}
+/* Limpeza automática na abertura: apaga do bucket os vídeos com mais de 5 dias
+   (pela data de criação que o Storage devolve) e tira o link da lista local.
+   O vídeo continua salvo no aparelho. Sem internet ou sem a chave, não faz nada
+   e não quebra o aplicativo. */
+var sbCleanupRunning = false;
+async function limparVideosExpirados(){
+  if(sbCleanupRunning) return 0;
+  if(typeof navigator !== "undefined" && navigator.onLine === false) return 0;
+  if(!sb360Key()) return 0;
+  sbCleanupRunning = true;
+  var apagados = 0;
+  try{
+    var evs = await idbAll("events");
+    var all = await idbAll("videos");
+    for(var i=0;i<evs.length;i++){
+      var files = [];
+      try{ files = await sbListarArquivos(evs[i].id + "/"); }catch(e){ continue; }
+      for(var j=0;j<files.length;j++){
+        var f = files[j];
+        var path = evs[i].id + "/" + f.name;
+        var created = f.created_at ? Date.parse(f.created_at) : 0;
+        for(var k=0;k<all.length;k++){
+          if(all[k].sbPath === path && f.created_at && all[k].sbCreatedAt !== f.created_at){ all[k].sbCreatedAt = f.created_at; await idbPut("videos", all[k]); }
+        }
+        if(created && Date.now() - created > SB360_MS){
+          try{ await sbApagarArquivo(path); apagados++; }catch(e){ continue; }
+          for(var m=0;m<all.length;m++){
+            if(all[m].sbPath === path){ all[m].sbPath = ""; all[m].sbLink = ""; all[m].sbUploadedAt = 0; all[m].sbCreatedAt = ""; await idbPut("videos", all[m]); }
+          }
+        }
+      }
+    }
+  }catch(e){}
+  sbCleanupRunning = false;
+  if(apagados){ if(currentEventId){ try{ await renderVideos(); }catch(e){} } renderSbList(); }
+  return apagados;
+}
 loadEvents();
+/* Ao abrir o aplicativo, apagar do servidor os vídeos com mais de 5 dias (o servidor não tem limpeza sozinho). */
+setTimeout(function(){ limparVideosExpirados().catch(function(){}); }, 5000);
 
 
 /* ============ Instalação do Captura 360 ============ */
@@ -1657,7 +1943,8 @@ function showScreen(id){
   SCREENS.forEach(function(s){ var el = $(s); if(el) el.classList.toggle("on", s === id); });
   window.scrollTo(0, 0);
   if(id === "screen-gallery"){ renderVideos(); }
-  if(id === "screen-share"){ updateShareDriveBox(); }
+  if(id === "screen-share"){ updateShareDriveBox(); updateSbBox(); }
+  if(id === "screen-settings"){ renderSbList(); }
   if(id === "screen-welcome"){ updateWelcome(); }
 }
 async function updateWelcome(){
