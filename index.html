@@ -6182,5 +6182,26 @@ function qrGate(){
 setInterval(qrGate,800); qrGate();
 })();
 </script>
+<style id="mk-v30-fullscreen">
+/* v30: arte + camera ocupam a tela INTEIRA do celular, sem faixa preta.
+   A arte (9:16) estica para a proporcao da tela (fill) e a camera preenche
+   atras (cover). O video final continua 720x1280, sem mudanca. */
+html,body{height:100dvh}
+#screen-capture.on{position:fixed!important;inset:0!important;width:100vw;height:100dvh;max-width:none;margin:0;padding:0!important}
+#screen-capture .camstage,#screen-capture .cambox{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;margin:0!important;border-radius:0!important}
+#screen-capture .cambox video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:cover!important}
+#frameOverlay{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:fill!important}
+/* Previa final/processando: video e moldura de ponta a ponta, botoes flutuam */
+#screen-preview.fullscreen{position:fixed!important;inset:0!important;width:100vw;height:100dvh;padding:0!important;overflow:hidden}
+#screen-preview.fullscreen video#finalVideo,#screen-preview.fullscreen img#gifPreview,#screen-preview.fullscreen img#photoPreview{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:fill!important}
+#screen-preview.fullscreen.rendering #rawPreviewWrap{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important}
+#rawPreviewBox{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:auto!important;transform:none!important}
+#rawPreviewBox video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important}
+#previewFrame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:fill!important}
+#screen-preview.fullscreen #btnConfirm,#screen-preview.fullscreen #btnRetake,#screen-preview.fullscreen #btnPreviewGallery{position:relative;z-index:6;margin:auto 12px calc(12px + env(safe-area-inset-bottom))}
+#screen-preview.fullscreen #processingBadge,#screen-preview.fullscreen .progress,#screen-preview.fullscreen #progText{position:relative;z-index:6}
+#galleryOverlay{width:100vw;height:100dvh}
+#galleryOverlay video,#galleryOverlay img{width:100%;height:100%;object-fit:cover}
+</style>
 </body>
 </html>
