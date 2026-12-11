@@ -683,7 +683,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v44";
+window.MK360_VERSION = "v45";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -911,6 +911,20 @@ window.MK360_VERSION = "v44";
 <img id="customFramePreview" alt="Prévia da moldura PNG" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px">
 <p class="mut" id="customFrameInfo">Moldura atual: tema escolhido nas Configurações.</p>
 <button class="btn ghost" id="btnRemoveCustomFrame" style="display:none">✕ Remover moldura PNG e voltar ao tema</button>
+
+<div id="arteAjusteBox" style="margin-top:12px;border:1px solid #d4af37;border-radius:12px;padding:10px">
+<h4 style="margin:0 0 4px">📐 Tamanho e posição da arte</h4>
+<p class="mut" style="margin:0 0 8px">Arraste a arte com o dedo na prévia ou use as barrinhas. O que você enquadrar aqui é o que o cliente recebe no vídeo, sem esticar.</p>
+<canvas id="arteAjusteCanvas" width="270" height="480" style="display:block;width:min(62vw,270px);aspect-ratio:9/16;margin:0 auto;background:#222;border-radius:10px;border:1px solid #d4af37;touch-action:none;cursor:grab"></canvas>
+<p class="mut" id="arteAjusteLabel" style="text-align:center;margin:8px 0 2px">Arte em 100%, centralizada.</p>
+<label for="arteEscalaRange">Tamanho da arte</label>
+<input type="range" id="arteEscalaRange" min="50" max="200" step="1" value="100" style="width:100%">
+<label for="arteYRange">Puxar pra cima / pra baixo</label>
+<input type="range" id="arteYRange" min="-50" max="50" step="1" value="0" style="width:100%">
+<label for="arteXRange">Puxar pra esquerda / direita</label>
+<input type="range" id="arteXRange" min="-50" max="50" step="1" value="0" style="width:100%">
+<button type="button" class="btn ghost" id="btnArteAjusteReset">↺ Voltar ao padrão (100% no meio)</button>
+</div>
 </div>
 <div class="sheet-sec only-totem" id="secTotem">
 <h3>2. Arte do Totem</h3>
@@ -1650,7 +1664,40 @@ function molduraComCentroTransparente(img){
     }catch(e2){ return img; }
   }
 }
+/* ===== v45: escalar/enquadrar a arte =====
+   escala uniforme (nunca estica) + posicao (fracao da largura/altura).
+   Padrao 100% centralizado = comportamento de sempre. Salvo no cfg do
+   projeto: o Mikael abre igual, e a previa, o video final, a foto e a
+   galeria mostram o mesmo enquadramento que ele ajustou. */
+var arteAjuste = {escala:1, x:0, y:0};
+function arteAjusteNormalizar(a){
+  a = a || {};
+  function num(v, pad){ v = parseFloat(v); return isFinite(v) ? v : pad; }
+  function clamp(v, lo, hi){ return Math.min(hi, Math.max(lo, v)); }
+  return {
+    escala: clamp(num(a.escala, 1), 0.5, 2),
+    x: clamp(num(a.x, 0), -0.5, 0.5),
+    y: clamp(num(a.y, 0), -0.5, 0.5)
+  };
+}
+function arteAjusteRetangulo(W, H, a){
+  a = arteAjusteNormalizar(a);
+  var dw = W * a.escala, dh = H * a.escala;
+  return {x:(W-dw)/2 + a.x*W, y:(H-dh)/2 + a.y*H, w:dw, h:dh};
+}
+function arteAjusteChave(){
+  var a = arteAjusteNormalizar(arteAjuste);
+  return a.escala.toFixed(3) + "," + a.x.toFixed(3) + "," + a.y.toFixed(3);
+}
 function drawFrameStatic(ctx, W, H){
+  var a = arteAjusteNormalizar(arteAjuste);
+  if(a.escala === 1 && a.x === 0 && a.y === 0){ drawFrameStaticBase(ctx, W, H); return; }
+  var tmp = document.createElement("canvas"); tmp.width = W; tmp.height = H;
+  drawFrameStaticBase(tmp.getContext("2d"), W, H);
+  var r = arteAjusteRetangulo(W, H, a);
+  ctx.drawImage(tmp, r.x, r.y, r.w, r.h);
+}
+function drawFrameStaticBase(ctx, W, H){
   if(customFrameImg){
     try{ ctx.drawImage(molduraComCentroTransparente(customFrameImg), 0, 0, W, H); }catch(e){}
     return;
@@ -1685,7 +1732,7 @@ function drawFrame(ctx, W, H, elapsed){
   /* v41: brilhozinhos valem mesmo sem moldura (antes o retorno acima
      matava o efeito quando a moldura estava desligada). */
   if(!$("chkFrame").checked){ drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280))); return; }
-  var key=W+"x"+H+"|"+(customFrameImg?("png"+customFrameImg.naturalWidth+"x"+customFrameImg.naturalHeight+"|"+customFrameImg.src.length+"|"+customFrameImg.src.slice(-48)):$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
+  var key=W+"x"+H+"|"+arteAjusteChave()+"|"+(customFrameImg?("png"+customFrameImg.naturalWidth+"x"+customFrameImg.naturalHeight+"|"+customFrameImg.src.length+"|"+customFrameImg.src.slice(-48)):$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
   if(_frameStaticCache.key!==key || !_frameStaticCache.canvas){
     var c=document.createElement("canvas"); c.width=W; c.height=H;
     drawFrameStatic(c.getContext("2d"), W, H);
@@ -7171,7 +7218,7 @@ function chave(){
       ? "png|" + customFrameImg.src.length + "|" + customFrameImg.src.slice(-48)
       : "tema|" + ($("themeSel") ? $("themeSel").value : "");
   }catch(e){}
-  return base + "|" + ($("topText") ? $("topText").value : "") + "|" + ($("bottomText") ? $("bottomText").value : "");
+  return base + "|" + ($("topText") ? $("topText").value : "") + "|" + ($("bottomText") ? $("bottomText").value : "") + "|" + (typeof arteAjusteChave === "function" ? arteAjusteChave() : "");
 }
 function tick(){
   var naPrevia = prev.classList.contains("on") && prev.classList.contains("fullscreen");
@@ -7610,6 +7657,124 @@ if(typeof applyEventConfig === "function"){
       if(ev && ev.music && ev.music.startAt != null) ini = parseFloat(ev.music.startAt);
       else if(ev && ev.cfg && ev.cfg.musicStart != null) ini = parseFloat(ev.cfg.musicStart);
       if(ini != null && isFinite(ini)){ musicStartSec = Math.max(0, ini); if(chosenTrack) chosenTrack.startAt = musicStartSec; musicStartUI(); }
+    }catch(e){}
+  };
+}
+</script>
+
+<style id="mk-v45-palco">
+/* v45: camera e arte no MESMO palco 9:16, o maior que cabe na tela
+   (largura toda em celular alto). Antes a camera preenchia a tela alta
+   inteira (cover) e a arte 9:16 (contain) flutuava menor no meio, com
+   faixa de camera sobrando em cima/embaixo — parecia pequena e nao era
+   o enquadramento do video final. Agora o que ele ve grande na camera
+   e exatamente o que sai no video 720x1280, sem esticar nem cortar a
+   arte. A sobra da tela vira fundo escuro discreto. */
+#screen-capture .camstage{display:grid!important;place-items:center;background:radial-gradient(120% 90% at 50% 40%,#1c1c1c 0%,#000 70%)}
+#screen-capture .cambox{position:relative!important;inset:auto!important;width:min(100vw,56.25dvh)!important;height:min(177.78vw,100dvh)!important;max-width:none!important;max-height:none!important;margin:0!important}
+#screen-capture .cambox video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important}
+#frameOverlay{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important}
+#screen-preview.fullscreen{background:radial-gradient(120% 90% at 50% 40%,#1c1c1c 0%,#000 70%)}
+#screen-preview.fullscreen video#finalVideo,#screen-preview.fullscreen img#gifPreview,#screen-preview.fullscreen img#photoPreview,#screen-preview.fullscreen #previewFrame,#screen-preview.fullscreen.rendering #rawPreviewWrap{position:absolute!important;inset:auto!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(100vw,56.25dvh)!important;height:min(177.78vw,100dvh)!important;max-width:none!important;max-height:none!important;object-fit:contain!important;margin:0!important}
+#rawPreviewBox{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;transform:none!important}
+#rawPreviewBox video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important}
+#galleryOverlay video,#galleryOverlay img{object-fit:contain!important;background:#000}
+</style>
+
+<script>
+/* ===== v45: ajuste da arte (escala + posicao), salvo no projeto ===== */
+(function(){
+function $(id){ return document.getElementById(id); }
+var cv = $("arteAjusteCanvas"); if(!cv) return;
+var _chaveDesenhada = "";
+function arteAjusteUI(forcar){
+  var a = arteAjusteNormalizar(arteAjuste);
+  var esc = $("arteEscalaRange"), rx = $("arteXRange"), ry = $("arteYRange"), lab = $("arteAjusteLabel");
+  if(esc && document.activeElement !== esc) esc.value = String(Math.round(a.escala*100));
+  if(rx && document.activeElement !== rx) rx.value = String(Math.round(a.x*100));
+  if(ry && document.activeElement !== ry) ry.value = String(Math.round(a.y*100));
+  if(lab){
+    lab.textContent = (a.escala === 1 && a.x === 0 && a.y === 0)
+      ? "Arte em 100%, centralizada."
+      : "Arte em " + Math.round(a.escala*100) + "%" +
+        (a.y ? ", " + (a.y < 0 ? "puxada pra cima" : "puxada pra baixo") : "") +
+        (a.x ? ", " + (a.x < 0 ? "pra esquerda" : "pra direita") : "") + ".";
+  }
+  var chave = arteAjusteChave() + "|" +
+    ((typeof customFrameImg !== "undefined" && customFrameImg) ? "png" + customFrameImg.src.length : "tema") + "|" +
+    (($("themeSel") || {}).value || "") + "|" + (($("topText") || {}).value || "") + "|" + (($("bottomText") || {}).value || "");
+  if(!forcar && chave === _chaveDesenhada) return;
+  _chaveDesenhada = chave;
+  try{
+    var ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+    ctx.fillStyle = "#2a2a2a"; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(255,255,255,.14)"; ctx.lineWidth = 1;
+    for(var i = 1; i < 3; i++){
+      ctx.beginPath(); ctx.moveTo(W*i/3, 0); ctx.lineTo(W*i/3, H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, H*i/3); ctx.lineTo(W, H*i/3); ctx.stroke();
+    }
+    ctx.fillStyle = "rgba(255,255,255,.35)"; ctx.textAlign = "center";
+    ctx.font = "700 17px sans-serif"; ctx.fillText("a pessoa fica aqui", W/2, H/2);
+    if(typeof drawFrameStatic === "function") drawFrameStatic(ctx, W, H);
+  }catch(e){}
+}
+var _salvarTimer = null;
+function arteAjusteDefinir(novo){
+  arteAjuste = arteAjusteNormalizar(Object.assign({}, arteAjuste, novo || {}));
+  arteAjusteUI(true);
+  if(_salvarTimer) clearTimeout(_salvarTimer);
+  _salvarTimer = setTimeout(function(){
+    try{ if(typeof agendarSalvarConfig === "function") agendarSalvarConfig(); }catch(e){}
+  }, 250);
+}
+var esc = $("arteEscalaRange"), rx = $("arteXRange"), ry = $("arteYRange");
+if(esc) esc.addEventListener("input", function(){ arteAjusteDefinir({escala:(parseFloat(esc.value)||100)/100}); });
+if(rx) rx.addEventListener("input", function(){ arteAjusteDefinir({x:(parseFloat(rx.value)||0)/100}); });
+if(ry) ry.addEventListener("input", function(){ arteAjusteDefinir({y:(parseFloat(ry.value)||0)/100}); });
+var reset = $("btnArteAjusteReset");
+if(reset) reset.addEventListener("click", function(){ arteAjusteDefinir({escala:1, x:0, y:0}); });
+/* Arrastar com o dedo na previa do ajuste */
+var arrastando = null;
+cv.addEventListener("pointerdown", function(e){
+  arrastando = {px:e.clientX, py:e.clientY, x:arteAjuste.x, y:arteAjuste.y};
+  try{ cv.setPointerCapture(e.pointerId); }catch(err){}
+  e.preventDefault();
+});
+cv.addEventListener("pointermove", function(e){
+  if(!arrastando) return;
+  var r = cv.getBoundingClientRect(); if(!r.width || !r.height) return;
+  arteAjusteDefinir({
+    x: arrastando.x + (e.clientX - arrastando.px) / r.width,
+    y: arrastando.y + (e.clientY - arrastando.py) / r.height
+  });
+});
+["pointerup","pointercancel"].forEach(function(ev){
+  cv.addEventListener(ev, function(){ arrastando = null; });
+});
+/* Previa do ajuste acompanha arte/tema/texto trocados (barato: so redesenha se mudou) */
+setInterval(function(){
+  var folha = $("configSheet");
+  if(folha && folha.classList.contains("open")) arteAjusteUI(false);
+}, 700);
+arteAjusteUI(true);
+window.arteAjusteUI = arteAjusteUI;
+})();
+/* cfg do projeto leva o ajuste da arte (sincroniza pros dois aparelhos) */
+if(typeof coletarConfigCabine === "function"){
+  var _coletar45 = coletarConfigCabine;
+  coletarConfigCabine = function(){
+    var c = _coletar45();
+    try{ c.arteAjuste = arteAjusteNormalizar(arteAjuste); }catch(e){}
+    return c;
+  };
+}
+if(typeof applyEventConfig === "function"){
+  var _apply45 = applyEventConfig;
+  applyEventConfig = function(ev){
+    _apply45(ev);
+    try{
+      arteAjuste = arteAjusteNormalizar(ev && ev.cfg ? ev.cfg.arteAjuste : null);
+      if(typeof window.arteAjusteUI === "function") window.arteAjusteUI(true);
     }catch(e){}
   };
 }
