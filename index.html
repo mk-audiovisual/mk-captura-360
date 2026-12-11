@@ -10,6 +10,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 :root{--gold:#d4af37;--gold2:#f0b429;--bg:#000;--card:#141414;--txt:#fff;--mut:#bbb;--line:#333;color-scheme:dark}
 *{box-sizing:border-box}
@@ -418,9 +419,10 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <input id="guestName" placeholder="Ex.: Maria Silva">
 <label for="whatsNumber">Número do WhatsApp da pessoa (com DDD)</label>
 <input id="whatsNumber" inputmode="tel" placeholder="Ex.: 11999998888">
-<p class="mut">O vídeo vai como anexo: ao tocar em WhatsApp, o celular abre a tela de compartilhar com o vídeo já anexado — é só escolher o WhatsApp e a pessoa. Se o celular não permitir anexar direto, o vídeo é baixado no aparelho e abre a conversa com o número acima para você enviar o anexo. Os vídeos ficam salvos no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai.</p>
+<p class="mut">O vídeo vai como anexo: ao tocar em WhatsApp, o celular abre a tela de compartilhar com o vídeo já anexado — é só escolher o WhatsApp e a pessoa. Se o celular não permitir anexar direto, o vídeo é baixado no aparelho e abre a conversa com o número acima para você enviar o anexo. <b>WhatsApp (ZIP)</b> envia o vídeo compactado como documento — o WhatsApp aceita o ZIP melhor que o vídeo solto, e o cliente abre o ZIP e assiste. O ZIP quase não diminui o tamanho (o vídeo já é comprimido); o ganho é o envio como documento. Os vídeos ficam salvos no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai.</p>
 <button class="btn big sharebtn" id="btnQR" disabled>🔳 QR Code</button>
 <button class="btn big sharebtn" id="btnWhats" disabled>💬 WhatsApp</button>
+<button class="btn big sharebtn" id="btnWhatsZip" disabled>📦 WhatsApp (ZIP)</button>
 <button class="btn big sharebtn" id="btnShare" disabled>📤 Compartilhar (WhatsApp / apps)</button>
 <button class="btn big sharebtn" id="btnDownload" disabled>⬇ Baixar vídeo</button>
 <label for="hostedLink">Link do vídeo hospedado (opcional — o QR Code agora aponta para a pasta do evento no Drive)</label>
@@ -761,7 +763,13 @@ function loadQR(){
 $("btnCamera").addEventListener("click", async function(){
   try{
     if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); }
-    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:1280}, height:{ideal:720}}, audio:true});
+    /* Qualidade TOTAL da câmera: antes o pedido era só 1280x720 (720p em
+       paisagem) e o vídeo final 720x1280 (retrato) era recortado desse
+       quadro pequeno — por isso a imagem saía ruim mesmo com câmera boa.
+       Agora pede Full HD (1920x1080) e 30 quadros por segundo; o navegador
+       entrega o máximo que o celular suporta. O vídeo final continua
+       720x1280 (formato da moldura), mas desenhado a partir da fonte Full HD. */
+    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30}}, audio:true});
     var v = $("cam"); v.srcObject = stream; await v.play();
     $("camStatus").textContent = "Câmera aberta. Posicione o celular na plataforma 360.";
     $("btnRec").disabled = false; $("btnStopCam").disabled = false; $("btnFlip").disabled = false;
@@ -830,19 +838,39 @@ function motionTick(){
   }
   setTimeout(motionTick, 200);
 }
+/* ============ Qualidade total + MP4 quando o navegador permite ============
+   Causa da qualidade ruim: o MediaRecorder era criado sem videoBitsPerSecond
+   (o navegador usava o padrão baixo, ~2,5 Mbps) e só tentava WebM — e o
+   WhatsApp não aceita bem vídeo WebM. Agora: bitrate alto (12 Mbps) e MP4
+   (H.264, que o WhatsApp reproduz) quando o navegador suportar; se não
+   suportar, cai para WebM VP9. O tipo do arquivo final segue o formato
+   gravado (extForBlob), nunca fixo em ".webm". */
+var REC_BITS = 12000000; /* 12 Mbps */
+function pickMime(){
+  if(window.MediaRecorder && MediaRecorder.isTypeSupported){
+    if(MediaRecorder.isTypeSupported("video/mp4;codecs=avc1.42E01E,mp4a.40.2")) return "video/mp4;codecs=avc1.42E01E,mp4a.40.2";
+    if(MediaRecorder.isTypeSupported("video/mp4")) return "video/mp4";
+    if(MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")) return "video/webm;codecs=vp9,opus";
+    if(MediaRecorder.isTypeSupported("video/webm")) return "video/webm";
+  }
+  return "";
+}
+function baseMime(m){ return (m || "").split(";")[0] || "video/webm"; }
+function extForBlob(blob){
+  if(!blob) return ".webm";
+  if(blob.type === "image/gif") return ".gif";
+  if(blob.type === "video/mp4") return ".mp4";
+  return ".webm";
+}
 function startRecording(){
   if(!stream){ alert("Abra a câmera primeiro."); return; }
   chunks = [];
-  var mime = "";
-  if(window.MediaRecorder){
-    if(MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")) mime = "video/webm;codecs=vp9,opus";
-    else if(MediaRecorder.isTypeSupported("video/webm")) mime = "video/webm";
-  }
-  try{ rec = mime ? new MediaRecorder(stream, {mimeType:mime}) : new MediaRecorder(stream); }
+  var mime = pickMime();
+  try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS} : {videoBitsPerSecond:REC_BITS}); }
   catch(e){ alert("Este navegador não permite gravar vídeo: " + e.message); return; }
   rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = function(){
-    origBlob = new Blob(chunks, {type:"video/webm"});
+    origBlob = new Blob(chunks, {type: baseMime(mime)});
     if(origURL) URL.revokeObjectURL(origURL);
     origURL = URL.createObjectURL(origBlob);
     var v = $("origVideo"); v.src = origURL; v.style.display = "block";
@@ -1021,10 +1049,11 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
     var outChunks = [];
     var cs = canvasStreamWithAudio(canvas, srcVideo);
     var mr;
-    try{ mr = new MediaRecorder(cs, {mimeType:"video/webm"}); }
+    var mime = pickMime();
+    try{ mr = new MediaRecorder(cs, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS} : {videoBitsPerSecond:REC_BITS}); }
     catch(e){ reject(e); return; }
     mr.ondataavailable = function(e){ if(e.data && e.data.size) outChunks.push(e.data); };
-    mr.onstop = function(){ resolve(new Blob(outChunks, {type:"video/webm"})); };
+    mr.onstop = function(){ resolve(new Blob(outChunks, {type: baseMime(mime)})); };
     mr.start(250);
     var start = performance.now();
     function tick(){
@@ -1046,7 +1075,7 @@ async function extractFrames(src, dur, fps){
     src.currentTime = Math.min(dur-0.05, i/fps);
     await new Promise(function(r){ src.onseeked = r; setTimeout(r, 300); });
     octx.clearRect(0,0,720,1280); drawVideoCover(octx, src, 720, 1280); drawFrame(octx, 720, 1280, i*1000/fps);
-    frames.push(off.toDataURL("image/jpeg", 0.82));
+    frames.push(off.toDataURL("image/jpeg", 0.92));
     setProg(10 + (i/total)*40, "Extraindo quadros " + (i+1) + " de " + total + "...");
   }
   var imgs = frames.map(function(u){ var im = new Image(); im.src = u; return im; });
@@ -1090,7 +1119,7 @@ function showFinal(blob, label){
     sr.textContent = "✅ Vídeo pronto " + mold + " e " + mus + " — já pode compartilhar com o cliente.";
   }
   setProg(100, "Pronto!");
-  $("btnDownload").disabled = false; $("btnShare").disabled = false; $("btnWhats").disabled = false; $("btnQR").disabled = false; $("btnConfirm").disabled = false;
+  $("btnDownload").disabled = false; $("btnShare").disabled = false; $("btnWhats").disabled = false; $("btnWhatsZip").disabled = false; $("btnQR").disabled = false; $("btnConfirm").disabled = false;
   saveFinalVideo().then(function(rec){ lastSavedVideo = rec || null; updateShareDriveBox(); updateSbBox(); });
 }
 function effectLabel(){
@@ -1147,7 +1176,7 @@ $("btnProcess").addEventListener("click", async function(){
           var im = order[idx]; if(!im) return;
           ctx.clearRect(0,0,720,1280); ctx.drawImage(im, 0, 0, 720, 1280);
         });
-        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, WebM, " + effectLabel() + (musicEl ? ", com música" : "") + ". Assista antes de compartilhar.");
+        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicEl ? ", com música" : "") + ". Assista antes de compartilhar.");
       } else {
         var rate = hasFx("slow") ? 0.5 : 1;
         var outDur2 = dur * 1000 / rate;
@@ -1159,7 +1188,7 @@ $("btnProcess").addEventListener("click", async function(){
         };
         finalBlob = await recordCanvas(canvas, src, outDur2, draw);
         try{ src.pause(); }catch(e){}
-        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, WebM, " + effectLabel() + (musicEl ? ", com música" : "") + ". Assista antes de compartilhar.");
+        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicEl ? ", com música" : "") + ". Assista antes de compartilhar.");
       }
       if(musicEl){ try{ musicEl.pause(); }catch(e){} }
     }
@@ -1173,14 +1202,14 @@ $("btnProcess").addEventListener("click", async function(){
 $("btnDownload").addEventListener("click", function(){
   if(!finalBlob) return;
   var a = document.createElement("a");
-  a.href = finalURL; a.download = finalBlob.type === "image/gif" ? "gif-360-mk-audiovisual.gif" : "video-360-mk-audiovisual.webm"; a.click();
+  a.href = finalURL; a.download = finalBlob.type === "image/gif" ? "gif-360-mk-audiovisual.gif" : "video-360-mk-audiovisual" + extForBlob(finalBlob); a.click();
 });
 function shareBtnLabel(){ return isIOS() ? "📤 Compartilhar (AirDrop / apps)" : "📤 Compartilhar (WhatsApp / apps)"; }
 if(isIOS()){ var _bs = $("btnShare"); if(_bs) _bs.textContent = shareBtnLabel(); }
 $("btnShare").addEventListener("click", async function(){
   if(!finalBlob) return;
   var isGif = finalBlob.type === "image/gif";
-  var file = new File([finalBlob], isGif ? "gif-360-mk-audiovisual.gif" : "video-360-mk-audiovisual.webm", {type: finalBlob.type});
+  var file = new File([finalBlob], isGif ? "gif-360-mk-audiovisual.gif" : "video-360-mk-audiovisual" + extForBlob(finalBlob), {type: finalBlob.type});
   try{
     if(navigator.canShare && navigator.canShare({files:[file]})){
       await navigator.share({files:[file], title:"Vídeo 360 — MK Audiovisual", text:"Seu vídeo da Plataforma 360 — MK Audiovisual"});
@@ -1207,17 +1236,91 @@ async function sendVideoWhatsApp(blob, name){
   window.open(waNum ? "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg) : "https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
   alert("Este celular não permite anexar o vídeo direto. O vídeo foi baixado no aparelho: na conversa do WhatsApp, toque no anexo e envie o vídeo que acabou de baixar.");
 }
+/* ============ WhatsApp com ZIP ============
+   Por que o envio direto falha: o WhatsApp aceita vídeo principalmente em
+   MP4; o app mandava WebM, que o compartilhamento do Android muitas vezes
+   recusa (canShare devolve falso) e o cliente não consegue abrir. O ZIP
+   resolve de outro jeito: o vídeo vai como DOCUMENTO (.zip), que o WhatsApp
+   aceita sempre, e o cliente abre o ZIP no celular e assiste ao vídeo.
+   HONESTIDADE: o ZIP quase NÃO diminui o tamanho — o vídeo já é comprimido
+   (STORE = sem compressão, só empacota; DEFLATE gastaria bateria e tempo
+   para economizar ~0%). O ganho é o envio como documento, não o tamanho. */
+function loadJSZip(){
+  return new Promise(function(resolve){
+    if(window.JSZip){ resolve(true); return; }
+    var s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js";
+    s.onload = function(){ resolve(!!window.JSZip); };
+    s.onerror = function(){ resolve(false); };
+    document.head.appendChild(s);
+  });
+}
+function zipNameFor(videoName){
+  var base = String(videoName || "video-360-mk-audiovisual").replace(/\.(webm|mp4|gif)$/i, "");
+  return base + ".zip";
+}
+async function sendVideoZipWhatsApp(blob, name){
+  var zipName = zipNameFor(name);
+  var ok = await loadJSZip();
+  if(!ok || !window.JSZip){
+    alert("Sem internet para montar o ZIP. Enviando o vídeo sem compactar.");
+    return sendVideoWhatsApp(blob, name);
+  }
+  var zip = new window.JSZip();
+  zip.file(name, blob);
+  var zipBlob = await zip.generateAsync({type:"blob", compression:"STORE"});
+  var file = new File([zipBlob], zipName, {type:"application/zip"});
+  try{
+    if(navigator.canShare && navigator.canShare({files:[file]})){
+      await navigator.share({files:[file], title:"Vídeo 360 — MK Audiovisual", text:"Seu vídeo da Plataforma 360 — MK Audiovisual (arquivo ZIP: é só abrir e descompactar)."});
+      return;
+    }
+  }catch(e){}
+  var num = onlyDigits(($("whatsNumber") ? $("whatsNumber").value : "") || "");
+  var waNum = num ? ((num.length > 11 && num.indexOf("55") === 0) ? num : "55" + num) : "";
+  downloadBlob(zipBlob, zipName);
+  var msg = "Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 Baixei o arquivo ZIP no celular: na conversa do WhatsApp, toque no anexo (clipe) e envie o arquivo " + zipName + ". O cliente abre o ZIP e assiste ao vídeo.";
+  window.open(waNum ? "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg) : "https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+  alert("O ZIP foi baixado no aparelho. Na conversa do WhatsApp, toque no anexo e envie o arquivo " + zipName + ". O cliente abre o ZIP e assiste ao vídeo.");
+}
+$("btnWhatsZip").addEventListener("click", function(){
+  if(!finalBlob) return;
+  sendVideoZipWhatsApp(finalBlob, "video-360-mk-audiovisual" + extForBlob(finalBlob)).catch(function(){ alert("Não consegui montar o ZIP. Tente de novo quando quiser."); });
+});
 $("btnWhats").addEventListener("click", function(){
   if(!finalBlob) return;
-  var isGif = finalBlob.type === "image/gif";
-  sendVideoWhatsApp(finalBlob, isGif ? "video-360-mk-audiovisual.gif" : "video-360-mk-audiovisual.webm").catch(function(){ alert("Compartilhamento cancelado. Tente de novo quando quiser."); });
+  sendVideoWhatsApp(finalBlob, "video-360-mk-audiovisual" + extForBlob(finalBlob)).catch(function(){ alert("Compartilhamento cancelado. Tente de novo quando quiser."); });
 });
 $("btnQR").addEventListener("click", async function(){
+  /* Primeiro o vídeo no servidor (se já foi enviado): o QR aponta para o
+     link de DOWNLOAD DIRETO — a câmera do cliente baixa o vídeo na hora.
+     Antes o QR só apontava para a pasta do Drive (ou nem existia sem Drive),
+     e o cliente não conseguia baixar o vídeo. */
+  var v0 = await sbTargetVideo();
+  if(v0 && v0.sbLink){
+    var ok0 = await loadQR();
+    var box0 = $("qrBox"); box0.innerHTML = "";
+    var dl0 = sbDownloadUrl(v0.sbPath, v0.name);
+    if(ok0 && window.QRCode){
+      var div0 = document.createElement("div"); div0.className = "qr"; box0.appendChild(div0);
+      new QRCode(div0, {text: dl0, width: 180, height: 180});
+      var p0 = document.createElement("p"); p0.className = "mut";
+      p0.textContent = "QR Code do vídeo no servidor — aponte a câmera e o vídeo BAIXA direto no celular (válido por 5 dias).";
+      box0.appendChild(p0);
+      $("qrNote").textContent = "Link do QR: " + dl0;
+    } else {
+      var p20 = document.createElement("p");
+      p20.textContent = "Sem internet para carregar o gerador de QR. Copie este link: " + dl0;
+      box0.appendChild(p20);
+      $("qrNote").textContent = dl0;
+    }
+    return;
+  }
   var link = ($("hostedLink").value || "").trim();
   var ev = currentEventId ? await idbGet("events", currentEventId) : null;
   var target = (ev && ev.driveLink) || link;
   if(!target){
-    alert("A pasta do evento ainda não foi criada no Drive, então o QR não tem para onde apontar.\n\nConecte o Google Drive nas Configurações e toque em \"Enviar pro Drive\" na Galeria: a pasta do evento é criada dentro de \"Plataforma 360\" e o QR passa a apontar para ela.");
+    alert("Este vídeo ainda não foi enviado para o servidor nem está no Drive, então o QR não tem para onde apontar.\n\nToque em \"Enviar para o servidor\" (abaixo) para gerar o link e o QR de download direto, ou conecte o Google Drive nas Configurações e toque em \"Enviar pro Drive\" na Galeria.");
     return;
   }
   var ok = await loadQR();
@@ -1394,6 +1497,7 @@ async function renderVideos(){
       '<button class="btn sec" data-act="dl" data-vid="' + v.id + '">⬇ Baixar</button>' +
       '<button class="btn sec" data-act="share" data-vid="' + v.id + '">' + shareBtnLabel() + '</button>' +
       '<button class="btn sec" data-act="whats" data-vid="' + v.id + '">💬 WhatsApp</button>' +
+      '<button class="btn sec" data-act="whatszip" data-vid="' + v.id + '">📦 WhatsApp (ZIP)</button>' +
       '<button class="btn sec" data-act="qr" data-vid="' + v.id + '">🔳 QR Code</button>' +
       (v.sbLink
         ? '<button class="btn sec" data-act="sbcopy" data-vid="' + v.id + '">🔗 Copiar link</button>' +
@@ -1408,7 +1512,7 @@ async function renderVideos(){
 }
 async function videoAction(act, vid, btn){
   var v = await idbGet("videos", vid); if(!v) return;
-  var name = v.name || "video-360-mk.webm";
+  var name = v.name || ("video-360-mk" + extForBlob(v.blob));
   if(act === "dl"){ downloadBlob(v.blob, name); }
   else if(act === "share"){
     try{ await shareFile(v.blob, name, "Seu vídeo da Plataforma 360 — MK Audiovisual"); }
@@ -1418,10 +1522,18 @@ async function videoAction(act, vid, btn){
     try{ await sendVideoWhatsApp(v.blob, name); }
     catch(e){ alert("Compartilhamento cancelado. Tente de novo quando quiser."); }
   }
+  else if(act === "whatszip"){
+    try{ await sendVideoZipWhatsApp(v.blob, name); }
+    catch(e){ alert("Não consegui montar o ZIP. Tente de novo quando quiser."); }
+  }
   else if(act === "qr"){
     var box = btn.closest(".vid-item").querySelector(".vid-qr");
+    if(v.sbLink){
+      showQR(box, sbDownloadUrl(v.sbPath, v.name), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
+      return;
+    }
     var target = v.driveLink || v.hostedLink;
-    if(!target){ alert("Este vídeo ainda não está no Drive. Toque em \"Enviar pro Drive\" no evento para gerar o link e o QR dele."); return; }
+    if(!target){ alert("Este vídeo ainda não foi enviado para o servidor nem está no Drive. Toque em \"☁ Enviar p/ servidor\" para gerar o QR de download direto."); return; }
     showQR(box, target, v.driveLink ? "QR Code do vídeo no Drive. Aponte a câmera do celular." : "QR Code do link do vídeo hospedado. Aponte a câmera do celular.");
   }
   else if(act === "sbupload"){ sbEnviarVideo(v, btn); }
@@ -1429,7 +1541,7 @@ async function videoAction(act, vid, btn){
   else if(act === "sbqr"){
     var box2 = btn.closest(".vid-item").querySelector(".vid-sbqr");
     if(!v.sbLink){ alert("Este vídeo ainda não foi enviado para o servidor. Toque em \"☁ Enviar p/ servidor\"."); return; }
-    showQR(box2, v.sbLink, "QR Code do vídeo no servidor (válido por 5 dias). Aponte a câmera do celular.");
+    showQR(box2, sbDownloadUrl(v.sbPath, v.name), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
   }
 }
 async function ensureEvent(){
@@ -1449,7 +1561,7 @@ async function saveFinalVideo(){
     fxLabel = fxLabel.charAt(0).toUpperCase() + fxLabel.slice(1);
     var count = (await idbAll("videos")).filter(function(v){ return v.eventId === evId; }).length + 1;
     var guest = ($("guestName").value || "").trim().replace(/[^a-zA-Z0-9À-ÿ]+/g, "-").replace(/^-+|-+$/g, "");
-    var ext = finalBlob.type === "image/gif" ? ".gif" : ".webm";
+    var ext = extForBlob(finalBlob);
     var name = "video-360-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ext;
     var rec = {id: uid(), eventId: evId, name: name, blob: finalBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), driveLink: "", sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
     await idbPut("videos", rec);
@@ -1660,8 +1772,21 @@ var SB360_BUCKET = "videos-360";
 var SB360_DIAS = 5;
 var SB360_MS = SB360_DIAS * 24 * 3600 * 1000;
 var SB360_URL = (typeof SB_URL !== "undefined" && SB_URL) ? SB_URL : "https://pxgseazqbdsiqinrosio.supabase.co";
-function sb360Key(){ return (typeof SB_KEY !== "undefined" && SB_KEY) ? SB_KEY : ""; }
+/* A chave pública anon do projeto (a mesma que já está neste arquivo, na
+   trava de login e no rastreador). CAUSA RAIZ DO QR QUE NÃO BAIXAVA: SB_KEY
+   é declarada com "var" DENTRO do script da trava (uma função), então ela
+   NÃO é global — o sb360Key() antigo sempre devolvia vazio e o "Enviar para
+   o servidor" falhava com "Servidor não configurado neste aparelho", sem
+   gerar link nem QR. Guardada aqui, no próprio módulo do servidor, o
+   upload, a listagem e a limpeza voltam a funcionar. */
+var SB360_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+function sb360Key(){ if(typeof SB_KEY !== "undefined" && SB_KEY) return SB_KEY; return SB360_KEY; }
 function sbPublicUrl(path){ return SB360_URL + "/storage/v1/object/public/" + SB360_BUCKET + "/" + path.split("/").map(function(p){ return encodeURIComponent(p); }).join("/"); }
+/* Link de DOWNLOAD DIRETO: o link público normal abre o vídeo no player do
+   navegador (o celular não baixa). Com "?download=<nome>" o Storage manda
+   o arquivo como anexo e o celular baixa direto — é esse link que o QR
+   Code usa a partir de agora. */
+function sbDownloadUrl(path, filename){ return sbPublicUrl(path) + "?download=" + encodeURIComponent(filename || path.split("/").pop()); }
 function sbPathFor(v){ return v.eventId + "/" + v.id + "_" + v.name; }
 function sbExpiraEm(v){ var base = v.sbCreatedAt ? Date.parse(v.sbCreatedAt) : (v.sbUploadedAt || v.createdAt || 0); return base + SB360_MS; }
 function sbDiasRestantes(v){ if(!v.sbLink) return null; return Math.ceil((sbExpiraEm(v) - Date.now()) / 86400000); }
@@ -1788,7 +1913,7 @@ async function updateSbBox(){
     else if(dias <= 1) sbSetStatus("✅ Vídeo no servidor — ⚠ expira " + (dias === 1 ? "amanhã" : "hoje") + ". Avise o cliente para baixar logo.");
     else sbSetStatus("✅ Vídeo no servidor — link válido por mais " + dias + " dia(s).");
     var bar = $("sbProgBar"); if(bar) bar.style.width = "100%";
-    showQR($("sbQR"), v.sbLink, "QR Code do vídeo no servidor. Aponte a câmera do celular.");
+    showQR($("sbQR"), sbDownloadUrl(v.sbPath, v.name), "QR Code do vídeo no servidor — aponte a câmera e o vídeo BAIXA direto no celular. Válido por 5 dias.");
     var note = $("sbNote");
     if(note) note.textContent = "Link gerado em " + new Date(v.sbUploadedAt).toLocaleString("pt-BR") + " • expira em " + new Date(sbExpiraEm(v)).toLocaleString("pt-BR") + ". Depois disso o servidor apaga sozinho e o vídeo continua salvo neste aparelho.";
   } else {
@@ -1846,7 +1971,7 @@ async function renderSbList(){
       b.addEventListener("click", async function(){
         var v = await idbGet("videos", b.getAttribute("data-sbqr")); if(!v || !v.sbLink) return;
         var box = b.closest(".ev-item").querySelector(".sb-qr");
-        showQR(box, v.sbLink, "QR Code do vídeo no servidor. Aponte a câmera do celular.");
+        showQR(box, sbDownloadUrl(v.sbPath, v.name), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
       });
     });
   }catch(e){ list.innerHTML = '<p class="mut">Não consegui listar os vídeos enviados.</p>'; }
