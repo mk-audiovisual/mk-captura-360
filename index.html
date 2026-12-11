@@ -69,6 +69,11 @@
         var erro = ev && ev.error;
         var msg = (ev && ev.message) || texto(erro);
         var det = (erro && erro.stack) || ((ev && ev.filename) ? (ev.filename + ":" + (ev.lineno || "") + ":" + (ev.colno || "")) : "");
+        /* "Script error." sem arquivo/linha = script de outra origem ou injetado
+           pelo navegador/aplicativo (ex.: reserva do QR Code via CDN). O navegador
+           esconde o detalhe, nao da para corrigir nada com isso e nao e erro do
+           aplicativo: nao manda para a Central para nao virar alarme falso. */
+        if ((msg === "Script error." || msg === "Script error") && !det) return;
         mkReportarErro(msg, det);
       } catch (e) {}
     });
@@ -1356,6 +1361,9 @@ function loadQR(){
     s.onload = function(){ resolve(true); };
     s.onerror = function(){
       var s2 = document.createElement("script");
+      /* crossorigin: se esse script de fora der erro de verdade, o navegador
+         mostra o detalhe em vez de so "Script error." sem informacao. */
+      s2.crossOrigin = "anonymous";
       s2.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
       s2.onload = function(){ resolve(true); };
       s2.onerror = function(){ resolve(false); };

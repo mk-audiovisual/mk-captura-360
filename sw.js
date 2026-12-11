@@ -3,7 +3,7 @@
    Causa do bug: cache-first servia versão velha para sempre no aparelho
    instalado — o outro celular nunca recebia a sincronização do grupo.
    Assets (ícones, qrcode) continuam cache-first. */
-var CACHE = "mk-captura-360-v24";
+var CACHE = "mk-captura-360-v25";
 var FILES = ["./","index.html","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","./galeria.html"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
