@@ -980,6 +980,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <button class="btn sec" id="btnQREvent">🔳 QR do evento</button>
 <button class="btn sec" id="btnDownloadAll">⬇ Baixar todos</button>
 <button class="btn sec" id="btnGallery">▶ Ver em tela cheia</button>
+<button class="btn sec" id="btnTV">📺 Modo TV / Indoor (loop)</button>
 <button class="btn sec" id="btnCloseEvent">Fechar evento</button>
 <div class="drivebox" id="evGalleryBox" style="display:none">
 <b>📂 Galeria do evento — link único para o cliente</b>
@@ -1148,6 +1149,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <button class="btn sec" id="galPrev">◀ Anterior</button>
 <button class="btn sec" id="galNext">Próximo ▶</button>
 <button class="btn sec" id="galSlide">▶ Apresentação</button>
+<button class="btn sec" id="galRotate">⟳ Girar: Vertical</button>
 <button class="btn sec" id="galClose">Fechar galeria</button>
 </div>
 </div>
@@ -2557,7 +2559,7 @@ function galShow(i){
   var v = galList[galIdx];
   var gv = $("galVideo"), gi = $("galImg");
   $("galTitle").textContent = (galIdx+1) + " de " + galList.length + " — " + v.name + (v.guest ? " • " + v.guest : "");
-  if(v.blob.type === "image/gif" || (v.blob.type && v.blob.type.indexOf("image/") === 0)){
+  if((v.blob && (v.blob.type === "image/gif" || v.blob.type.indexOf("image/") === 0)) || /\.(jpe?g|png|gif)$/i.test(v.name || "")){
     gv.pause(); gv.style.display = "none";
     gi.src = galURLs[galIdx]; gi.style.display = "block";
   } else {
@@ -2573,7 +2575,7 @@ $("btnGallery").addEventListener("click", async function(){
   galList = all.filter(function(v){ return v.eventId === currentEventId; }).sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
   if(!galList.length){ alert("Este evento ainda não tem vídeos nem fotos."); return; }
   galURLs.forEach(function(u){ URL.revokeObjectURL(u); });
-  galURLs = galList.map(function(v){ return URL.createObjectURL(v.blob); });
+  galURLs = galList.map(function(v){ return v.blob ? URL.createObjectURL(v.blob) : (v.sbLink || ""); });
   $("galleryOverlay").style.display = "flex";
   galShow(0);
 });
@@ -2597,8 +2599,79 @@ $("galSlide").addEventListener("click", function(){
   this.textContent = slideshowOn ? "⏸ Parar apresentação" : "▶ Apresentação";
   if(slideshowOn){ slideshowRestart(); } else if(slideshowTimer){ clearTimeout(slideshowTimer); slideshowTimer = null; }
 });
-$("galClose").addEventListener("click", function(){ slideshowStop(); $("galVideo").pause(); $("galleryOverlay").style.display = "none"; });
-$("galVideo").addEventListener("ended", function(){ if(galIdx < galList.length-1) galShow(galIdx+1); });
+$("galClose").addEventListener("click", function(){ tvStop(); slideshowStop(); $("galVideo").pause(); $("galleryOverlay").style.display = "none"; if(document.fullscreenElement) document.exitFullscreen().catch(function(){}); });
+$("galVideo").addEventListener("ended", function(){ if(tvMode || slideshowOn) galShow(galIdx+1); else if(galIdx < galList.length-1) galShow(galIdx+1); });
+
+
+/* ============ MODO TV / INDOOR ============
+   Abre o evento em tela cheia com os vídeos passando em LOOP sem parar
+   (para deixar na TV da festa/indoor). Botão Girar troca a orientação da
+   exibição conforme a TV estiver instalada: 0° vertical, 90° de lado,
+   180° de cabeça para baixo, 270° de lado (outro lado). A escolha fica
+   salva no aparelho. Vídeos novos do evento (inclusive de outro aparelho
+   da equipe, via galeria compartilhada) entram sozinhos no loop. */
+var tvMode = false, tvTimer = null, tvRot = 0;
+try{ tvRot = parseInt(localStorage.getItem("mk360_tv_rot"), 10) || 0; }catch(e){}
+var TV_ROT_NOMES = {0:"Vertical", 90:"De lado (90°)", 180:"De cabeça para baixo", 270:"De lado (270°)"};
+function tvAplicarRotacao(){
+  var ov = $("galleryOverlay");
+  [$("galVideo"), $("galImg")].forEach(function(el){
+    if(!el) return;
+    el.style.transform = "rotate(" + tvRot + "deg)";
+    if(tvRot === 90 || tvRot === 270){
+      el.style.width = "100vh"; el.style.height = "100vw";
+      el.style.flex = "none"; el.style.margin = "auto";
+    } else {
+      el.style.width = ""; el.style.height = ""; el.style.flex = "1"; el.style.margin = "";
+    }
+  });
+  var b = $("galRotate"); if(b) b.textContent = "⟳ Girar: " + (TV_ROT_NOMES[tvRot] || tvRot + "°");
+  if(ov) ov.style.justifyContent = "center";
+}
+$("galRotate").addEventListener("click", function(){
+  tvRot = (tvRot + 90) % 360;
+  try{ localStorage.setItem("mk360_tv_rot", String(tvRot)); }catch(e){}
+  tvAplicarRotacao();
+});
+async function tvRecarregarLista(){
+  if(!currentEventId) return;
+  var atualId = galList[galIdx] ? galList[galIdx].id : null;
+  var all = await idbAll("videos");
+  var nova = all.filter(function(v){ return v.eventId === currentEventId && (v.blob || v.sbLink); })
+                .sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
+  if(!nova.length) return;
+  var mudou = nova.length !== galList.length || nova.some(function(v,i){ return !galList[i] || galList[i].id !== v.id; });
+  if(!mudou) return;
+  galURLs.forEach(function(u){ if(u && u.indexOf("blob:") === 0) URL.revokeObjectURL(u); });
+  galList = nova;
+  galURLs = galList.map(function(v){ return v.blob ? URL.createObjectURL(v.blob) : (v.sbLink || ""); });
+  var pos = galList.findIndex(function(v){ return v.id === atualId; });
+  galIdx = pos >= 0 ? pos : 0;
+}
+function tvStop(){
+  tvMode = false;
+  if(tvTimer){ clearInterval(tvTimer); tvTimer = null; }
+}
+$("btnTV").addEventListener("click", async function(){
+  if(!currentEventId){ alert("Abra um evento primeiro."); return; }
+  try{ await sincronizarGaleriaCompartilhada(); }catch(e){}
+  var all = await idbAll("videos");
+  galList = all.filter(function(v){ return v.eventId === currentEventId && (v.blob || v.sbLink); })
+               .sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
+  if(!galList.length){ alert("Este evento ainda não tem vídeos para a TV."); return; }
+  galURLs.forEach(function(u){ if(u && u.indexOf("blob:") === 0) URL.revokeObjectURL(u); });
+  galURLs = galList.map(function(v){ return v.blob ? URL.createObjectURL(v.blob) : (v.sbLink || ""); });
+  tvMode = true;
+  slideshowOn = true; /* foto/GIF avança sozinho; vídeo avança no fim, em loop */
+  var b = $("galSlide"); if(b) b.textContent = "⏸ Parar apresentação";
+  $("galleryOverlay").style.display = "flex";
+  tvAplicarRotacao();
+  try{ if(document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen(); }catch(e){}
+  galShow(0);
+  if(tvTimer) clearInterval(tvTimer);
+  tvTimer = setInterval(function(){ sincronizarGaleriaCompartilhada().then(tvRecarregarLista).catch(function(){}); }, 60000);
+});
+tvAplicarRotacao();
 
 function canvasStreamWithAudio(canvas, srcVideo){
   var cs = canvas.captureStream(30);
@@ -2831,7 +2904,7 @@ function showFinal(blob, label){
        o vídeo final (12 Mbps) continua guardado na galeria do aparelho. */
     if(rec && finalBlobLight && finalBlob && finalBlob.type !== "image/gif") lightBlobs[rec.id] = finalBlobLight;
     updateSbBox();
-    if(rec) sbAutoEnviar(rec); /* envio automático para o servidor, sem travar a tela */
+    if(rec){ sbAutoEnviar(rec); agendarSyncGaleria(); } /* envio automático + galeria compartilhada */
   });
 }
 function effectLabel(){
@@ -3524,9 +3597,9 @@ async function renderVideos(){
   vids.forEach(function(v){
     var d = document.createElement("div"); d.className = "vid-item";
     var dt = new Date(v.createdAt); var when = dt.toLocaleDateString("pt-BR") + " " + dt.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"});
-    var url = URL.createObjectURL(v.blob);
+    var url = v.blob ? URL.createObjectURL(v.blob) : (v.sbLink || "");
     /* Totem: foto (image/jpeg) aparece como <img>; video e GIF continuam como antes. */
-    var media = (v.blob.type === "image/gif" || (v.blob.type && v.blob.type.indexOf("image/") === 0))
+    var media = ((v.blob && (v.blob.type === "image/gif" || v.blob.type.indexOf("image/") === 0)) || /\.(jpe?g|png|gif)$/i.test(v.name || ""))
       ? '<img src="' + url + '" alt="Foto do Totem" style="width:100%;border-radius:8px">'
       : '<video src="' + url + '" playsinline controls></video>';
     var sbDias = sbDiasRestantes(v);
@@ -3544,7 +3617,7 @@ async function renderVideos(){
     }
     var consentTag = v.consent === true ? ' <span class="tag">✓ Pode divulgar</span>' : (v.consent === false ? ' <span class="tag">✕ Não autorizou divulgar</span>' : '');
     d.innerHTML = media +
-      '<p style="margin:8px 0 2px"><b>' + esc(v.name) + '</b>' + (v.guest ? ' <span class="tag">👤 ' + esc(v.guest) + '</span>' : '') + ' <span class="tag">' + esc(v.fxLabel || "Normal") + '</span>' + consentTag + ' <span class="tag">' + (v.blob.size/1048576).toFixed(1) + ' MB</span></p>' +
+      '<p style="margin:8px 0 2px"><b>' + esc(v.name) + '</b>' + (v.guest ? ' <span class="tag">👤 ' + esc(v.guest) + '</span>' : '') + ' <span class="tag">' + esc(v.fxLabel || "Normal") + '</span>' + consentTag + ' <span class="tag">' + (((v.blob ? v.blob.size : (v.sbTamanho || 0)))/1048576).toFixed(1) + ' MB</span></p>' +
       '<p class="mut" style="margin:0">' + when + (sbLine ? ' • ' + sbLine : "") + '</p>' +
       '<div class="vid-actions">' +
       '<button class="btn sec" data-act="dl" data-vid="' + v.id + '">⬇ Baixar</button>' +
@@ -3565,6 +3638,16 @@ async function renderVideos(){
 }
 async function videoAction(act, vid, btn){
   var v = await idbGet("videos", vid); if(!v) return;
+  if(!v.blob){
+    /* Vídeo gravado em outro aparelho da equipe: baixa/compartilha pelo link do servidor. */
+    if(act === "dl" || act === "share" || act === "whats"){
+      if(!v.sbLink){ alert("Este vídeo foi gravado em outro aparelho e ainda não subiu para o servidor."); return; }
+      if(act === "dl"){ window.open(sbDownloadUrl(v.sbPath, v.name), "_blank"); return; }
+      try{ await sendVideoWhatsApp(null, v.name, sbDownloadUrl(v.sbPath, v.name)); }catch(e){}
+      return;
+    }
+    if(act === "sbupload"){ alert("Este vídeo está em outro aparelho da equipe; o envio é feito por lá."); return; }
+  }
   var name = v.name || ("video-360-mk" + extForBlob(v.blob));
   if(act === "dl"){ downloadBlob(v.blob, name); }
   else if(act === "share"){
@@ -3616,7 +3699,8 @@ async function videoAction(act, vid, btn){
 async function ensureEvent(){
   if(currentEventId) return currentEventId;
   var ev = {id: uid(), name: "Evento sem nome", date: new Date().toISOString().slice(0,10), client: "", createdAt: Date.now(), music: chosenTrack || null, spotifyTrack: chosenTrack || null};
-  await idbPut("events", ev); currentEventId = ev.id;
+  ev.atualizadoEm = Date.now(); ev.grupo = galGrupo();
+  await idbPut("events", ev); currentEventId = ev.id; agendarSyncGaleria();
   sbCriarPastaEvento(ev).catch(function(){}); /* pasta do evento nasce no servidor */
   await loadEvents(); await openEvent(ev.id);
   return ev.id;
@@ -3657,7 +3741,9 @@ $("btnConfirmCreateEvent").addEventListener("click", async function(){
   } else {
     ev = {id: uid(), name: name, date: $("evDate").value || "", client: ($("evClient").value || "").trim(), createdAt: Date.now(), frame: frame, fx: fx, fxScope: scope, music: chosenTrack || null, spotifyTrack: chosenTrack || null};
   }
+  ev.atualizadoEm = Date.now(); ev.grupo = galGrupo();
   await idbPut("events", ev);
+  agendarSyncGaleria(); /* evento compartilhado: aparece no outro aparelho */
   var pastaOk = true;
   if(!eraEdicao){ pastaOk = await sbCriarPastaEvento(ev); }
   emCriacaoEvento = false;
@@ -3685,7 +3771,7 @@ $("btnDownloadAll").addEventListener("click", async function(){
   var all = await idbAll("videos");
   var vids = all.filter(function(v){ return v.eventId === currentEventId; });
   if(!vids.length){ alert("Este evento ainda não tem vídeos."); return; }
-  for(var i=0;i<vids.length;i++){ downloadBlob(vids[i].blob, vids[i].name); await new Promise(function(r){ setTimeout(r, 900); }); }
+  for(var i=0;i<vids.length;i++){ if(vids[i].blob) downloadBlob(vids[i].blob, vids[i].name); else if(vids[i].sbLink) window.open(sbDownloadUrl(vids[i].sbPath, vids[i].name), "_blank"); await new Promise(function(r){ setTimeout(r, 900); }); }
   alert("Baixando " + vids.length + " arquivo(s). Confira a pasta de downloads do celular.");
 });
 $("btnShareEvent").addEventListener("click", async function(){
@@ -4082,6 +4168,248 @@ function sbApagarArquivo(path){
     headers: {apikey: key, Authorization: "Bearer " + key}
   }, 15000).then(function(r){ if(!r.ok && r.status !== 404) throw new Error("Servidor respondeu " + r.status); });
 }
+
+/* ============ GALERIA COMPARTILHADA MK (Claudinho + Mikael) ============
+   CAUSA DO BUG: eventos e vídeos viviam só no IndexedDB de cada celular;
+   o servidor (bucket videos-360) tinha os arquivos, mas o aplicativo
+   nunca lia de lá para montar a lista — em outro aparelho a galeria
+   abria vazia. Correção: índice compartilhado no Supabase
+   (_compartilhado/<grupo>.json no bucket videos-360) com os registros
+   de eventos e vídeos (metadados + link). Ao abrir, a cada 60 s, ao
+   voltar para a tela e quando a internet volta, o aparelho baixa o
+   índice, mescla no IndexedDB e sobe o que só existe nele (migração
+   sem duplicar: tudo é por id). Também descobre as pastas de evento
+   que já existiam no servidor (galeria.json / arquivos da pasta), para
+   galerias antigas aparecerem no outro aparelho sem ninguém refazer.
+   Grupo padrão "mk" (equipe MK compartilha a mesma galeria). Para um
+   comprador individual futuro, basta gravar outro grupo em
+   localStorage "mk360_grupo" — a galeria dele fica separada.
+   Exclusões viram lápides no índice e propagam para o outro aparelho.
+   Vídeo de outro aparelho aparece com o link do servidor (remoto);
+   o original continua no aparelho que gravou. Expiração de 5 dias
+   continua igual (limpeza existente). */
+/*__GALERIA_COMPARTILHADA_INICIO__*/
+var GAL_GRUPO_KEY = "mk360_grupo";
+var GAL_TOMB_KEY = "mk360_galeria_excluidos";
+function galGrupo(){
+  try{ var g = (localStorage.getItem(GAL_GRUPO_KEY) || "mk").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-"); return g || "mk"; }
+  catch(e){ return "mk"; }
+}
+function galIndicePath(){ return "_compartilhado/" + galGrupo() + ".json"; }
+function galMetaEvento(ev){
+  if(!ev || !ev.id) return null;
+  return {id: ev.id, grupo: ev.grupo || galGrupo(), name: ev.name || "", client: ev.client || "",
+    date: ev.date || "", createdAt: ev.createdAt || 0, atualizadoEm: ev.atualizadoEm || ev.createdAt || 0,
+    frame: ev.frame || null, fx: ev.fx || null, fxScope: ev.fxScope || null};
+}
+function galMetaVideo(v){
+  if(!v || !v.id) return null;
+  return {id: v.id, grupo: v.grupo || galGrupo(), eventId: v.eventId || "", name: v.name || "",
+    fxLabel: v.fxLabel || "", guest: v.guest || "", consent: (v.consent === true ? true : (v.consent === false ? false : null)),
+    createdAt: v.createdAt || 0, atualizadoEm: v.atualizadoEm || v.sbUploadedAt || v.createdAt || 0,
+    sbPath: v.sbPath || "", sbLink: v.sbLink || "", sbUploadedAt: v.sbUploadedAt || 0,
+    sbCreatedAt: v.sbCreatedAt || "", sbTamanho: v.sbTamanho || (v.blob ? v.blob.size : 0), sbLeve: !!v.sbLeve};
+}
+function galIndiceVazio(){ return {grupo: galGrupo(), atualizadoEm: 0, eventos: {}, videos: {}, excluidos: {}}; }
+function galMesclarRegistro(atual, novo){
+  if(!atual) return novo;
+  if(!novo) return atual;
+  var ta = atual.atualizadoEm || atual.createdAt || 0, tn = novo.atualizadoEm || novo.createdAt || 0;
+  if(tn > ta) return novo;
+  if(tn < ta) return atual;
+  /* Empate: prefere o registro que já tem link do servidor. */
+  if(novo.sbLink && !atual.sbLink) return novo;
+  return atual;
+}
+function galMesclarIndices(a, b){
+  var out = galIndiceVazio();
+  [a, b].forEach(function(idx){
+    if(!idx) return;
+    Object.keys(idx.eventos || {}).forEach(function(id){ out.eventos[id] = galMesclarRegistro(out.eventos[id], idx.eventos[id]); });
+    Object.keys(idx.videos || {}).forEach(function(id){ out.videos[id] = galMesclarRegistro(out.videos[id], idx.videos[id]); });
+    Object.keys(idx.excluidos || {}).forEach(function(id){
+      var t = idx.excluidos[id];
+      if(!out.excluidos[id] || (t.em || 0) > (out.excluidos[id].em || 0)) out.excluidos[id] = t;
+    });
+    if((idx.atualizadoEm || 0) > out.atualizadoEm) out.atualizadoEm = idx.atualizadoEm;
+  });
+  /* Lápide mais nova que o registro apaga; registro recriado depois volta. */
+  Object.keys(out.excluidos).forEach(function(id){
+    var t = out.excluidos[id];
+    var reg = t.tipo === "evento" ? out.eventos[id] : out.videos[id];
+    if(reg && (t.em || 0) >= (reg.atualizadoEm || reg.createdAt || 0)){
+      if(t.tipo === "evento"){
+        delete out.eventos[id];
+        Object.keys(out.videos).forEach(function(vid){ if(out.videos[vid].eventId === id) delete out.videos[vid]; });
+      } else delete out.videos[id];
+    }
+  });
+  return out;
+}
+function galTombstonesLocais(){
+  try{ var o = JSON.parse(localStorage.getItem(GAL_TOMB_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; }
+  catch(e){ return {}; }
+}
+function galRegistrarExclusaoCompartilhada(tipo, id){
+  if(!id) return;
+  try{
+    var o = galTombstonesLocais();
+    o[id] = {tipo: tipo, em: Date.now()};
+    localStorage.setItem(GAL_TOMB_KEY, JSON.stringify(o));
+  }catch(e){}
+  agendarSyncGaleria();
+}
+async function galIndiceLocal(){
+  var idx = galIndiceVazio();
+  var evs = await idbAll("events"), vids = await idbAll("videos");
+  evs.forEach(function(ev){ var m = galMetaEvento(ev); if(m) idx.eventos[m.id] = m; });
+  vids.forEach(function(v){ var m = galMetaVideo(v); if(m) idx.videos[m.id] = m; });
+  idx.excluidos = galTombstonesLocais();
+  return idx;
+}
+async function galBaixarIndice(){
+  try{
+    var r = await fetchTimeout(sbPublicUrl(galIndicePath()) + "?t=" + Date.now(), {}, 15000);
+    if(!r.ok) return null;
+    var j = await r.json();
+    return (j && typeof j === "object") ? j : null;
+  }catch(e){ return null; }
+}
+/* Descobre galerias que já estavam no servidor antes do índice:
+   pastas de evento na raiz do bucket + galeria.json/arquivos de cada uma. */
+async function galDescobrirServidor(){
+  var idx = galIndiceVazio();
+  var raiz = [];
+  try{ raiz = await sbListarArquivos(""); }catch(e){ return idx; }
+  var pastas = (raiz || []).filter(function(f){ return f && f.name && f.name.charAt(0) !== "_" && !f.id; });
+  for(var i = 0; i < pastas.length; i++){
+    var evId = pastas[i].name;
+    var nome = "", cliente = "", data = "";
+    try{
+      var r = await fetchTimeout(sbPublicUrl(evId + "/galeria.json") + "?t=" + Date.now(), {}, 12000);
+      if(r.ok){
+        var g = await r.json();
+        nome = g.nome || ""; cliente = g.cliente || ""; data = g.data || "";
+        (g.videos || []).forEach(function(v){
+          if(!v || !v.id) return;
+          idx.videos[v.id] = {id: v.id, grupo: galGrupo(), eventId: evId, name: v.nome || "",
+            fxLabel: "", guest: v.convidado || "", consent: null,
+            createdAt: Date.parse(v.criadoEm || "") || 0,
+            atualizadoEm: Date.parse(v.criadoEm || "") || 0,
+            sbPath: v.caminho || "", sbLink: v.link || (v.caminho ? sbPublicUrl(v.caminho) : ""),
+            sbUploadedAt: Date.parse(v.criadoEm || "") || 0, sbCreatedAt: v.criadoEm || "",
+            sbTamanho: v.tamanho || 0, sbLeve: !!v.leve};
+        });
+      }
+    }catch(e){}
+    try{
+      var arquivos = await sbListarArquivos(evId + "/");
+      (arquivos || []).forEach(function(f){
+        if(!f || !f.name || f.name === "galeria.json") return;
+        var m = f.name.match(/^([^_]+)_(.+)$/);
+        if(!m) return;
+        var vid = m[1];
+        if(idx.videos[vid]) return;
+        var criado = f.created_at ? Date.parse(f.created_at) : 0;
+        idx.videos[vid] = {id: vid, grupo: galGrupo(), eventId: evId, name: m[2],
+          fxLabel: "", guest: "", consent: null, createdAt: criado, atualizadoEm: criado,
+          sbPath: evId + "/" + f.name, sbLink: sbPublicUrl(evId + "/" + f.name),
+          sbUploadedAt: criado, sbCreatedAt: f.created_at || "",
+          sbTamanho: (f.metadata && f.metadata.size) || 0, sbLeve: false};
+      });
+    }catch(e){}
+    idx.eventos[evId] = {id: evId, grupo: galGrupo(), name: nome || "Evento (servidor)",
+      client: cliente, date: data, createdAt: 0, atualizadoEm: 0, frame: null, fx: null, fxScope: null};
+  }
+  return idx;
+}
+/* Aplica o índice mesclado no aparelho: cria o que falta (remoto),
+   atualiza metadados sem apagar o blob local, aplica exclusões. */
+async function galAplicarIndice(idx){
+  var mudou = false;
+  var evsLocais = await idbAll("events"), vidsLocais = await idbAll("videos");
+  var evPorId = {}, vidPorId = {};
+  evsLocais.forEach(function(e){ evPorId[e.id] = e; });
+  vidsLocais.forEach(function(v){ vidPorId[v.id] = v; });
+  var idsEv = Object.keys(idx.eventos || {});
+  for(var i = 0; i < idsEv.length; i++){
+    var m = idx.eventos[idsEv[i]], local = evPorId[m.id];
+    if(!local){
+      await idbPut("events", {id: m.id, grupo: m.grupo || galGrupo(), name: m.name, client: m.client,
+        date: m.date, createdAt: m.createdAt || Date.now(), atualizadoEm: m.atualizadoEm || 0,
+        frame: m.frame, fx: m.fx, fxScope: m.fxScope, remoto: true});
+      mudou = true;
+    } else if((m.atualizadoEm || 0) > (local.atualizadoEm || local.createdAt || 0) && m.name){
+      local.name = m.name; local.client = m.client; local.date = m.date;
+      if(m.frame) local.frame = m.frame;
+      if(m.fx) local.fx = m.fx;
+      if(m.fxScope) local.fxScope = m.fxScope;
+      local.atualizadoEm = m.atualizadoEm;
+      await idbPut("events", local); mudou = true;
+    }
+  }
+  var idsVid = Object.keys(idx.videos || {});
+  for(var j = 0; j < idsVid.length; j++){
+    var mv = idx.videos[idsVid[j]], lv = vidPorId[mv.id];
+    if(!lv){
+      await idbPut("videos", {id: mv.id, grupo: mv.grupo || galGrupo(), eventId: mv.eventId,
+        name: mv.name, blob: null, remoto: true, fxLabel: mv.fxLabel, guest: mv.guest,
+        consent: mv.consent, createdAt: mv.createdAt || Date.now(), atualizadoEm: mv.atualizadoEm || 0,
+        hostedLink: "", sbPath: mv.sbPath, sbLink: mv.sbLink, sbUploadedAt: mv.sbUploadedAt,
+        sbCreatedAt: mv.sbCreatedAt, sbTamanho: mv.sbTamanho, sbLeve: mv.sbLeve});
+      mudou = true;
+    } else if((mv.atualizadoEm || 0) > (lv.atualizadoEm || lv.sbUploadedAt || lv.createdAt || 0)){
+      lv.sbPath = mv.sbPath; lv.sbLink = mv.sbLink; lv.sbUploadedAt = mv.sbUploadedAt;
+      lv.sbCreatedAt = mv.sbCreatedAt; lv.sbTamanho = mv.sbTamanho; lv.atualizadoEm = mv.atualizadoEm;
+      await idbPut("videos", lv); mudou = true;
+    }
+  }
+  var idsExc = Object.keys(idx.excluidos || {});
+  for(var k = 0; k < idsExc.length; k++){
+    var t = idx.excluidos[idsExc[k]];
+    if(t.tipo === "evento" && evPorId[idsExc[k]] && (t.em || 0) >= (evPorId[idsExc[k]].atualizadoEm || evPorId[idsExc[k]].createdAt || 0)){
+      await idbDel("events", idsExc[k]); mudou = true;
+      if(currentEventId === idsExc[k]) currentEventId = null;
+    }
+    if(t.tipo === "video" && vidPorId[idsExc[k]] && (t.em || 0) >= (vidPorId[idsExc[k]].atualizadoEm || vidPorId[idsExc[k]].createdAt || 0)){
+      await idbDel("videos", idsExc[k]); mudou = true;
+    }
+  }
+  return mudou;
+}
+var galSyncRodando = false, galSyncTimer = null;
+function agendarSyncGaleria(){
+  if(galSyncTimer) clearTimeout(galSyncTimer);
+  galSyncTimer = setTimeout(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 1200);
+}
+async function sincronizarGaleriaCompartilhada(){
+  if(galSyncRodando) return false;
+  if(typeof navigator !== "undefined" && navigator.onLine === false) return false;
+  if(!sb360Key()) return false;
+  galSyncRodando = true;
+  try{
+    var remoto = await galBaixarIndice();
+    var descoberto = await galDescobrirServidor();
+    var local = await galIndiceLocal();
+    var mesclado = galMesclarIndices(galMesclarIndices(remoto, descoberto), local);
+    mesclado.grupo = galGrupo();
+    mesclado.atualizadoEm = Date.now();
+    var mudou = await galAplicarIndice(mesclado);
+    /* Sobe o índice mesclado: migra o que só existia neste aparelho e
+       grava as galerias antigas descobertas no servidor. */
+    try{
+      await sbUploadArquivo(galIndicePath(), new Blob([JSON.stringify(mesclado)], {type: "application/json"}));
+    }catch(e){}
+    if(mudou){
+      try{ await loadEvents(); }catch(e){}
+      if(currentEventId){ try{ await renderVideos(); updateEventGalleryBox(); }catch(e){} }
+    }
+    return mudou;
+  }catch(e){ return false; }
+  finally{ galSyncRodando = false; }
+}
+/*__GALERIA_COMPARTILHADA_FIM__*/
+
 /* ============ EXCLUSÃO DE VÍDEOS (com confirmação e registro na Central) ============
    Excluir um vídeo só (na lista do evento ou na lista do servidor) ou todos
    os vídeos do evento de uma vez. Tudo passa pelo aviso de confirmação
@@ -4169,6 +4497,7 @@ function confirmarExclusao(texto){
    (sem o vídeo; se não sobrou nenhum, o galeria.json é apagado). Depois
    registra a exclusão na Central. Quem chama já pediu a confirmação. */
 async function excluirVideo360(v, evNome){
+  galRegistrarExclusaoCompartilhada("video", v && v.id);
   var nome = (v && v.name) || "vídeo";
   var ev = evNome || "";
   if(v.sbPath){ try{ await sbApagarArquivo(v.sbPath); }catch(e){} }
@@ -4273,6 +4602,7 @@ async function excluirEvento360(evId){
     try{ await idbDel("videos", vids[i].id); }catch(e){}
   }
   try{ await idbDel("events", evId); }catch(e){}
+  galRegistrarExclusaoCompartilhada("evento", evId);
   /* 2. Se era o evento aberto, fecha ele. */
   var eraAberto = (currentEventId === evId);
   if(eraAberto){ currentEventId = null; try{ $("eventOpen").style.display = "none"; }catch(e){} }
@@ -4334,7 +4664,9 @@ async function sbEnviarVideo(v, btn, opts){
     if(lightBlobs[v.id]) delete lightBlobs[v.id];
     sbSetStatus("✅ Enviado ✓ — link válido por 5 dias." + (envio.leve ? " (versão leve para o servidor; a original com qualidade total continua neste aparelho)" : ""));
     var b3 = $("sbProgBar"); if(b3) b3.style.width = "100%";
+    v.atualizadoEm = Date.now(); try{ await idbPut("videos", v); }catch(e){}
     await sbAtualizarGaleriaJson(v.eventId);
+    agendarSyncGaleria();
     updateSbBox();
     updateEventGalleryBox();
     await renderVideos(); renderSbList();
@@ -4578,7 +4910,7 @@ async function limparVideosExpirados(){
             try{ registrarExclusao360("video", "Vídeo \"" + (nomeApagado || f.name) + "\" do evento \"" + (evs[i].name || "") + "\" apagado automaticamente (expirou após 5 dias)", path, { nome: "Sistema (limpeza automática)", login: "sistema" }); }catch(e2){}
           }catch(e){ continue; }
           for(var m=0;m<all.length;m++){
-            if(all[m].sbPath === path){ all[m].sbPath = ""; all[m].sbLink = ""; all[m].sbUploadedAt = 0; all[m].sbCreatedAt = ""; await idbPut("videos", all[m]); }
+            if(all[m].sbPath === path){ all[m].sbPath = ""; all[m].sbLink = ""; all[m].sbUploadedAt = 0; all[m].sbCreatedAt = ""; all[m].atualizadoEm = Date.now(); await idbPut("videos", all[m]); }
           }
         }
       }
@@ -4589,10 +4921,16 @@ async function limparVideosExpirados(){
     for(var a=0;a<idsAfetados.length;a++){ try{ await sbAtualizarGaleriaJson(idsAfetados[a]); }catch(e){} }
   }catch(e){}
   sbCleanupRunning = false;
-  if(apagados){ if(currentEventId){ try{ await renderVideos(); }catch(e){} } renderSbList(); }
+  if(apagados){ agendarSyncGaleria(); if(currentEventId){ try{ await renderVideos(); }catch(e){} } renderSbList(); }
   return apagados;
 }
 loadEvents();
+/* Galeria/eventos compartilhados MK: sincroniza ao abrir, a cada 60 s,
+   ao voltar para a tela e quando a internet volta. */
+setTimeout(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 1500);
+setInterval(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 60000);
+document.addEventListener("visibilitychange", function(){ if(!document.hidden) sincronizarGaleriaCompartilhada().catch(function(){}); });
+window.addEventListener("online", function(){ sincronizarGaleriaCompartilhada().catch(function(){}); });
 /* Ao abrir o aplicativo, apagar do servidor os vídeos com mais de 5 dias (o servidor não tem limpeza sozinho). */
 setTimeout(function(){ limparVideosExpirados().catch(function(){}); }, 5000);
 /* Fila offline: quando a internet voltar, envia sozinho o que ficou na fila;
@@ -4772,7 +5110,7 @@ function showPhotoPreview(blob, art){
   var bg = $("btnPreviewGallery"); if(bg) bg.style.display = currentEventId ? "" : "none"; /* "Ver todos os vídeos do evento" (Rodada 6) */
   /* Salva na galeria do evento e vira o alvo do envio ao servidor / QR,
      igual ao video final (lastSavedVideo). */
-  saveFinalPhoto(art).then(function(rec){ lastSavedVideo = rec || null; updateSbBox(); if(rec) sbAutoEnviar(rec); /* envio automático para o servidor, sem travar a tela */ });
+  saveFinalPhoto(art).then(function(rec){ lastSavedVideo = rec || null; updateSbBox(); if(rec){ sbAutoEnviar(rec); agendarSyncGaleria(); } });
   showScreen("screen-preview");
 }
 async function saveFinalPhoto(art){
