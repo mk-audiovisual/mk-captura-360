@@ -739,7 +739,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <div class="camstage">
 <div class="cambox">
 <video id="cam" playsinline autoplay muted></video>
-<canvas id="frameOverlay" width="720" height="1280" aria-hidden="true" style="display:none"></canvas>
+<canvas id="frameOverlay" width="360" height="640" aria-hidden="true" style="display:none"></canvas>
 <div class="cam-top">
 <button class="cam-back" id="btnBackWelcome" aria-label="Voltar">←</button>
 <div class="cam-ev" id="camEventName">Captura 360</div>
@@ -864,13 +864,13 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <button id="btnClosePreview" aria-label="Fechar prévia" title="Fechar e gravar o próximo vídeo" style="display:none">✕</button>
 <div class="backrow"><button class="back" id="btnBackCapture">← Voltar</button></div>
 <h2>Prévia</h2>
-<div id="rawPreviewWrap"><div id="rawPreviewBox"><video id="origVideo" playsinline controls style="display:none"></video><canvas id="previewFrame" width="720" height="1280" aria-hidden="true" style="display:none"></canvas></div></div>
+<div id="rawPreviewWrap"><div id="rawPreviewBox"><video id="origVideo" playsinline controls preload="metadata" style="display:none"></video><canvas id="previewFrame" width="360" height="640" aria-hidden="true" style="display:none"></canvas></div></div>
 <p class="mut" id="origInfo">Nenhum vídeo gravado ainda.</p>
 <p id="processingBadge">⏳ Processando o vídeo final… aguarde</p>
 <button class="btn big" id="btnProcess" disabled>✨ Gerar vídeo final</button>
 <div class="progress"><i id="progBar"></i></div>
 <p class="mut" id="progText">Grave um vídeo primeiro.</p>
-<video id="finalVideo" playsinline controls style="display:none"></video>
+<video id="finalVideo" playsinline controls preload="metadata" style="display:none"></video>
 <img id="gifPreview" alt="Prévia do GIF" style="display:none">
 <img id="photoPreview" alt="Prévia da foto do Totem" style="display:none">
 <!-- Bolinhas de envio NA PRÉVIA (tela cheia): mesmas ações da tela de
@@ -1142,7 +1142,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <div class="count-overlay" id="countOverlay"><div class="big" id="countNum">3</div><div class="sub" id="countSub">Prepare-se...</div></div>
 <div class="phrase-overlay" id="phraseOverlay"><div class="phrase" id="phraseText"></div><div class="phrase-sub" id="phraseSub"></div></div>
 <div id="galleryOverlay">
-<video id="galVideo" playsinline controls autoplay></video>
+<video id="galVideo" playsinline controls preload="metadata"></video>
 <img id="galImg" alt="Foto do GIF" style="display:none">
 <p id="galTitle" style="text-align:center;margin:8px"></p>
 <div style="display:flex;gap:8px;justify-content:center;padding:10px;flex-wrap:wrap">
@@ -1369,7 +1369,7 @@ async function openCamera(force){
        Agora pede Full HD (1920x1080) e 30 quadros por segundo; o navegador
        entrega o máximo que o celular suporta. O vídeo final continua
        720x1280 (formato da moldura), mas desenhado a partir da fonte Full HD. */
-    stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30}}, audio:true});
+    var _fraco=aparelhoFraco(); stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:_fraco?1280:1920}, height:{ideal:_fraco?720:1080}, frameRate:{ideal:30,max:30}}, audio:true});
     var v = $("cam"); v.srcObject = stream; await v.play();
     $("camStatus").textContent = captureMode === "totem" ? "Câmera aberta. Posicione a pessoa na frente do totem." : "Câmera aberta. Posicione o celular na plataforma 360.";
     $("btnRec").disabled = false; $("btnPhoto").disabled = false; $("btnFlip").disabled = false;
@@ -1414,8 +1414,8 @@ function frameOverlayTick(ts){
         var v = $("cam");
         if(v && v.readyState >= 2){
           var fctx = cv.getContext("2d");
-          fctx.clearRect(0, 0, 720, 1280);
-          drawFrame(fctx, 720, 1280, Date.now() % 100000);
+          fctx.clearRect(0, 0, 360, 640);
+          drawFrame(fctx, 360, 640, Date.now() % 100000);
         }
       }
     } else {
@@ -1498,7 +1498,10 @@ function motionTick(){
 var REC_BITS = 12000000; /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
    O vídeo CRU (gravação original) NÃO fica guardado: depois de renderizar o
    vídeo final ele é excluído da memória (discardRawVideo) — ver showFinal. */
-var REC_BITS_LIGHT = 6000000; /* 6 Mbps — versão leve que vai para o servidor (720x1280).
+var REC_BITS_LIGHT = 3000000; /* v21: exibição/servidor leve e fluida (720x1280, 3 Mbps);
+   o arquivo do cliente/download/compartilhar continua o final de 12 Mbps. */
+function aparelhoFraco(){ try{ return (navigator.hardwareConcurrency||8)<=4 || (navigator.deviceMemory||8)<=4; }catch(e){ return false; } }
+var previewURL = null; /* URL só de exibição (leve); download usa finalURL (total) */ /* 6 Mbps — versão leve que vai para o servidor (720x1280).
    6 Mbps = 0,75 MB/s: um vídeo de 30 s fica com ~22 MB. No plano gratuito
    do Supabase (1 GB) cabem uns 45 vídeos de 30 s por vez. O vídeo final
    (12 Mbps, ~45 MB por 30 s) continua guardado no aparelho, na galeria. */
@@ -1528,6 +1531,7 @@ function isPhotoBlob(blob){ return !!(blob && blob.type && blob.type.indexOf("im
 function resetPreviewState(){
   finalBlob = null;
   if(finalURL){ URL.revokeObjectURL(finalURL); finalURL = null; }
+  if(typeof previewURL!=="undefined" && previewURL){ URL.revokeObjectURL(previewURL); previewURL=null; }
   var fv = $("finalVideo"); if(fv){ fv.removeAttribute("src"); fv.style.display = "none"; }
   var gi = $("gifPreview"); if(gi){ gi.removeAttribute("src"); gi.style.display = "none"; }
   var pv = $("photoPreview"); if(pv) pv.style.display = "none";
@@ -1565,8 +1569,8 @@ function previewFrameTick(ts){
         previewFrameLast = ts || 0;
         try{
           var fctx = cv.getContext("2d");
-          fctx.clearRect(0, 0, 720, 1280);
-          drawFrame(fctx, 720, 1280, Date.now() % 100000);
+          fctx.clearRect(0, 0, 360, 640);
+          drawFrame(fctx, 360, 640, Date.now() % 100000);
         }catch(e){}
       }
     } else {
@@ -1683,7 +1687,7 @@ function startRecording(){
   resetPreviewState();
   chunks = [];
   var mime = pickMime();
-  try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS} : {videoBitsPerSecond:REC_BITS}); }
+  var _rb=aparelhoFraco()?8000000:REC_BITS; try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:_rb} : {videoBitsPerSecond:_rb}); }
   catch(e){ alert("Este navegador não permite gravar vídeo: " + e.message); return; }
   rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = function(){
@@ -2561,9 +2565,11 @@ function galShow(i){
   $("galTitle").textContent = (galIdx+1) + " de " + galList.length + " — " + v.name + (v.guest ? " • " + v.guest : "");
   if((v.blob && (v.blob.type === "image/gif" || v.blob.type.indexOf("image/") === 0)) || /\.(jpe?g|png|gif)$/i.test(v.name || "")){
     gv.pause(); gv.style.display = "none";
+    if(!galURLs[galIdx] && v.blob) galURLs[galIdx] = URL.createObjectURL(v.blob);
     gi.src = galURLs[galIdx]; gi.style.display = "block";
   } else {
     gi.style.display = "none"; gv.style.display = "block";
+    if(!galURLs[galIdx] && v.blob) galURLs[galIdx] = URL.createObjectURL(v.blob);
     gv.src = galURLs[galIdx];
     gv.play().catch(function(){});
   }
@@ -2575,7 +2581,7 @@ $("btnGallery").addEventListener("click", async function(){
   galList = all.filter(function(v){ return v.eventId === currentEventId; }).sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
   if(!galList.length){ alert("Este evento ainda não tem vídeos nem fotos."); return; }
   galURLs.forEach(function(u){ URL.revokeObjectURL(u); });
-  galURLs = galList.map(function(v){ return v.blob ? URL.createObjectURL(v.blob) : (v.sbLink || ""); });
+  galURLs = galList.map(function(v){ return v.sbLink || ""; }); /* leve do servidor; local sob demanda em galShow */
   $("galleryOverlay").style.display = "flex";
   galShow(0);
 });
@@ -2644,7 +2650,7 @@ async function tvRecarregarLista(){
   if(!mudou) return;
   galURLs.forEach(function(u){ if(u && u.indexOf("blob:") === 0) URL.revokeObjectURL(u); });
   galList = nova;
-  galURLs = galList.map(function(v){ return v.blob ? URL.createObjectURL(v.blob) : (v.sbLink || ""); });
+  galURLs = galList.map(function(v){ return v.sbLink || ""; }); /* leve do servidor; local sob demanda em galShow */
   var pos = galList.findIndex(function(v){ return v.id === atualId; });
   galIdx = pos >= 0 ? pos : 0;
 }
@@ -2660,7 +2666,7 @@ $("btnTV").addEventListener("click", async function(){
                .sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
   if(!galList.length){ alert("Este evento ainda não tem vídeos para a TV."); return; }
   galURLs.forEach(function(u){ if(u && u.indexOf("blob:") === 0) URL.revokeObjectURL(u); });
-  galURLs = galList.map(function(v){ return v.blob ? URL.createObjectURL(v.blob) : (v.sbLink || ""); });
+  galURLs = galList.map(function(v){ return v.sbLink || ""; }); /* leve do servidor; local sob demanda em galShow */
   tvMode = true;
   slideshowOn = true; /* foto/GIF avança sozinho; vídeo avança no fim, em loop */
   var b = $("galSlide"); if(b) b.textContent = "⏸ Parar apresentação";
@@ -2880,7 +2886,11 @@ function showFinal(blob, label){
        termina e volta do começo sozinho. A música do aparelho para aqui
        para não tocar por cima da música que já está dentro do vídeo. */
     stopPreviewMusic();
-    var fv = $("finalVideo"); fv.src = finalURL; fv.style.display = "block";
+    var fv = $("finalVideo");
+    if(previewURL){ URL.revokeObjectURL(previewURL); previewURL=null; }
+    /* Exibição leve e fluida no celular; baixar/compartilhar usa finalBlob (total). */
+    fv.src = (finalBlobLight && finalBlobLight.size) ? (previewURL=URL.createObjectURL(finalBlobLight)) : finalURL;
+    fv.style.display = "block";
     fv.loop = true; fv.muted = false; fv.playsInline = true;
     try{ var pp = fv.play(); if(pp && pp.catch) pp.catch(function(){ try{ fv.muted = true; var pp2 = fv.play(); if(pp2 && pp2.catch) pp2.catch(function(){}); }catch(e){} }); }catch(e){}
   }
