@@ -635,6 +635,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <h2>Eventos</h2>
 <p class="mut">Escolha um evento para abrir ou crie um novo. Ao criar, a pasta do evento já nasce no servidor e a galeria já funciona.</p>
 <button class="btn big" id="btnNewEvent">+ Criar evento</button>
+<p class="mut" id="galSyncStatus">🔄 Sincronização do grupo: aguardando…</p>
 <p class="mut" id="eventsHint">👆 Toque em "+ Criar evento" ou em "Abrir" num evento da lista para começar.</p>
 <div id="eventList" style="margin-top:10px"></div>
 </section>
@@ -1015,6 +1016,8 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <button class="btn sec" id="btnGrupoTrocar">Trocar / criar grupo</button>
 <button class="btn ghost" id="btnGrupoNovo">Gerar código novo</button>
 <p class="mut" id="grupoAtualInfo"></p>
+<p class="mut" id="galSyncStatus2"></p>
+<button class="btn sec" id="btnGalSyncAgora">🔄 Sincronizar agora</button>
 </div>
 
 <div class="setcard">
@@ -4206,6 +4209,18 @@ function sbUploadArquivo(path, blob, onProgress){
     }
     xhr.onload = function(){
       if(xhr.status >= 200 && xhr.status < 300){ resolve(xhr.responseText); return; }
+      /* CAUSA RAIZ (11/12): a política do bucket permite CRIAR e APAGAR,
+         mas não SOBRESCREVER (upsert em arquivo existente = 403 RLS).
+         A 1ª sincronização criava o índice e todas as seguintes falhavam
+         em silêncio — exclusões e eventos novos nunca subiam.
+         Correção: apaga o arquivo e envia de novo (criação nova). */
+      if((xhr.status === 400 || xhr.status === 403 || xhr.status === 409) && !blob._sbRetry){
+        blob._sbRetry = true;
+        sbApagarArquivo(path).catch(function(){}).then(function(){
+          sbUploadArquivo(path, blob, onProgress).then(resolve, reject);
+        });
+        return;
+      }
       var msg = "";
       try{ var j = JSON.parse(xhr.responseText); msg = j.message || j.error || ""; }catch(e){}
       reject(new Error("Servidor respondeu " + xhr.status + (msg ? ": " + msg : "")));
@@ -4351,7 +4366,8 @@ async function galDescobrirServidor(){
   if(galGrupo() !== "mk") return idx; /* pastas antigas do bucket sao da MK; grupo de comprador fica isolado */
   var raiz = [];
   try{ raiz = await sbListarArquivos(""); }catch(e){ return idx; }
-  var pastas = (raiz || []).filter(function(f){ return f && f.name && f.name.charAt(0) !== "_" && !f.id; });
+  var _tomb = galTombstonesLocais();
+  var pastas = (raiz || []).filter(function(f){ return f && f.name && f.name.charAt(0) !== "_" && !f.id && !_tomb[f.name]; });
   for(var i = 0; i < pastas.length; i++){
     var evId = pastas[i].name;
     var nome = "", cliente = "", data = "";
@@ -4487,16 +4503,23 @@ async function galBaixarMolduras(idx){
     }catch(e){}
   }
 }
-var galSyncRodando = false, galSyncTimer = null;
+var galSyncRodando = false, galSyncTimer = null, galSyncUltimoOk = 0, galSyncUltimoErro = "";
+function galSyncStatus(txt, erro){
+  ["galSyncStatus","galSyncStatus2"].forEach(function(id){
+    var el = document.getElementById(id);
+    if(el){ el.textContent = txt; el.style.color = erro ? "#ff7b72" : ""; el.style.fontWeight = erro ? "700" : ""; }
+  });
+}
 function agendarSyncGaleria(){
   if(galSyncTimer) clearTimeout(galSyncTimer);
   galSyncTimer = setTimeout(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 1200);
 }
 async function sincronizarGaleriaCompartilhada(){
   if(galSyncRodando) return false;
-  if(typeof navigator !== "undefined" && navigator.onLine === false) return false;
-  if(!sb360Key()) return false;
+  if(typeof navigator !== "undefined" && navigator.onLine === false){ galSyncStatus("⚠️ Sem internet — sincroniza sozinho quando voltar.", true); return false; }
+  if(!sb360Key()){ galSyncStatus("⚠️ Sincronização não configurada neste aparelho.", true); return false; }
   galSyncRodando = true;
+  galSyncStatus("🔄 Sincronizando com o grupo…");
   try{
     await galSubirMoldurasLocais();
     var remoto = await galBaixarIndice();
@@ -4509,15 +4532,23 @@ async function sincronizarGaleriaCompartilhada(){
     await galBaixarMolduras(mesclado);
     /* Sobe o índice mesclado: migra o que só existia neste aparelho e
        grava as galerias antigas descobertas no servidor. */
-    try{
-      await sbUploadArquivo(galIndicePath(), new Blob([JSON.stringify(mesclado)], {type: "application/json"}));
-    }catch(e){}
+    /* Servidor é a fonte da verdade: se não gravar o índice, avisa na
+       tela (nada de falha silenciosa) e tenta de novo em 15 s. */
+    await sbUploadArquivo(galIndicePath(), new Blob([JSON.stringify(mesclado)], {type: "application/json"}));
     if(mudou){
       try{ await loadEvents(); }catch(e){}
       if(currentEventId){ try{ await renderVideos(); updateEventGalleryBox(); }catch(e){} }
     }
+    galSyncUltimoOk = Date.now(); galSyncUltimoErro = "";
+    var _h = new Date(galSyncUltimoOk);
+    galSyncStatus("✅ Grupo sincronizado às " + ("0"+_h.getHours()).slice(-2) + ":" + ("0"+_h.getMinutes()).slice(-2) + " — mesmos eventos em todos os aparelhos do grupo.");
     return mudou;
-  }catch(e){ return false; }
+  }catch(e){
+    galSyncUltimoErro = (e && e.message) || "falha de rede";
+    galSyncStatus("⚠️ Sincronização falhou (" + galSyncUltimoErro + "). Tentando de novo sozinho…", true);
+    setTimeout(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 15000);
+    return false;
+  }
   finally{ galSyncRodando = false; }
 }
 function galAtualizarInfoGrupo(){
@@ -4540,6 +4571,7 @@ async function galTrocarGrupo(codigo){
 document.addEventListener("DOMContentLoaded", function(){
   galAtualizarInfoGrupo();
   var b = $("btnGrupoTrocar"); if(b) b.addEventListener("click", function(){ galTrocarGrupo($("grupoCodigo").value); });
+  var bs = $("btnGalSyncAgora"); if(bs) bs.addEventListener("click", function(){ sincronizarGaleriaCompartilhada().catch(function(){}); });
   var n = $("btnGrupoNovo"); if(n) n.addEventListener("click", function(){
     var c = "grupo-" + Math.random().toString(36).slice(2, 8);
     $("grupoCodigo").value = c;
@@ -5145,7 +5177,17 @@ var _bi = $("btnInstall"); if(_bi) _bi.addEventListener("click", installApp);
 var _bis = $("btnInstallSettings"); if(_bis) _bis.addEventListener("click", installApp);
 updateInstallUI();
 
-if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(function(){}); }
+if("serviceWorker" in navigator){
+  var _swRecarregou = false;
+  navigator.serviceWorker.addEventListener("controllerchange", function(){
+    if(_swRecarregou) return; _swRecarregou = true;
+    try{ if(!sessionStorage.getItem("mk360_sw_reload")){ sessionStorage.setItem("mk360_sw_reload","1"); location.reload(); } }catch(e){ location.reload(); }
+  });
+  navigator.serviceWorker.register("sw.js").then(function(reg){
+    try{ reg.update(); }catch(e){}
+    setInterval(function(){ try{ reg.update(); }catch(e){} }, 60000);
+  }).catch(function(){});
+}
 
 /* ================= ABA DE TOTEM (foto) =================
    Segundo modo da cabine, no mesmo sistema: o Totem Fotografico tira FOTO
