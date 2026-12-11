@@ -683,7 +683,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v51";
+window.MK360_VERSION = "v52";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -1277,7 +1277,7 @@ window.MK360_VERSION = "v51";
 <label for="mkWhatsContato">WhatsApp da MK Audiovisual</label>
 <input id="mkWhatsContato" inputmode="tel" value="(11) 94938-7109" placeholder="Ex.: (11) 94938-7109">
 <label for="mkInstagram">Instagram da MK Audiovisual (com @)</label>
-<input id="mkInstagram" placeholder="Ex.: @nomedoinstagram — se deixar vazio, a mensagem sai sem o Instagram">
+<input id="mkInstagram" value="@mk_audiovisual01" placeholder="Ex.: @mk_audiovisual01">
 <p class="mut" id="mkContatosInfo"></p>
 </div>
 
@@ -4029,23 +4029,28 @@ function normalizeWhatsNumber(raw){
   return d;
 }
 /* v50: contatos da MK que vao na mensagenzinha do WhatsApp. O WhatsApp
-   da MK ja vem preenchido; o Instagram ele preenche uma vez nas
-   Configuracoes e fica salvo neste aparelho (sem @ salvo, a linha do
-   Instagram simplesmente nao sai — nada de @ inventado). */
+   e o Instagram da MK ja vem preenchidos e ficam salvos neste aparelho;
+   se ele trocar nas Configuracoes, vale o que estiver salvo. */
 var MK_CONTATOS_KEY = "mk360ContatosMK";
 function mkContatos(){
-  var c = {whats: "(11) 94938-7109", insta: ""};
+  var c = {whats: "(11) 94938-7109", insta: "@mk_audiovisual01"};
   try{
     var salvo = JSON.parse(localStorage.getItem(MK_CONTATOS_KEY) || "null");
     if(salvo && typeof salvo === "object"){
       if(typeof salvo.whats === "string") c.whats = salvo.whats;
-      if(typeof salvo.insta === "string") c.insta = salvo.insta;
+      if(typeof salvo.insta === "string" && salvo.insta.trim()) c.insta = salvo.insta;
       /* v51: o numero certo da MK e (11) 94938-7109 — se o aparelho
          salvou o antigo (95938), troca uma vez e grava de volta,
-         sem mexer no @ do Instagram ja preenchido. */
-      var digitos = c.whats.replace(/\D/g, "");
+         sem mexer no @ do Instagram ja preenchido.
+         v52: se o Instagram estiver vazio no aparelho, preenche com
+         @mk_audiovisual01 e grava; outro @ salvo e respeitado. */
+      var digitos = c.whats.replace(/\D/g, ""), mudou = false;
       if(digitos === "11959387109" || digitos === "5511959387109"){
         c.whats = "(11) 94938-7109";
+        mudou = true;
+      }
+      if(!(typeof salvo.insta === "string" && salvo.insta.trim())) mudou = true;
+      if(mudou){
         try{ localStorage.setItem(MK_CONTATOS_KEY, JSON.stringify(c)); }catch(e2){}
       }
     }
