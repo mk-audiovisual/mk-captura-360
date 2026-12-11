@@ -683,7 +683,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v50";
+window.MK360_VERSION = "v51";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -1275,7 +1275,7 @@ window.MK360_VERSION = "v50";
 <h3>💬 Contatos da MK na mensagem</h3>
 <p class="mut">Estes contatos vão no final da mensagenzinha que o cliente recebe no WhatsApp, junto com o agradecimento e o vídeo dele. Ficam salvos neste aparelho — preenche uma vez só.</p>
 <label for="mkWhatsContato">WhatsApp da MK Audiovisual</label>
-<input id="mkWhatsContato" inputmode="tel" value="(11) 95938-7109" placeholder="Ex.: (11) 95938-7109">
+<input id="mkWhatsContato" inputmode="tel" value="(11) 94938-7109" placeholder="Ex.: (11) 94938-7109">
 <label for="mkInstagram">Instagram da MK Audiovisual (com @)</label>
 <input id="mkInstagram" placeholder="Ex.: @nomedoinstagram — se deixar vazio, a mensagem sai sem o Instagram">
 <p class="mut" id="mkContatosInfo"></p>
@@ -4034,12 +4034,20 @@ function normalizeWhatsNumber(raw){
    Instagram simplesmente nao sai — nada de @ inventado). */
 var MK_CONTATOS_KEY = "mk360ContatosMK";
 function mkContatos(){
-  var c = {whats: "(11) 95938-7109", insta: ""};
+  var c = {whats: "(11) 94938-7109", insta: ""};
   try{
     var salvo = JSON.parse(localStorage.getItem(MK_CONTATOS_KEY) || "null");
     if(salvo && typeof salvo === "object"){
       if(typeof salvo.whats === "string") c.whats = salvo.whats;
       if(typeof salvo.insta === "string") c.insta = salvo.insta;
+      /* v51: o numero certo da MK e (11) 94938-7109 — se o aparelho
+         salvou o antigo (95938), troca uma vez e grava de volta,
+         sem mexer no @ do Instagram ja preenchido. */
+      var digitos = c.whats.replace(/\D/g, "");
+      if(digitos === "11959387109" || digitos === "5511959387109"){
+        c.whats = "(11) 94938-7109";
+        try{ localStorage.setItem(MK_CONTATOS_KEY, JSON.stringify(c)); }catch(e2){}
+      }
     }
   }catch(e){}
   return c;
