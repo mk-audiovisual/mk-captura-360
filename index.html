@@ -6472,5 +6472,33 @@ document.addEventListener("click", function(e){
 })();
 </script>
 
+<style id="mk-v34-preview-bottom">
+/* v34: pedido do operador testando — nada de "Confirmar e compartilhar"
+   no meio da previa (as bolinhas do lado ja compartilham; o video toca
+   limpo atras). Carregamento (barrinha de % do envio e o do processamento)
+   ancorado na faixa de baixo, na altura do Refazer, um pouco mais pra
+   frente (a direita dele), sem cobrir o Refazer nem sair da tela. */
+#screen-preview.fullscreen #btnConfirm{display:none!important}
+#screen-preview.fullscreen #btnRetake{position:absolute;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:7;width:118px;margin:0;padding:15px 8px;font-size:16px}
+#screen-preview.fullscreen #btnPreviewGallery{position:absolute;left:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:7;width:118px;margin:0;padding:9px 8px;font-size:12px;line-height:1.2;background:rgba(0,0,0,.55);color:#fff}
+#mk33Upload{left:142px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));padding:7px 10px}
+#mk33Upload .mk33-txt{font-size:12px;margin:0 0 5px}
+/* Processando: selo + barra + texto empilhados na mesma faixa de baixo,
+   a direita do Refazer (antes flutuavam a ~200px do fundo). */
+#screen-preview.fullscreen.rendering #processingBadge{left:142px;right:12px;bottom:calc(92px + env(safe-area-inset-bottom));font-size:14px;padding:5px 10px}
+#screen-preview.fullscreen.rendering .progress{left:142px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom))}
+#screen-preview.fullscreen.rendering #progText{left:142px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));font-size:13px;padding:8px 10px;min-height:40px}
+/* Tela estreita: Refazer um pouco menor e a barrinha ganha largura,
+   sempre ancorada embaixo, sem cobrir botao nenhum. */
+@media (max-width:360px){
+  #screen-preview.fullscreen #btnRetake{width:104px;font-size:15px}
+  #screen-preview.fullscreen #btnPreviewGallery{width:104px}
+  #mk33Upload{left:126px}
+  #screen-preview.fullscreen.rendering #processingBadge,
+  #screen-preview.fullscreen.rendering .progress,
+  #screen-preview.fullscreen.rendering #progText{left:126px}
+}
+</style>
+
 </body>
 </html>
