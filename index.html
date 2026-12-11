@@ -6560,5 +6560,74 @@ document.addEventListener("click", function(e){
 }
 </style>
 
+<style id="mk-v36-arte-previa">
+/* v36: arte do projeto em TELA TODA na previa (processando e depois),
+   carregamento so na barrinha de baixo, nada no meio do video. */
+#screen-preview.fullscreen #previewFrame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:fill!important;z-index:4!important;pointer-events:none}
+#screen-preview.fullscreen #processingBadge,
+#screen-preview.fullscreen #progText,
+#screen-preview.fullscreen .progress,
+#screen-preview.fullscreen #btnConfirm,
+#screen-preview.fullscreen #btnProcess{display:none!important}
+</style>
+<script>
+/* ===== v36: arte na previa, sempre =====
+   Causa do "video seco sem arte": o canvas da moldura morava dentro da
+   caixa 9:16 da previa e o desenho era cacheado uma unica vez — se a arte
+   do projeto ainda nao tinha carregado nesse instante (ou o chkFrame vinha
+   desligado da config do projeto), o canvas ficava vazio/escondido e nunca
+   redesenhava. Agora a arte e uma camada fixa de tela toda dentro da
+   previa, redesenha quando a arte carrega/troca e aparece sempre que o
+   projeto tem arte (PNG) ou a moldura esta ligada. Imagem estatica,
+   custo zero — nao volta o travamento. Depois que o final fica pronto a
+   arte ja vem queimada no video, entao a camada some para nao duplicar. */
+(function(){
+function $(id){ return document.getElementById(id); }
+var prev = $("screen-preview"), cv = $("previewFrame");
+if(!prev || !cv) return;
+prev.appendChild(cv); /* fora da caixa 9:16: tela toda de verdade */
+var chaveDesenhada = "";
+function temArte(){
+  try{ if(typeof customFrameImg !== "undefined" && customFrameImg) return true; }catch(e){}
+  var c = $("chkFrame"); return !!(c && c.checked);
+}
+function artePronta(){
+  try{
+    if(typeof customFrameImg !== "undefined" && customFrameImg)
+      return !!(customFrameImg.complete && customFrameImg.naturalWidth > 0);
+  }catch(e){}
+  return true; /* tema: sempre pronto */
+}
+function chave(){
+  var base = "";
+  try{
+    base = (typeof customFrameImg !== "undefined" && customFrameImg)
+      ? "png|" + customFrameImg.src.length + "|" + customFrameImg.src.slice(-48)
+      : "tema|" + ($("themeSel") ? $("themeSel").value : "");
+  }catch(e){}
+  return base + "|" + ($("topText") ? $("topText").value : "") + "|" + ($("bottomText") ? $("bottomText").value : "");
+}
+function tick(){
+  var naPrevia = prev.classList.contains("on") && prev.classList.contains("fullscreen");
+  var processando = prev.classList.contains("rendering");
+  var temCru = false;
+  try{ temCru = !!(typeof origBlob !== "undefined" && origBlob); }catch(e){}
+  var mostrar = naPrevia && temArte() && (processando || temCru);
+  if(!mostrar){ if(cv.style.display !== "none") cv.style.display = "none"; return; }
+  if(cv.style.display !== "block") cv.style.display = "block";
+  var k = chave();
+  if(k !== chaveDesenhada && artePronta()){
+    try{
+      var ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      if(typeof drawFrameStatic === "function") drawFrameStatic(ctx, cv.width, cv.height);
+      chaveDesenhada = k;
+    }catch(e){ chaveDesenhada = ""; /* tenta de novo no proximo ciclo */ }
+  }
+}
+setInterval(tick, 400); tick();
+})();
+</script>
+
 </body>
 </html>
