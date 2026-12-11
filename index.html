@@ -760,6 +760,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <h3>3. Efeitos (pode marcar mais de um)</h3>
 <div id="evFxRow">
 <label class="fxchk"><input type="checkbox" data-fx="slow"> 🐢 Câmera lenta</label>
+<label class="fxchk"><input type="checkbox" data-fx="fast"> ⚡ Acelerar</label>
 <label class="fxchk"><input type="checkbox" data-fx="reverse"> ⏪ Reverso</label>
 <label class="fxchk"><input type="checkbox" data-fx="boomerang"> 🔁 Boomerang</label>
 <label class="fxchk"><input type="checkbox" data-fx="rampa"> 📈 Rampa de velocidade</label>
@@ -922,6 +923,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <h3>4. Efeitos (pode marcar mais de um)</h3>
 <div id="fxRow" class="only-360">
 <label class="fxchk"><input type="checkbox" data-fx="slow"> 🐢 Câmera lenta</label>
+<label class="fxchk"><input type="checkbox" data-fx="fast"> ⚡ Acelerar</label>
 <label class="fxchk"><input type="checkbox" data-fx="reverse"> ⏪ Reverso</label>
 <label class="fxchk"><input type="checkbox" data-fx="boomerang"> 🔁 Boomerang</label>
 <label class="fxchk"><input type="checkbox" data-fx="rampa"> 📈 Rampa de velocidade</label>
@@ -929,6 +931,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 </div>
 <p class="mut only-360">Nenhum marcado = vídeo normal. Dá para combinar, por exemplo Câmera lenta + Boomerang + Reverso juntos. A ordem aplicada é: câmera lenta, depois rampa, depois reverso, depois boomerang. A rampa deixa o vídeo lento no começo e no fim e normal no meio, igual ao 360 do LumaBooth.</p>
 <h4 class="only-360">Aplicar efeito em:</h4>
+<label class="fxchk only-360"><input type="checkbox" id="chkSparklesCap"> ✨ Brilhozinhos no vídeo</label>
 <div id="fxScopeRow" class="only-360">
 <span class="chip on" data-scope="all">Todo o vídeo</span>
 <span class="chip" data-scope="start">Só no começo</span>
@@ -1367,7 +1370,7 @@ var motionPrev = null, motionHits = 0, motionCooldownUntil = 0;
 var motionCanvas = document.createElement("canvas"); motionCanvas.width = 48; motionCanvas.height = 36;
 var motionCtx = motionCanvas.getContext("2d", {willReadFrequently:true});
 var sparkleSeed = [];
-for(var si=0; si<28; si++){ sparkleSeed.push({x:Math.random(), y:Math.random(), r:2+Math.random()*4, ph:Math.random()*6.28, sp:0.5+Math.random()}); }
+for(var si=0; si<46; si++){ sparkleSeed.push({x:Math.random(), y:Math.random(), r:3+Math.random()*6, ph:Math.random()*6.28, sp:0.5+Math.random()}); } /* v41: brilhos visiveis */
 function filterCSS(){ if(filterSel==="pb") return "grayscale(1)"; if(filterSel==="sepia") return "sepia(1)"; if(filterSel==="vibrante") return "saturate(1.8) contrast(1.15)"; if(filterSel==="neon") return "saturate(2.2) contrast(1.25) hue-rotate(15deg) brightness(1.1)"; if(filterSel==="quente") return "sepia(0.35) saturate(1.4) contrast(1.05)"; if(filterSel==="frio") return "saturate(1.1) contrast(1.05) hue-rotate(-15deg) brightness(1.08)"; if(filterSel==="vintage") return "sepia(0.6) contrast(0.95) brightness(1.05)"; if(filterSel==="cinema") return "contrast(1.25) saturate(1.3) brightness(0.95)"; return "none"; }
 var THEMES = {
   ouro: {top:"#8a6404", bottom:"#8a6404", grad:"#f0b429", text:"#fff7dd"},
@@ -1392,7 +1395,9 @@ function molduraComCentroTransparente(img){
     var W = 432, H = 768;
     var c = document.createElement("canvas"); c.width = W; c.height = H;
     var x = c.getContext("2d", {willReadFrequently:true});
-    x.drawImage(img, 0, 0, W, H);
+    var _iw = img.naturalWidth || img.width || W, _ih = img.naturalHeight || img.height || H;
+    var _sc = Math.max(W/_iw, H/_ih);
+    x.drawImage(img, (W-_iw*_sc)/2, (H-_ih*_sc)/2, _iw*_sc, _ih*_sc); /* v41: proporcional, sem esticar */
     var id = x.getImageData(0, 0, W, H), d = id.data;
     var cx = W>>1, cy = H>>1, ci = (cy*W+cx)*4;
     if(d[ci+3] > 20){ /* centro opaco: abre o espaço vazio */
@@ -1423,7 +1428,10 @@ function molduraComCentroTransparente(img){
        fica preto. Se o processamento falhar, abre o centro na marra. */
     try{
       var c2 = document.createElement("canvas"); c2.width = 720; c2.height = 1280;
-      var x2 = c2.getContext("2d"); x2.drawImage(img, 0, 0, 720, 1280);
+      var x2 = c2.getContext("2d");
+      var _iw2 = img.naturalWidth || img.width || 720, _ih2 = img.naturalHeight || img.height || 1280;
+      var _sc2 = Math.max(720/_iw2, 1280/_ih2);
+      x2.drawImage(img, (720-_iw2*_sc2)/2, (1280-_ih2*_sc2)/2, _iw2*_sc2, _ih2*_sc2);
       x2.clearRect(90, 320, 540, 800);
       return c2;
     }catch(e2){ return img; }
@@ -1461,7 +1469,9 @@ function drawFrameStatic(ctx, W, H){
    cada quadro do render = travamento. */
 var _frameStaticCache={key:"",canvas:null};
 function drawFrame(ctx, W, H, elapsed){
-  if(!$("chkFrame").checked) return;
+  /* v41: brilhozinhos valem mesmo sem moldura (antes o retorno acima
+     matava o efeito quando a moldura estava desligada). */
+  if(!$("chkFrame").checked){ drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280))); return; }
   var key=W+"x"+H+"|"+(customFrameImg?("png"+customFrameImg.naturalWidth+"x"+customFrameImg.naturalHeight+"|"+customFrameImg.src.length+"|"+customFrameImg.src.slice(-48)):$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
   if(_frameStaticCache.key!==key || !_frameStaticCache.canvas){
     var c=document.createElement("canvas"); c.width=W; c.height=H;
@@ -1471,19 +1481,32 @@ function drawFrame(ctx, W, H, elapsed){
   ctx.drawImage(_frameStaticCache.canvas, 0, 0);
   drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280)));
 }
+function sparklesOn(){
+  var a = $("chkSparkles"), b = $("chkSparklesCap");
+  return !!((a && a.checked) || (b && b.checked));
+}
 function drawSparkles(ctx, W, H, elapsed, bh){
-  if(!$("chkSparkles") || !$("chkSparkles").checked) return;
-  var b = bh || 190;
+  if(!sparklesOn()) return;
+  /* v41: antes os brilhos ficavam so nas faixas de cima/baixo da moldura,
+     pontinhos de 2-6px — nao dava pra ver. Agora e tela toda, estrela
+     dourada/branca maior, igual ao brilhozinho do LumaBooth. */
+  var sc = H/1280;
   sparkleSeed.forEach(function(s){
-    var a = 0.3 + 0.7*Math.abs(Math.sin(elapsed/350*s.sp + s.ph));
-    var inTop = s.y < 0.5;
-    var sy = inTop ? (s.y*2)*b : H - b + ((s.y-0.5)*2)*b;
-    var sx = s.x*W;
-    ctx.fillStyle = "rgba(255,255,255," + a.toFixed(2) + ")";
-    ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.5, s.r*(H/1280)), 0, 6.283); ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255," + a.toFixed(2) + ")";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.moveTo(sx-7, sy); ctx.lineTo(sx+7, sy); ctx.moveTo(sx, sy-7); ctx.lineTo(sx, sy+7); ctx.stroke();
+    var a = 0.25 + 0.75*Math.abs(Math.sin(elapsed/300*s.sp + s.ph));
+    var sx = s.x*W, sy = s.y*H, r = Math.max(2.5, s.r*sc) * (0.7 + 0.6*a);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.fillStyle = "#ffe9a8";
+    ctx.strokeStyle = "rgba(255,215,110,0.95)";
+    ctx.lineWidth = Math.max(1.5, 2.2*sc);
+    ctx.beginPath();
+    ctx.moveTo(sx, sy - r*2.6); ctx.lineTo(sx + r*0.7, sy - r*0.7); ctx.lineTo(sx + r*2.6, sy);
+    ctx.lineTo(sx + r*0.7, sy + r*0.7); ctx.lineTo(sx, sy + r*2.6); ctx.lineTo(sx - r*0.7, sy + r*0.7);
+    ctx.lineTo(sx - r*2.6, sy); ctx.lineTo(sx - r*0.7, sy - r*0.7); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath(); ctx.arc(sx, sy, Math.max(1.2, r*0.45), 0, 6.283); ctx.fill();
+    ctx.restore();
   });
 }
 function drawVideoCover(ctx, video, W, H){
@@ -1632,7 +1655,7 @@ function frameOverlayTick(ts){
   if(!cap || !cap.classList.contains("on") || !stream){ stopFrameOverlay(); return; }
   var cv = $("frameOverlay");
   if(cv){
-    if($("chkFrame") && $("chkFrame").checked){
+    if(($("chkFrame") && $("chkFrame").checked) || sparklesOn()){
       cv.style.display = "";
       if(!ts || ts - frameOverlayLast >= 100){
         frameOverlayLast = ts || 0;
@@ -1806,19 +1829,21 @@ function previewFrameTick(ts){
       /* A moldura é quase estática (só os brilhos piscam): redesenhar no
          máximo 10x por segundo, igual à prévia ao vivo da câmera — não
          pesa no processamento do vídeo final que roda junto. */
-      var _pk=(customFrameImg?("png"+customFrameImg.src.length+"|"+customFrameImg.src.slice(-48)):$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
+      /* v41: com brilhos ligados o overlay redesenha animando (antes o
+         cache desenhava uma vez com elapsed=0: brilho parado/invisivel). */
+      var _pk=(customFrameImg?("png"+customFrameImg.src.length+"|"+customFrameImg.src.slice(-48)):$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value+"|"+(sparklesOn()?Math.floor(Date.now()/120):"sem-brilho")+"|"+($("chkFrame").checked?"moldura":"sem-moldura");
       if(_pk!==window._pvKey){ window._pvKey=_pk;
         try{
           var fctx = cv.getContext("2d");
           fctx.clearRect(0, 0, 360, 640);
-          drawFrame(fctx, 360, 640, 0);
+          drawFrame(fctx, 360, 640, Date.now());
         }catch(e){}
       }
     } else {
       cv.style.display = "none";
     }
   }
-  previewFrameRAF = setTimeout(function(){ previewFrameTick(Date.now()); }, 500);
+  previewFrameRAF = setTimeout(function(){ previewFrameTick(Date.now()); }, sparklesOn() ? 120 : 500); /* v41: brilho anima na previa */
 }
 function startPreviewFrame(){
   if(previewFrameRAF) return;
@@ -1870,6 +1895,7 @@ function setMusicAudivel(audivel){
   }catch(e){}
 }
 function silenciarPrevia(){
+  try{ pararPreviaFx(); }catch(e){}
   var renderizando = (typeof renderingFinal !== "undefined" && renderingFinal);
   if(renderizando){ previewMusicOn = false; setMusicAudivel(false); }
   else { stopPreviewMusic(); setMusicAudivel(false); }
@@ -1923,7 +1949,37 @@ function updateClosePreview(){
   b.style.display = (previewShared && sp && sp.classList.contains("on")) ? "block" : "none";
 }
 /* Esconde a prévia do vídeo cru (vídeo + moldura) sem apagar o blob. */
+var _pvFxTimer = null;
+function pararPreviaFx(){ if(_pvFxTimer){ clearInterval(_pvFxTimer); _pvFxTimer = null; } }
+/* v41: previa igual ao final. Reverso/bumerangue nao andam pra tras no
+   <video>, entao a previa busca o quadro certo a cada 80ms seguindo a
+   mesma conta do render (trecho, velocidade, reverso, vai-e-volta). */
+function fxPreviewSourceTime(el, dur){
+  var seg = liveFxSegment(), a = seg[0]*dur, b = seg[1]*dur, segDur = Math.max(0.01, b-a);
+  var mult = (hasFx("slow") ? 2 : 1) * (hasFx("fast") ? 0.5 : 1) * (hasFx("rampa") ? 5/3 : 1);
+  var segOut = segDur * mult * (hasFx("boomerang") ? 2 : 1);
+  var total = a + segOut + (dur - b);
+  var t = ((el % total) + total) % total;
+  if(t < a) return t;
+  if(t >= a + segOut) return b + (t - a - segOut);
+  var u = (t - a) / segOut; /* 0..1 dentro do trecho com efeito */
+  if(hasFx("boomerang")) u = u < 0.5 ? u*2 : (1-u)*2;
+  if(hasFx("reverse")) u = 1 - u;
+  return a + u * segDur;
+}
+function iniciarPreviaFx(v, dur){
+  pararPreviaFx();
+  if(!(hasFx("reverse") || hasFx("boomerang"))) return;
+  try{ v.pause(); v.muted = true; }catch(e){}
+  var inicio = Date.now();
+  _pvFxTimer = setInterval(function(){
+    if(!previewVisivel()){ pararPreviaFx(); return; }
+    var t = fxPreviewSourceTime((Date.now()-inicio)/1000, dur);
+    try{ if(Math.abs((v.currentTime||0) - t) > 0.04) v.currentTime = Math.min(dur-0.03, Math.max(0, t)); }catch(e){}
+  }, 80);
+}
 function hideRawPreview(){
+  pararPreviaFx();
   stopPreviewFrame();
   var wrap = $("rawPreviewWrap"); if(wrap) wrap.style.display = "none";
   var v = $("origVideo"); if(v){ try{ v.pause(); }catch(e){} }
@@ -1968,6 +2024,15 @@ function showRawPreview(){
   /* Moldura por cima do vídeo gravado: o canvas #previewFrame desenha a
      mesma moldura da gravação sobre o vídeo, no mesmo enquadramento do
      vídeo final (syncPreviewFrameBox ajusta a caixa 9:16 na tela). */
+  /* v41: previa ja mostra a velocidade do efeito (lenta/acelerada/rampa);
+     reverso/bumerangue nao andam pra tras no <video>, entao o aviso diz
+     que o efeito esta sendo aplicado e aparece no video final. */
+  try{
+    var _fxDur = (v.duration && isFinite(v.duration)) ? v.duration : recSeconds;
+    v.playbackRate = liveRateAt(0, _fxDur);
+    v.ontimeupdate = function(){ try{ var _r = liveRateAt(v.currentTime || 0, _fxDur); if(Math.abs(v.playbackRate - _r) > 0.01) v.playbackRate = _r; }catch(e){} };
+    iniciarPreviaFx(v, _fxDur); /* reverso/bumerangue tocando na previa */
+  }catch(e){}
   startPreviewFrame();
   setPreviewBubbles(true); /* v35: compartilhar/AirDrop/WhatsApp liberados ja com o video cru, sem esperar o final */
   syncPreviewFrameBox();
@@ -1975,7 +2040,7 @@ function showRawPreview(){
   startPreviewMusic();
   var bd = $("processingBadge"); if(bd) bd.style.display = "block";
   var oi = $("origInfo");
-  if(oi) oi.textContent = "Processando o vídeo final… aguarde — este é o vídeo gravado, já com a moldura e a música.";
+  if(oi) oi.textContent = (hasFx("reverse") || hasFx("boomerang")) ? "Aplicando o efeito " + effectLabel() + "… ele aparece no vídeo final, já já." : "Processando o vídeo final… aguarde — este é o vídeo gravado, já com a moldura e a música.";
 }
 function startRecording(){
   if(!stream){ alert("Abra a câmera primeiro."); return; }
@@ -2745,21 +2810,43 @@ function updateCustomFrameUI(){
   ["customFramePreview","customFramePreviewSet","evCustomFramePreview"].forEach(function(id){ var el = $(id); if(!el) return; if(has){ el.src = customFrameImg.src; el.style.display = "block"; } else { el.style.display = "none"; } });
   ["btnRemoveCustomFrame","btnRemoveCustomFrameSet","btnEvRemoveCustomFrame"].forEach(function(id){ var el = $(id); if(el) el.style.display = has ? "inline-block" : "none"; });
 }
+/* v41: arte de qualquer tamanho entra enquadrada em 720x1280 (9:16),
+   proporcional, sem deformar: cover com corte central. O que fica salvo
+   (aparelho, projeto e servidor) ja e o 720x1280 certinho. */
+function normalizarArte720(im){
+  try{
+    var W = 720, H = 1280;
+    var c = document.createElement("canvas"); c.width = W; c.height = H;
+    var x = c.getContext("2d");
+    var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
+    if(!iw || !ih) return null;
+    var sc = Math.max(W/iw, H/ih), dw = iw*sc, dh = ih*sc;
+    x.drawImage(im, (W-dw)/2, (H-dh)/2, dw, dh);
+    return c.toDataURL("image/png");
+  }catch(e){ return null; }
+}
+function aplicarArteNormalizada(dataUrl, nome, avisar){
+  var im = new Image();
+  im.onload = function(){
+    var norm = (im.naturalWidth === 720 && im.naturalHeight === 1280) ? dataUrl : (normalizarArte720(im) || dataUrl);
+    var im2 = new Image();
+    im2.onload = function(){
+      customFrameImg = im2; customFrameName = nome || "moldura.png";
+      try{ localStorage.setItem("mk360CustomFrame", norm); localStorage.setItem("mk360CustomFrameName", customFrameName); }catch(e){}
+      updateCustomFrameUI();
+      if(avisar) alert("Moldura aplicada e enquadrada em 720x1280! Ela vai aparecer no vídeo final no lugar do tema.");
+    };
+    im2.onerror = function(){ customFrameImg = im; customFrameName = nome || "moldura.png"; updateCustomFrameUI(); };
+    im2.src = norm;
+  };
+  im.onerror = function(){ if(avisar) alert("Não consegui abrir esse arquivo de imagem. Tente outro PNG."); };
+  im.src = dataUrl;
+}
 function loadCustomFrameFile(f){
   if(!f) return;
   if(f.type && f.type.indexOf("image/") !== 0){ alert("Escolha um arquivo de imagem (PNG da moldura)."); return; }
   var rd = new FileReader();
-  rd.onload = function(){
-    var im = new Image();
-    im.onload = function(){
-      customFrameImg = im; customFrameName = f.name || "moldura.png";
-      try{ localStorage.setItem("mk360CustomFrame", rd.result); localStorage.setItem("mk360CustomFrameName", customFrameName); }catch(e){}
-      updateCustomFrameUI();
-      alert("Moldura PNG da Mayara aplicada! Ela vai aparecer no vídeo final no lugar do tema.");
-    };
-    im.onerror = function(){ alert("Não consegui abrir esse arquivo de imagem. Tente outro PNG."); };
-    im.src = rd.result;
-  };
+  rd.onload = function(){ aplicarArteNormalizada(rd.result, f.name || "moldura.png", true); };
   rd.readAsDataURL(f);
 }
 function removeCustomFrame(){
@@ -2771,9 +2858,7 @@ function restoreCustomFrame(){
   try{
     var data = localStorage.getItem("mk360CustomFrame");
     if(!data) return;
-    var im = new Image();
-    im.onload = function(){ customFrameImg = im; customFrameName = localStorage.getItem("mk360CustomFrameName") || "moldura.png"; updateCustomFrameUI(); };
-    im.src = data;
+    aplicarArteNormalizada(data, localStorage.getItem("mk360CustomFrameName") || "moldura.png", false);
   }catch(e){}
 }
 $("customFrameFile").addEventListener("change", function(){ loadCustomFrameFile(this.files && this.files[0]); this.value = ""; });
@@ -2788,7 +2873,7 @@ $("btnEvRemoveCustomFrame").addEventListener("click", removeCustomFrame);
 function estimateFinalSeconds(){
   /* Rampa multiplica o tempo por 5/3 (as pontas dobram: 1 + 2/3). Abertura e
      fechamento somam 1,5 s cada; não valem para o GIF. */
-  var segMult = (hasFx("slow") ? 2 : 1) * (hasFx("boomerang") ? 2 : 1) * (hasFx("rampa") ? 5/3 : 1);
+  var segMult = (hasFx("slow") ? 2 : 1) * (hasFx("fast") ? 0.5 : 1) * (hasFx("boomerang") ? 2 : 1) * (hasFx("rampa") ? 5/3 : 1); /* v41: acelerar corta o tempo pela metade */
   if(hasFx("gif")) return Math.min(recSeconds, 3) * segMult;
   var frac = fxScope === "all" ? 1 : 1/3;
   var s = Math.round(recSeconds * (1 + frac * (segMult - 1)));
@@ -2801,6 +2886,7 @@ function updateFinalDurInfo(){
   var s = estimateFinalSeconds();
   var parts = [];
   if(hasFx("slow")) parts.push("câmera lenta 0,5x");
+  if(hasFx("fast")) parts.push("acelerado 2x");
   if(hasFx("rampa")) parts.push("rampa de velocidade (lento no começo e no fim)");
   if(hasFx("reverse")) parts.push("reverso");
   if(hasFx("boomerang")) parts.push("boomerang (vai e volta)");
@@ -2856,6 +2942,15 @@ document.querySelectorAll("#evFxScopeRow .chip").forEach(function(c){
   if(outEl){ outEl.checked = outroCardOn; outEl.addEventListener("change", function(){ outroCardOn = this.checked; try{ localStorage.setItem("mk360Outro", outroCardOn ? "1" : "0"); }catch(e){} updateFinalDurInfo(); }); }
 })();
 restoreCustomFrame(); updateCustomFrameUI(); updateFinalDurInfo();
+/* v41: brilhozinhos tem interruptor na cabine (Efeitos) e nas Configuracoes;
+   os dois andam juntos. */
+(function(){
+  var a = $("chkSparkles"), b = $("chkSparklesCap");
+  if(a && b){
+    a.addEventListener("change", function(){ b.checked = a.checked; });
+    b.addEventListener("change", function(){ a.checked = b.checked; });
+  }
+})();
 var galList = [], galIdx = 0, galURLs = [];
 function galShow(i){
   if(!galList.length) return;
@@ -3080,7 +3175,7 @@ async function extractFrames(src, dur, fps){
      capturados TOCANDO o vídeo, quadro de verdade via
      requestVideoFrameCallback (ou rAF), conferindo pixel do centro. */
   var total = Math.max(5, Math.floor(dur*fps));
-  var EW = aparelhoFraco()?540:720, EH = aparelhoFraco()?960:1280;
+  var EW = 540, EH = 960; /* v41: quadro menor = captura sincrona leve, final desenha em 720x1280 */
   var off = document.createElement("canvas"); off.width = EW; off.height = EH;
   var octx = off.getContext("2d", {willReadFrequently:true});
   var frames = [];
@@ -3092,12 +3187,15 @@ async function extractFrames(src, dur, fps){
       return soma < 3000;
     }catch(e){ return false; }
   }
-  async function guardarQuadro(idx){
+  /* v41: captura SINCRONA no instante do quadro. Antes guardarQuadro era
+     async numa fila: o drawImage so rodava depois do toBlob do quadro
+     anterior, com o video ja andando — quadros atrasados/repetidos e o
+     reverso/bumerangue saia travado, parecendo que nao funcionava. */
+  function guardarQuadro(idx){
     drawVideoCover(octx, src, EW, EH);
     if(idx%5===0 && centroPreto()) pretos+=5;
     drawFrame(octx, EW, EH, idx*1000/fps);
-    var _fb = await new Promise(function(res){ off.toBlob(res, "image/jpeg", 0.72); });
-    frames.push(_fb ? URL.createObjectURL(_fb) : off.toDataURL("image/jpeg", 0.92));
+    frames.push(off.toDataURL("image/jpeg", 0.8));
     setProg(10 + (frames.length/total)*40, "Extraindo quadros " + frames.length + " de " + total + "...");
   }
   try{ src.pause(); src.currentTime = 0; }catch(e){}
@@ -3106,22 +3204,21 @@ async function extractFrames(src, dur, fps){
   await new Promise(function(resolve){
     var limite = setTimeout(function(){ acabou = true; resolve(); }, Math.max(15000, dur*2500));
     function fim(){ if(!acabou){ acabou = true; clearTimeout(limite); resolve(); } }
-    var fila = Promise.resolve();
     function capturar(){
       if(acabou) return;
       var t = src.currentTime || 0;
       while(proximo < total && t >= proximo/fps - 0.001){
-        (function(idx){ fila = fila.then(function(){ return guardarQuadro(idx); }); })(proximo);
+        guardarQuadro(proximo); /* sincrono: congela ESTE quadro */
         proximo++;
       }
-      if(proximo >= total || src.ended){ fila.then(fim); return; }
+      if(proximo >= total || src.ended){ fim(); return; }
       agendar();
     }
     function agendar(){
       if(src.requestVideoFrameCallback) src.requestVideoFrameCallback(capturar);
       else requestAnimationFrame(capturar);
     }
-    src.onended = function(){ fila.then(fim); };
+    src.onended = function(){ fim(); };
     var pp = src.play();
     if(pp && pp.catch) pp.catch(function(){});
     agendar();
@@ -3136,12 +3233,12 @@ async function extractFrames(src, dur, fps){
       src.onseeked = fim2; setTimeout(fim2, 900);
       try{ src.currentTime = Math.min(dur-0.05, i/fps); }catch(e){ fim2(); }
     });
-    await guardarQuadro(i);
+    guardarQuadro(i);
   }
   if(pretos > total*0.8) throw new Error("Os quadros do vídeo vieram pretos neste aparelho. Feche e abra o aplicativo e grave de novo.");
   var imgs = frames.map(function(u){ var im = new Image(); im.src = u; return im; });
   await Promise.all(imgs.map(function(im){ return new Promise(function(r){ if(im.complete) r(); else { im.onload=r; im.onerror=r; } }); }));
-  return {frames: frames, imgs: imgs};
+  return {frames: frames, imgs: imgs, fps: fps};
 }
 async function makeGIF(src, dur, fxArr, scope){
   var gifDur = Math.min(dur, 3);
@@ -3294,6 +3391,7 @@ function showFinal(blob, label){
 function effectLabel(){
   var parts = [];
   if(hasFx("slow")) parts.push("câmera lenta 0,5x");
+  if(hasFx("fast")) parts.push("acelerado 2x");
   if(hasFx("rampa")) parts.push("rampa de velocidade");
   if(hasFx("reverse")) parts.push("reverso");
   if(hasFx("boomerang")) parts.push("boomerang (vai e volta)");
@@ -3310,6 +3408,7 @@ function buildEffectOrder(imgs, fxArr, scope){
   function applyFx(seg){
     var out = seg.slice();
     if(fxArr.indexOf("slow") >= 0){ var d = []; out.forEach(function(im){ d.push(im); d.push(im); }); out = d; }
+    if(fxArr.indexOf("fast") >= 0){ out = out.filter(function(im, idx){ return idx % 2 === 0; }); } /* v41: acelerar 2x */
     /* Rampa de velocidade (LumaBooth): lento no começo e no fim, normal no meio.
        Duplica os quadros do primeiro e do último terço (0,5x nas pontas). */
     if(fxArr.indexOf("rampa") >= 0){
@@ -3373,6 +3472,7 @@ function liveRateBase(t, dur){
   var seg = liveFxSegment(), a = seg[0]*dur, b = seg[1]*dur, rate = 1;
   if(t >= a && t < b){
     if(hasFx("slow")) rate *= 0.5;
+    if(hasFx("fast")) rate *= 2; /* v41: acelerar de verdade no render ao vivo */
     if(hasFx("rampa")){
       var th = (b-a)/3;
       if(t < a+th || t >= b-th) rate *= 0.5;
@@ -3464,21 +3564,22 @@ async function renderFinalVideo(){
       var needsFrames = hasFx("reverse") || hasFx("boomerang");
       if(needsFrames){
         setProg(10, "Extraindo os quadros... isso pode demorar um pouco.");
-        var fr = await extractFrames(src, dur, 6);
+        var fr = await extractFrames(src, dur, aparelhoFraco() ? 10 : 12); /* v41: 6fps parecia slideshow travado */
         var order = buildEffectOrder(fr.imgs, fxList, fxScope);
         if(introCardOn || outroCardOn){
           var evName = ($("camEventName") ? $("camEventName").textContent : "") || "MK AUDIOVISUAL";
-          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci=0; ci<9; ci++){ order.unshift(introImg); } }
-          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co=0; co<14; co++){ order.push(outroImg); } /* v40: obrigado ~2,3s */ }
+          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci=0; ci<Math.round(1.5*fr.fps); ci++){ order.unshift(introImg); } }
+          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co=0; co<Math.round(2.4*fr.fps); co++){ order.push(outroImg); } /* v40: obrigado com respiro */ }
         }
-        var outDur = order.length * 167;
+        var _msQuadro = 1000 / fr.fps;
+        var outDur = order.length * _msQuadro;
         finalBlob = await recordCanvas(canvas, null, outDur, function(el){
-          var idx = Math.min(order.length-1, Math.floor(el / 167));
+          var idx = Math.min(order.length-1, Math.floor(el / _msQuadro));
           var im = order[idx]; if(!im) return;
           ctx.drawImage(im, 0, 0, RW, RH);
         });
         /* Os JPEGs extraídos já foram gravados: libera as URLs dos blobs. */
-        if(fr && fr.frames){ fr.frames.forEach(function(u){ try{ URL.revokeObjectURL(u); }catch(e){} }); }
+        if(fr && fr.frames){ fr.frames.forEach(function(u){ if(u && u.indexOf("blob:") === 0){ try{ URL.revokeObjectURL(u); }catch(e){} } }); }
         showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, "+RW+"x"+RH+", " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicOkForRender ? ", com música" : (musicEl ? ", sem música" : "")) + ". Assista antes de compartilhar.");
       } else {
         /* Caminho ao vivo: slow/rampa por playbackRate (liveRateAt) e os
@@ -3934,7 +4035,9 @@ function applyEventConfig(ev){
     var tt = $("topText"); if(tt && ev.frame.topText != null) tt.value = ev.frame.topText;
     var bt = $("bottomText"); if(bt && ev.frame.bottomText != null) bt.value = ev.frame.bottomText;
   }
-  /* Efeitos do evento -> checkboxes da cabine + lista usada no render. */
+  /* Efeitos do evento -> checkboxes da cabine + lista usada no render.
+     v41: se ev.fx vier vazio, vale o cfg.fx salvo no projeto. */
+  if(!ev.fx && ev.cfg && ev.cfg.fx) ev.fx = ev.cfg.fx;
   if(ev.fx){
     fxList = [];
     document.querySelectorAll("#fxRow input[type=checkbox]").forEach(function(x){
@@ -3948,11 +4051,7 @@ function applyEventConfig(ev){
     document.querySelectorAll("#fxScopeRow .chip").forEach(function(x){ x.classList.toggle("on", x.getAttribute("data-scope") === fxScope); });
   }
   if(ev.framePngData){
-    var _im = new Image();
-    _im.onload = function(){ customFrameImg = _im; customFrameName = ev.framePngNome || "moldura.png";
-      try{ localStorage.setItem("mk360CustomFrame", ev.framePngData); localStorage.setItem("mk360CustomFrameName", customFrameName); }catch(e){}
-      updateCustomFrameUI(); };
-    _im.src = ev.framePngData;
+    aplicarArteNormalizada(ev.framePngData, ev.framePngNome || "moldura.png", false); /* v41: 720x1280 sempre */
   }
   /* v38: configuracao completa do projeto (tempo, contagem, efeito,
      abertura, filtro, qualidade, totem...) volta pros controles ao abrir.
@@ -3980,7 +4079,7 @@ function applyEventConfig(ev){
     if(_cfg.introMode) setIntroMode(_cfg.introMode);
     if(_cfg.filter){ filterSel = _cfg.filter; var _fs = $("filterSel"); if(_fs) _fs.value = filterSel; }
     if(typeof _cfg.frameOn === "boolean"){ var _cf = $("chkFrame"); if(_cf) _cf.checked = _cfg.frameOn; }
-    if(typeof _cfg.sparkles === "boolean"){ var _csp = $("chkSparkles"); if(_csp) _csp.checked = _cfg.sparkles; }
+    if(typeof _cfg.sparkles === "boolean"){ var _csp = $("chkSparkles"); if(_csp) _csp.checked = _cfg.sparkles; var _csp2 = $("chkSparklesCap"); if(_csp2) _csp2.checked = _cfg.sparkles; }
     if(typeof _cfg.motion === "boolean"){ var _cm = $("chkMotion"); if(_cm) _cm.checked = _cfg.motion; }
     if(_cfg.quality === "leve" || _cfg.quality === "maxima"){
       try{ sbQualidadeSalvar(_cfg.quality); }catch(e){}
@@ -6317,7 +6416,7 @@ function track(){ try{ return (typeof stream!=="undefined" && stream) ? stream.g
 function modeLabel(){
   var el=$("camModeLabel"); if(!el) return;
   if(document.body.classList.contains("totem")){ el.textContent="Totem / Foto"; return; }
-  var names={slow:"Câmera lenta",reverse:"Reverso",boomerang:"Boomerang",rampa:"Rampa",gif:"GIF"};
+  var names={slow:"Câmera lenta",fast:"Acelerado",reverse:"Reverso",boomerang:"Boomerang",rampa:"Rampa",gif:"GIF"};
   var on=[]; document.querySelectorAll("#fxRow input[type=checkbox]:checked").forEach(function(c){ var n=names[c.getAttribute("data-fx")]; if(n) on.push(n); });
   el.textContent = on.length ? ("360 / " + on.join(" + ")) : "360";
   var sn=$("sheetEventName"), ce=$("camEventName");
@@ -6429,9 +6528,9 @@ setInterval(function(){ var _p=document.getElementById("screen-preview"); if(_p 
 </script>
 
 <style id="mk-v29">
-#frameOverlay{object-fit:fill!important}
-#screen-preview.fullscreen video#finalVideo{object-fit:cover!important}
-#previewFrame{object-fit:fill!important}
+#frameOverlay{object-fit:contain!important}
+#screen-preview.fullscreen video#finalVideo{object-fit:contain!important}
+#previewFrame{object-fit:contain!important}
 .bubble:disabled{opacity:.35}
 </style>
 <script>
@@ -6490,14 +6589,14 @@ html,body{height:100dvh}
 #screen-capture.on{position:fixed!important;inset:0!important;width:100vw;height:100dvh;max-width:none;margin:0;padding:0!important}
 #screen-capture .camstage,#screen-capture .cambox{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;margin:0!important;border-radius:0!important}
 #screen-capture .cambox video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:cover!important}
-#frameOverlay{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:fill!important}
+#frameOverlay{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important}
 /* Previa final/processando: video e moldura de ponta a ponta, botoes flutuam */
 #screen-preview.fullscreen{position:fixed!important;inset:0!important;width:100vw;height:100dvh;padding:0!important;overflow:hidden}
-#screen-preview.fullscreen video#finalVideo,#screen-preview.fullscreen img#gifPreview,#screen-preview.fullscreen img#photoPreview{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:fill!important}
+#screen-preview.fullscreen video#finalVideo,#screen-preview.fullscreen img#gifPreview,#screen-preview.fullscreen img#photoPreview{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-height:none!important;object-fit:contain!important}
 #screen-preview.fullscreen.rendering #rawPreviewWrap{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;margin:0!important}
 #rawPreviewBox{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;max-width:none!important;aspect-ratio:auto!important;transform:none!important}
-#rawPreviewBox video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:cover!important}
-#previewFrame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:fill!important}
+#rawPreviewBox video{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important} /* v41: 9:16 proporcional, sem esticar */
+#previewFrame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important}
 #screen-preview.fullscreen #btnConfirm,#screen-preview.fullscreen #btnRetake,#screen-preview.fullscreen #btnPreviewGallery{position:relative;z-index:6;margin:auto 12px calc(12px + env(safe-area-inset-bottom))}
 #screen-preview.fullscreen #processingBadge,#screen-preview.fullscreen .progress,#screen-preview.fullscreen #progText{position:relative;z-index:6}
 #galleryOverlay{width:100vw;height:100dvh}
@@ -6716,7 +6815,7 @@ document.addEventListener("click", function(e){
 <style id="mk-v36-arte-previa">
 /* v36: arte do projeto em TELA TODA na previa (processando e depois),
    carregamento so na barrinha de baixo, nada no meio do video. */
-#screen-preview.fullscreen #previewFrame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:fill!important;z-index:4!important;pointer-events:none}
+#screen-preview.fullscreen #previewFrame{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;object-fit:contain!important;z-index:4!important;pointer-events:none}
 #screen-preview.fullscreen #processingBadge,
 #screen-preview.fullscreen #progText,
 #screen-preview.fullscreen .progress,
@@ -7014,7 +7113,8 @@ function coletarConfigCabine(){
   try{ cfg.fx = fxList.slice(); cfg.fxScope = fxScope; }catch(e){}
   try{ cfg.filter = filterSel; }catch(e){}
   var cf = document.getElementById("chkFrame"); if(cf) cfg.frameOn = !!cf.checked;
-  var csp = document.getElementById("chkSparkles"); if(csp) cfg.sparkles = !!csp.checked;
+  var csp = document.getElementById("chkSparkles"), csp2 = document.getElementById("chkSparklesCap");
+  if(csp || csp2) cfg.sparkles = !!((csp && csp.checked) || (csp2 && csp2.checked));
   var cm = document.getElementById("chkMotion"); if(cm) cfg.motion = !!cm.checked;
   try{ cfg.quality = sbQualidadeEnvio(); }catch(e){}
   try{ cfg.totemCount = totemCount; cfg.totemLayout = totemLayout; }catch(e){}
