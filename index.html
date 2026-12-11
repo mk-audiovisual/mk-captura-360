@@ -1695,7 +1695,7 @@ function motionTick(){
    (H.264, que o WhatsApp reproduz) quando o navegador suportar; se não
    suportar, cai para WebM VP9. O tipo do arquivo final segue o formato
    gravado (extForBlob), nunca fixo em ".webm". */
-var REC_BITS = aparelhoFraco() ? 3500000 : 5000000; /* v31 fluido */ /* v29 fluido */ /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
+var REC_BITS = aparelhoFraco() ? 2600000 : 3600000; /* v35: final mais leve (era 5 Mbps): previa decodifica lisa e upload ~28% mais rapido no 4G, qualidade visivel igual em 720x1280 */ /* v31 fluido */ /* v29 fluido */ /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
    O vídeo CRU (gravação original) NÃO fica guardado: depois de renderizar o
    vídeo final ele é excluído da memória (discardRawVideo) — ver showFinal. */
 var REC_BITS_LIGHT = 1800000; /* v21: exibição/servidor leve e fluida (720x1280, 3 Mbps);
@@ -1875,6 +1875,7 @@ function showRawPreview(){
      mesma moldura da gravação sobre o vídeo, no mesmo enquadramento do
      vídeo final (syncPreviewFrameBox ajusta a caixa 9:16 na tela). */
   startPreviewFrame();
+  setPreviewBubbles(true); /* v35: compartilhar/AirDrop/WhatsApp liberados ja com o video cru, sem esperar o final */
   syncPreviewFrameBox();
   if(window.requestAnimationFrame){ requestAnimationFrame(function(){ syncPreviewFrameBox(); }); }
   startPreviewMusic();
@@ -1887,7 +1888,7 @@ function startRecording(){
   resetPreviewState();
   chunks = [];
   var mime = pickMime();
-  var _rb=aparelhoFraco()?3000000:4500000; try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:_rb} : {videoBitsPerSecond:_rb}); }
+  var _rb=aparelhoFraco()?2600000:3600000; /* v35: cru leve p/ previa nao travar */ try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:_rb} : {videoBitsPerSecond:_rb}); }
   catch(e){ alert("Este navegador não permite gravar vídeo: " + e.message); return; }
   rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
   rec.onerror = function(){ try{ if(recAutoStop) clearTimeout(recAutoStop); if(recTimer) clearInterval(recTimer); $("btnRec").disabled=false; $("btnStopRec").disabled=true; $("camStatus").textContent="A gravação falhou. Toque para gravar de novo."; }catch(e){} };
@@ -2882,7 +2883,7 @@ $("btnTV").addEventListener("click", async function(){
 tvAplicarRotacao();
 
 function canvasStreamWithAudio(canvas, srcVideo){
-  var cs = canvas.captureStream(24);
+  var cs = canvas.captureStream(aparelhoFraco() ? 24 : 30); /* v35 */
   /* Música (arquivo ou prévia do Spotify ou do iTunes): roteada por AudioContext
      (createMediaElementSource -> MediaStreamDestination) para entrar no
      MediaRecorder do vídeo final; se o navegador não permitir, cai para
@@ -2963,7 +2964,7 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
       if(el-_lastProg>=250){ _lastProg=el; setProg(Math.min(100, el/durationMs*100), "Gerando vídeo final... " + Math.round(el/durationMs*100) + "%"); }
       /* v33: fade da musica nos ultimos 0,8s, terminando junto com o video */
       try{ if(musicEl && musicOkForRender && durationMs > 2000){ var _resta = durationMs - el; musicEl.volume = _resta >= 800 ? 1 : Math.max(0, _resta/800); } }catch(e){}
-      if(onFrame && el-_lastDraw>=41){ _lastDraw=el; onFrame(el); }
+      if(onFrame && el-_lastDraw>=(aparelhoFraco()?41:33)){ _lastDraw=el; onFrame(el); } /* v35 */
       if(el < durationMs){ requestAnimationFrame(tick); }
       else { try{ mr.stop(); }catch(e){} try{ if(mrLight) mrLight.stop(); }catch(e){} }
     }
@@ -3261,7 +3262,7 @@ function liveFxSegment(){
   if(fxScope === "end") return [2/3, 1];
   return [0, 1];
 }
-function liveRateAt(t, dur){
+function liveRateBase(t, dur){
   /* O escopo vale para TODOS os efeitos (o buildEffectOrder só aplica o
      efeito dentro do trecho): fora do trecho a velocidade é sempre 1x. */
   var seg = liveFxSegment(), a = seg[0]*dur, b = seg[1]*dur, rate = 1;
@@ -3274,18 +3275,26 @@ function liveRateAt(t, dur){
   }
   return rate;
 }
-function liveOutDur(dur){
+/* v35: entrada/saida do slow suave (transicao de 0,35s) em vez do corte
+   seco 1x->0,5x que engasgava; fora do trecho continua 1x liso. */
+function liveRateAt(t, dur){
   var seg = liveFxSegment(), a = seg[0]*dur, b = seg[1]*dur;
   var pts = [a, b];
   if(hasFx("rampa")){ var th = (b-a)/3; pts.push(a+th, b-th); }
-  var bounds = [0];
-  pts.forEach(function(p){ if(p > 0 && p < dur) bounds.push(p); });
-  bounds.push(dur);
-  bounds.sort(function(x, y){ return x-y; });
-  var total = 0;
-  for(var i = 0; i < bounds.length-1; i++){
-    total += (bounds[i+1]-bounds[i]) / liveRateAt((bounds[i]+bounds[i+1])/2, dur);
+  var rate = liveRateBase(t, dur), W = 0.35;
+  for(var i = 0; i < pts.length; i++){
+    var p = pts[i];
+    if(p <= 0 || p >= dur) continue;
+    if(t > p - W/2 && t < p + W/2){
+      var r1 = liveRateBase(p - 0.01, dur), r2 = liveRateBase(p + 0.01, dur);
+      if(r1 !== r2){ var u = (t - (p - W/2)) / W; u = u*u*(3 - 2*u); rate = r1 + (r2 - r1) * u; }
+    }
   }
+  return rate;
+}
+function liveOutDur(dur){
+  var N = 400, total = 0, dt = dur / N;
+  for(var i = 0; i < N; i++) total += dt / liveRateAt((i + 0.5) * dt, dur);
   return total*1000;
 }
 var renderingFinal = false;
@@ -3297,7 +3306,7 @@ async function renderFinalVideo(){
   /* v31: durante o render, camera desligada e previa crua pausada —
      eram 3 videos decodificando ao mesmo tempo (camera+previa+render). */
   try{ if(stream) stopCamera(); }catch(e){}
-  try{ var _ov=$("origVideo"); if(_ov) _ov.pause(); stopPreviewFrame(); }catch(e){}
+  try{ var _ov=$("origVideo"); if(_ov){ _ov.muted = true; _ov.loop = true; try{ _ov.style.filter = "none"; }catch(e2){} var _pp=_ov.play(); if(_pp && _pp.catch) _pp.catch(function(){}); } startPreviewFrame(); }catch(e){} /* v35: previa nao congela mais durante o render (era o "video estranho"); toca muda, sem filtro CSS pesado, moldura estatica por cima. Camera ja desligada acima. */
   var sc = $("screen-preview"); if(sc) sc.classList.add("rendering");
   var bp = $("btnProcess"); if(bp){ bp.disabled = true; bp.style.display = "none"; }
   finalBlobLight = null; /* a versão leve é gerada de novo junto com o vídeo final */
@@ -3904,6 +3913,8 @@ async function openCreateEvent(editId){
   showScreen("screen-event-create");
 }
 async function renderVideos(){
+  var _pv35 = $("screen-preview");
+  if(_pv35 && _pv35.classList.contains("on")) return; /* v35: remontar a galeria (idbAll + um <video> por video) no meio da previa/upload travava tudo; a galeria remonta ao abrir a tela dela */
   var list = $("videoList"); if(!list) return; list.innerHTML = "";
   if(!currentEventId){ list.innerHTML = '<p class="mut">Abra um evento para ver os vídeos dele.</p>'; return; }
   var all = await idbAll("videos");
@@ -3917,7 +3928,7 @@ async function renderVideos(){
     /* Totem: foto (image/jpeg) aparece como <img>; video e GIF continuam como antes. */
     var media = ((v.blob && (v.blob.type === "image/gif" || v.blob.type.indexOf("image/") === 0)) || /\.(jpe?g|png|gif)$/i.test(v.name || ""))
       ? '<img src="' + url + '" alt="Foto do Totem" style="width:100%;border-radius:8px">'
-      : '<video src="' + url + '" playsinline controls></video>';
+      : '<video src="' + url + '" playsinline controls preload="metadata"></video>';
     var sbDias = sbDiasRestantes(v);
     var sbLine = "";
     if(v.sbLink){
@@ -4028,7 +4039,9 @@ async function saveFinalVideo(){
     var ev = await idbGet("events", evId);
     var fxLabel = effectLabel();
     fxLabel = fxLabel.charAt(0).toUpperCase() + fxLabel.slice(1);
-    var count = (await idbAll("videos")).filter(function(v){ return v.eventId === evId; }).length + 1;
+    var count = 1;
+    try{ count = await new Promise(function(res, rej){ openDB().then(function(db){ var rq = db.transaction("videos","readonly").objectStore("videos").index("eventId").count(IDBKeyRange.only(evId)); rq.onsuccess = function(){ res(rq.result + 1); }; rq.onerror = function(){ rej(rq.error); }; }).catch(rej); }); }
+    catch(e){ count = (await idbAll("videos")).filter(function(v){ return v.eventId === evId; }).length + 1; } /* v35: contar pelo indice, sem ler todos os blobs */
     var guest = ($("guestName").value || "").trim().replace(/[^a-zA-Z0-9À-ÿ]+/g, "-").replace(/^-+|-+$/g, "");
     var ext = extForBlob(finalBlob);
     var name = "video-360-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ext;
@@ -4268,7 +4281,7 @@ async function sbBlobParaEnvio(v){
      em tempo real antes de subir só atrasava o upload pelo tempo inteiro
      do vídeo. Arquivo até 22 MB sobe direto, na hora; só arquivo gigante
      (vídeo longo com efeito) ainda passa pela versão leve. */
-  if(v.blob.size <= 22*1048576) return {blob: v.blob, leve: true};
+  if(v.blob.size <= 40*1048576) return {blob: v.blob, leve: true}; /* v35: re-encodificar em tempo real travava a previa e atrasava o QR mais do que subir direto */
   sbSetStatus("Gerando a versão leve para enviar… (só um instante)");
   var leve = await reencodificarLeve(v.blob);
   return {blob: leve, leve: true};
@@ -4295,6 +4308,7 @@ var sbFilaProcessando = false;
    na hora de gravar). Roda ao abrir, ao voltar à tela, quando a internet
    volta e a cada 60 s. Id único + x-upsert: reenviar nunca duplica. */
 async function sbEnfileirarPendentes(){
+  if(mk360Ocupado()) return 0; /* v35: varrer todos os blobs travava a tela */
   try{
     var all = await idbAll("videos");
     var n = 0;
@@ -4320,6 +4334,7 @@ function sbTextoContagem(c){
 }
 async function sbProcessarFila(){
   if(sbFilaProcessando) return 0;
+  if(Object.keys(sbEnviandoIds).length) return 0; /* v35: um upload por vez, sem competir com a previa */
   if(typeof navigator !== "undefined" && navigator.onLine === false){ await sbEnfileirarPendentes(); atualizarIndicadorUpload(); return 0; }
   await sbEnfileirarPendentes();
   var fila = sbFilaGet();
@@ -4440,6 +4455,7 @@ async function sbAtualizarGaleriaJson(evId){
    sozinhos assim que o primeiro vídeo sobe. ---- */
 async function atualizarIndicadorUpload(){
   var el = $("evUploadStatus"); if(!el || !currentEventId) return;
+  if(mk360Ocupado()) return; /* v35 */
   try{ el.textContent = sbTextoContagem(await sbContagemEvento(currentEventId)); }catch(e){}
 }
 async function updateEventGalleryBox(){
@@ -4812,8 +4828,29 @@ function agendarSyncGaleria(){
   galSyncTimer = setTimeout(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 1200);
 }
 var galSyncPendente = false;
+/* v35: o aplicativo inteiro travava no evento. Causa: sync da galeria
+   (idbAll de todos os videos/eventos + indice + moldura) rodava a cada
+   60s, ao focar/voltar e depois de cada envio, competindo com camera,
+   render, previa e upload. Agora trabalho de fundo PAUSA enquanto grava,
+   processa, previa aberta ou subindo video; retoma sozinho depois. */
+function mk360Ocupado(){
+  try{
+    if(typeof renderingFinal !== "undefined" && renderingFinal) return true;
+    if(typeof rec !== "undefined" && rec && rec.state === "recording") return true;
+    var pv = document.getElementById("screen-preview");
+    if(pv && pv.classList.contains("on")) return true;
+    var cap = document.getElementById("screen-capture");
+    if(cap && cap.classList.contains("on") && typeof stream !== "undefined" && stream) return true;
+    if(typeof sbEnviandoIds !== "undefined" && Object.keys(sbEnviandoIds).length) return true;
+  }catch(e){}
+  return false;
+}
+var _galSyncUltimoInicio = 0;
 async function sincronizarGaleriaCompartilhada(){
   if(galSyncRodando){ galSyncPendente = true; return false; } /* v32: nao perde o pedido */
+  if(mk360Ocupado()){ galSyncPendente = true; return false; } /* v35: fundo pausa no evento; retoma ao sair da previa/camera */
+  if(Date.now() - _galSyncUltimoInicio < 20000 && galSyncUltimoOk) return false; /* v35: focus+pageshow+visibility = 1 sync so */
+  _galSyncUltimoInicio = Date.now();
   if(typeof navigator !== "undefined" && navigator.onLine === false){ galSyncStatus("⚠️ Sem internet — sincroniza sozinho quando voltar.", true); return false; }
   if(!sb360Key()){ galSyncStatus("⚠️ Sincronização não configurada neste aparelho.", true); return false; }
   galSyncRodando = true;
@@ -4839,7 +4876,9 @@ async function sincronizarGaleriaCompartilhada(){
        grava as galerias antigas descobertas no servidor. */
     /* Servidor é a fonte da verdade: se não gravar o índice, avisa na
        tela (nada de falha silenciosa) e tenta de novo em 15 s. */
-    await sbUploadArquivo(galIndicePath(), new Blob([JSON.stringify(mesclado)], {type: "application/json"}));
+    var _idxIgual = false;
+    try{ _idxIgual = !!remoto && JSON.stringify({e:remoto.eventos,v:remoto.videos,x:remoto.excluidos}) === JSON.stringify({e:mesclado.eventos,v:mesclado.videos,x:mesclado.excluidos}); }catch(e){}
+    if(!_idxIgual) await sbUploadArquivo(galIndicePath(), new Blob([JSON.stringify(mesclado)], {type: "application/json"})); /* v35 */
     if(mudou){
       try{ await loadEvents(); }catch(e){}
       if(currentEventId){
@@ -5132,7 +5171,9 @@ async function sbEnviarVideo(v, btn, opts){
     var envio = await sbBlobParaEnvio(v);
     if(!envio) throw new Error("Não consegui preparar o arquivo para enviar.");
     var blobEnvio = envio.blob;
+    var _ultPct = -1;
     await sbUploadArquivo(path, blobEnvio, function(p){
+      if(p === _ultPct) return; _ultPct = p; /* v35: sem flood de DOM a cada pedaco do upload */
       if(btn) btn.textContent = "☁ Enviando... " + p + "%";
       sbSetStatus("Enviando para o servidor… " + p + "%");
       var b2 = $("sbProgBar"); if(b2) b2.style.width = p + "%";
@@ -5635,7 +5676,9 @@ async function saveFinalPhoto(art){
   try{
     var evId = await ensureEvent();
     var ev = await idbGet("events", evId);
-    var count = (await idbAll("videos")).filter(function(v){ return v.eventId === evId; }).length + 1;
+    var count = 1;
+    try{ count = await new Promise(function(res, rej){ openDB().then(function(db){ var rq = db.transaction("videos","readonly").objectStore("videos").index("eventId").count(IDBKeyRange.only(evId)); rq.onsuccess = function(){ res(rq.result + 1); }; rq.onerror = function(){ rej(rq.error); }; }).catch(rej); }); }
+    catch(e){ count = (await idbAll("videos")).filter(function(v){ return v.eventId === evId; }).length + 1; } /* v35: contar pelo indice, sem ler todos os blobs */
     var guest = ($("guestName").value || "").trim().replace(/[^a-zA-Z0-9À-ÿ]+/g, "-").replace(/^-+|-+$/g, "");
     var name = art ? ("arte-totem-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ".jpg") : ("foto-totem-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ".jpg");
     var fxLabel = art ? ("Arte Totem • " + art.count + " fotos • " + art.layoutName + (filterSel && filterSel !== "normal" ? " • filtro " + filterSel : "")) : ("Foto Totem" + (filterSel && filterSel !== "normal" ? " • filtro " + filterSel : ""));
@@ -5967,6 +6010,7 @@ function showScreen(id){
   else { stopFrameOverlay(); }
   window.scrollTo(0, 0);
   if(id === "screen-gallery"){ renderVideos(); }
+  if(id !== "screen-capture" && id !== "screen-preview"){ setTimeout(function(){ try{ sincronizarGaleriaCompartilhada().catch(function(){}); }catch(e){} try{ sbProcessarFila().catch(function(){}); }catch(e){} }, 800); } /* v35: retoma o fundo pausado */
   if(id === "screen-share"){ updateSbBox(); }
   if(id === "screen-settings"){ renderSbList(); }
   if(id === "screen-welcome"){ updateWelcome(); }
@@ -6047,7 +6091,9 @@ setCaptureMode(captureMode);
 <script>
 (function(){
   var NAME = "Claudinho Maceió";
+  var _credUlt = 0;
   function ensureCredit(){
+    var _agora = Date.now(); if(_agora - _credUlt < 2000) return; _credUlt = _agora; /* v35: observer nao flooda */
     var el = document.getElementById("mk-dev-credit");
     if(!el || el.textContent.indexOf(NAME) === -1){
       if(el) el.remove();
@@ -6225,7 +6271,7 @@ if($("btnFinalSend")) $("btnFinalSend").addEventListener("click",function(){
 });
 document.querySelectorAll("#fxRow input[type=checkbox]").forEach(function(c){ c.addEventListener("change",modeLabel); });
 modeLabel(); galThumb(); camControls(); finalCard();
-setInterval(function(){ modeLabel(); galThumb(); camControls(); finalCard(); },1000);
+setInterval(function(){ var _p=document.getElementById("screen-preview"); if(_p && _p.classList.contains("on")) return; modeLabel(); galThumb(); camControls(); finalCard(); },1000); /* v35 */
 })();
 </script>
 
@@ -6267,7 +6313,7 @@ if(sel) sel.addEventListener("change",function(){
   try{ if(sel.value) localStorage.setItem("mk360CamId",sel.value); else localStorage.removeItem("mk360CamId"); }catch(e){}
   if(typeof openCamera==="function") openCamera(true);
 });
-listarCams(); setInterval(listarCams,4000);
+listarCams(); setInterval(function(){ var _p=document.getElementById("screen-preview"), _c=document.getElementById("screen-capture"); if((_p&&_p.classList.contains("on"))||(_c&&_c.classList.contains("on"))) return; listarCams(); },4000); /* v35: enumerateDevices fora da captura/previa */
 if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange",listarCams);
 /* QR só libera depois que o vídeo subir; compartilhar/WhatsApp já liberados */
 function qrGate(){
@@ -6367,7 +6413,20 @@ var doneAt = 0;
 function tick(){
   var on = prev.classList.contains("on") && prev.classList.contains("fullscreen");
   off.classList.toggle("show", on && offline());
-  if(!on || !pronto()){ bar.style.display = "none"; return; }
+  var temCru = !!(typeof origBlob !== "undefined" && origBlob);
+  if(!on || (!pronto() && !temCru)){ bar.style.display = "none"; return; }
+  if(!pronto()){
+    /* v35: gerando o final — bolinhas livres com o cru, barrinha mostra o render */
+    ["btnSharePrev","btnWhatsPrev","btnQRPrev"].forEach(function(id){ var b = $(id); if(b && b.disabled) b.disabled = false; });
+    var q0 = $("btnQRPrev"); if(q0){ q0.classList.add("mk33-wait"); q0.classList.remove("mk33-ready"); var t0 = q0.querySelector(".b-txt"); if(t0 && t0.textContent !== "QR gerando…") t0.textContent = "QR gerando…"; }
+    var pb = $("progBar"), pctR = pb ? (parseInt(pb.style.width, 10) || 0) : 0;
+    var txtR = $("mk33Txt"), fillR = $("mk33Fill");
+    bar.style.display = "block"; bar.classList.remove("done");
+    var msgR = "🎬 Gerando o vídeo final… " + pctR + "% (compartilhar já está liberado)";
+    if(txtR.textContent !== msgR) txtR.textContent = msgR;
+    if(fillR.style.width !== pctR + "%") fillR.style.width = pctR + "%";
+    return;
+  }
   /* Bolinhas de compartilhar: NUNCA bloqueadas pelo upload */
   ["btnSharePrev","btnWhatsPrev","btnShare","btnWhats"].forEach(function(id){ var b = $(id); if(b && b.disabled) b.disabled = false; });
   var q = $("btnQRPrev");
@@ -6410,25 +6469,26 @@ window.addEventListener("offline", tick);
 /* Compartilhar o ARQUIVO do aparelho, direto no toque (sem await antes do
    navigator.share, para nao perder o gesto no iPhone/Android). */
 function compartilharArquivo(){
-  if(!pronto()) return;
+  var blobEnvio = pronto() ? finalBlob : ((typeof origBlob !== "undefined" && origBlob) ? origBlob : null); /* v35: sem final ainda, vai o cru do aparelho */
+  if(!blobEnvio) return;
   try{ if(typeof markPreviewShared === "function") markPreviewShared(); }catch(e){}
-  var gif = finalBlob.type === "image/gif";
-  var foto = typeof isPhotoBlob === "function" && isPhotoBlob(finalBlob) && !gif;
-  var nome = gif ? "gif-360-mk-audiovisual.gif" : foto ? "foto-totem-mk-audiovisual.jpg" : "video-360-mk-audiovisual" + (typeof extForBlob === "function" ? extForBlob(finalBlob) : ".mp4");
+  var gif = blobEnvio.type === "image/gif";
+  var foto = typeof isPhotoBlob === "function" && isPhotoBlob(blobEnvio) && !gif;
+  var nome = gif ? "gif-360-mk-audiovisual.gif" : foto ? "foto-totem-mk-audiovisual.jpg" : "video-360-mk-audiovisual" + (typeof extForBlob === "function" ? extForBlob(blobEnvio) : ".mp4");
   var titulo = foto ? "Foto — MK Audiovisual" : "Vídeo 360 — MK Audiovisual";
   var texto = foto ? "Sua foto do Totem — MK Audiovisual" : "Seu vídeo da Plataforma 360 — MK Audiovisual";
   var file = null;
-  try{ file = new File([finalBlob], nome, {type: finalBlob.type}); }catch(e){}
+  try{ file = new File([blobEnvio], nome, {type: blobEnvio.type}); }catch(e){}
   if(file && navigator.canShare && navigator.canShare({files:[file]})){
     var p = navigator.share({files:[file], title:titulo, text:texto});
     if(p && p.catch) p.catch(function(e){
       if(e && e.name === "AbortError") return; /* cancelou: nada a fazer */
-      try{ downloadBlob(finalBlob, nome); }catch(e2){}
+      try{ downloadBlob(blobEnvio, nome); }catch(e2){}
       alert("Não consegui abrir o compartilhar. O arquivo foi baixado no aparelho — envie pelo WhatsApp ou AirDrop a partir dele.");
     });
     return;
   }
-  try{ downloadBlob(finalBlob, nome); }catch(e){}
+  try{ downloadBlob(blobEnvio, nome); }catch(e){}
   alert("Este navegador não permite compartilhar o arquivo direto. Ele foi baixado no aparelho — envie pelo WhatsApp ou outro aplicativo.");
 }
 
