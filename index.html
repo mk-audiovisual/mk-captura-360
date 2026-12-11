@@ -683,7 +683,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v47";
+window.MK360_VERSION = "v48";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -1509,6 +1509,10 @@ function duracaoFonte(v){
      o relogio — senao a linha do tempo mapeia o conteudo no tempo
      errado e o video salvo sai acelerado ou cortado. */
   var d = (v && v.duration && isFinite(v.duration)) ? v.duration : 0;
+  /* v48: gravou ate o fim do tempo configurado (ex.: 15s) -> vale os
+     15s, mesmo se o arquivo declarar outra coisa ou o relogio variar
+     um pouco. Parou antes na mao -> vale o tempo real gravado. */
+  if(recSeconds > 0 && recDurReal >= recSeconds * 0.85) return recSeconds;
   if(recDurReal > 0.5 && (!d || Math.abs(d - recDurReal) / recDurReal > 0.15)) return recDurReal;
   return d || recSeconds || 10;
 }
@@ -3356,7 +3360,19 @@ $("btnTV").addEventListener("click", async function(){
 tvAplicarRotacao();
 
 function canvasStreamWithAudio(canvas, srcVideo){
-  var cs = canvas.captureStream(aparelhoFraco() ? 24 : 30); /* v35 */
+  /* v48 (evento ao vivo: final de 15s saindo com 4s, tudo acelerado):
+     captureStream(30) declara 30 quadros/s, mas o canvas pesado
+     (720x1280 + moldura) pinta bem menos que isso no celular — e o
+     gravador carimba cada quadro como 1/30s, espremendo o conteudo:
+     15s de quadros a ~8fps viravam ~4s de arquivo, tudo "numa carreira".
+     Agora captureStream(0): quadro so quando pedimos (requestFrame no
+     tick do recordCanvas), carimbado no tempo REAL. Poucos quadros =
+     video menos fluido, NUNCA mais curto nem acelerado. */
+  var cs = canvas.captureStream(0);
+  try{
+    var _vt = cs.getVideoTracks()[0];
+    cs._pedirQuadro = function(){ try{ if(_vt && _vt.requestFrame) _vt.requestFrame(); }catch(e){} };
+  }catch(e){ cs._pedirQuadro = function(){}; }
   /* Música (arquivo ou prévia do Spotify ou do iTunes): roteada por AudioContext
      (createMediaElementSource -> MediaStreamDestination) para entrar no
      MediaRecorder do vídeo final; se o navegador não permitir, cai para
@@ -3382,6 +3398,24 @@ function canvasStreamWithAudio(canvas, srcVideo){
   }catch(e){}
   return cs;
 }
+/* v48: mede a duracao REAL do arquivo gerado (WebM/MP4 do MediaRecorder
+   as vezes declara Infinity/errada: busca pro fim pra forcar a conta).
+   Devolve 0 se nao der pra medir — ai nao bloqueia nada. */
+function medirDuracaoBlob(blob){
+  return new Promise(function(res){
+    var v = document.createElement("video"), url = URL.createObjectURL(blob), feito = false;
+    function fim(d){ if(feito) return; feito = true; try{ URL.revokeObjectURL(url); }catch(e){} res(d || 0); }
+    var t = setTimeout(function(){ fim(0); }, 4000);
+    v.preload = "metadata"; v.muted = true; v.playsInline = true;
+    v.onloadedmetadata = function(){
+      if(v.duration && isFinite(v.duration)){ clearTimeout(t); fim(v.duration); return; }
+      v.ondurationchange = function(){ if(v.duration && isFinite(v.duration)){ clearTimeout(t); fim(v.duration); } };
+      try{ v.currentTime = 1e7; }catch(e){ clearTimeout(t); fim(0); }
+    };
+    v.onerror = function(){ clearTimeout(t); fim(0); };
+    v.src = url;
+  });
+}
 function recordCanvas(canvas, srcVideo, durationMs, onFrame){
   return new Promise(function(resolve, reject){
     var outChunks = [];
@@ -3406,16 +3440,43 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
         mrLight.start(250);
       }catch(e){ mrLight = null; }
     }
-    var _resolvido=false;
+    var _resolvido=false, _inicioRec = 0, _tickIv = null;
+    function pararTick(){ if(_tickIv){ clearInterval(_tickIv); _tickIv = null; } }
     function tryResolve(){
       if(_resolvido) return;
       stopped++;
-      if(stopped >= (mrLight ? 2 : 1)){ _resolvido=true; resolve(new Blob(outChunks, {type: baseMime(mime)})); }
+      if(stopped >= (mrLight ? 2 : 1)){
+        _resolvido=true; pararTick();
+        var blob = new Blob(outChunks, {type: baseMime(mime)});
+        /* v48: NUNCA entregar arquivo curto/parcial como final (era o
+           video de 4s enviado). Confere a duracao medida: se saiu bem
+           menor que o tempo gravado, rejeita e o render tenta de novo
+           sozinho — compartilhar so o final completo, com moldura. */
+        medirDuracaoBlob(blob).then(function(d){
+          var esperado = durationMs / 1000;
+          if(d > 0 && esperado > 3 && d < esperado * 0.8){
+            reject(new Error("video-curto:" + d.toFixed(1) + "s de " + esperado.toFixed(1) + "s"));
+          } else resolve(blob);
+        });
+      }
+    }
+    function falhar(msg){
+      if(_resolvido) return; _resolvido = true; pararTick();
+      try{ if(musicEl){ musicEl.pause(); musicEl.volume = 1; } }catch(e){}
+      reject(new Error(msg));
     }
     mr.ondataavailable = function(e){ if(e.data && e.data.size) outChunks.push(e.data); };
     mr.onstop = function(){ try{ if(musicEl){ musicEl.pause(); musicEl.volume = 1; } }catch(e){} tryResolve(); };
-    mr.onerror = function(){ tryResolve(); }; /* v32: nunca trava a tela gerando video */
-    setTimeout(function(){ try{ if(mr.state !== "inactive") mr.stop(); else tryResolve(); }catch(e){ tryResolve(); } }, durationMs + 8000);
+    /* v48: erro no meio NAO resolve com o pedaco gravado (arquivo parcial
+       era compartilhado como se fosse o final). Rejeita -> tenta de novo. */
+    mr.onerror = function(){ falhar("video-curto:erro do gravador"); };
+    setTimeout(function(){
+      if(_resolvido) return;
+      var gravado = _inicioRec ? performance.now() - _inicioRec : 0;
+      if(mr.state !== "inactive" && gravado >= durationMs * 0.95){ try{ mr.stop(); }catch(e){ falhar("video-curto:parou antes"); } }
+      else if(mr.state === "inactive" && gravado >= durationMs * 0.95) tryResolve();
+      else falhar("video-curto:parou antes do fim");
+    }, durationMs + 8000);
     /* v33: musica sincronizada com o tempo do video. Ela recomeca do zero
        no mesmo instante em que o gravador liga (antes comecava na checagem
        e chegava adiantada/cortada), repete so se for mais curta que o
@@ -3432,7 +3493,12 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
       }
     }catch(e){}
     mr.start(1000);
-    var start = performance.now(), _lastDraw=-99, _lastProg=0;
+    var start = performance.now(); _inicioRec = start;
+    var _lastProg=0;
+    /* v48: tick por RELOGIO (setInterval), nao por rAF: desenha o quadro
+       do instante e pede a captura na hora (requestFrame). O carimbo de
+       tempo e o tempo real decorrido, entao o arquivo dura durationMs
+       de verdade mesmo se o aparelho pintar devagar — sem espremer. */
     function tick(){
       var el = performance.now() - start;
       if(el-_lastProg>=250){ _lastProg=el; setProg(Math.min(100, el/durationMs*100), "Gerando vídeo final... " + Math.round(el/durationMs*100) + "%"); }
@@ -3440,11 +3506,18 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
       try{ if(musicEl && musicOkForRender && durationMs > 2000){ var _resta = durationMs - el; musicEl.volume = _resta >= 800 ? 1 : Math.max(0, _resta/800); } }catch(e){}
       /* v42: musica acabou antes do video (previa curta / comecou no refrao): volta pro ponto e continua */
       try{ if(musicEl && musicOkForRender && el < durationMs - 300 && (musicEl.ended || (musicEl.paused && el > 500))){ musicEl.currentTime = musicStartSec || 0; var _rp = musicEl.play(); if(_rp && _rp.catch) _rp.catch(function(){}); } }catch(e){}
-      if(onFrame && el-_lastDraw>=(aparelhoFraco()?41:33)){ _lastDraw=el; onFrame(el); } /* v35 */
-      if(el < durationMs){ requestAnimationFrame(tick); }
-      else { try{ mr.stop(); }catch(e){} try{ if(mrLight) mrLight.stop(); }catch(e){} }
+      if(el < durationMs){
+        if(onFrame) onFrame(el);
+        if(cs._pedirQuadro) cs._pedirQuadro();
+      } else {
+        pararTick();
+        if(onFrame) onFrame(durationMs - 1);
+        if(cs._pedirQuadro) cs._pedirQuadro();
+        try{ mr.stop(); }catch(e){} try{ if(mrLight) mrLight.stop(); }catch(e){}
+      }
     }
-    requestAnimationFrame(tick);
+    tick();
+    _tickIv = setInterval(tick, aparelhoFraco() ? 50 : 33);
   });
 }
 async function extractFrames(src, dur, fps){
@@ -3722,6 +3795,7 @@ window.addEventListener("orientationchange", function(){ setTimeout(syncPreviewF
    de quadros (buildEffectOrder, mesma linha do tempo). */
 function liveOutDur(dur){ return fxTimeline(dur).total * 1000; }
 var renderingFinal = false;
+var _renderTentativas = 0; /* v48: nova tentativa automatica se o final sair curto */
 var renderSrcEl = null;
 async function renderFinalVideo(){
   if(renderingFinal) return false;
@@ -3850,6 +3924,17 @@ async function renderFinalVideo(){
     }
   }catch(e){
     if(musicEl){ try{ musicEl.pause(); }catch(e2){} }
+    /* v48: arquivo final saiu curto/parcial (o video de 4s): NAO mostra
+       nem compartilha o pedaco — gera de novo sozinho, ate 2 vezes. O
+       cru continua na memoria (so sai no showFinal do final completo). */
+    if(e && String(e.message || e).indexOf("video-curto") === 0 && _renderTentativas < 2 && origBlob){
+      _renderTentativas++;
+      if(renderSrcEl){ try{ renderSrcEl.pause(); renderSrcEl.remove(); }catch(e6){} renderSrcEl = null; }
+      renderingFinal = false;
+      setProg(5, "O vídeo saiu curto — gerando de novo, aguarde…");
+      return renderFinalVideo();
+    }
+    _renderTentativas = 0;
     /* Renderização automática falhou: mostra o botão manual como fallback
        e avisa em português — o vídeo cru continua na memória para tentar
        de novo (só é descartado em showFinal, quando o final fica pronto). */
@@ -3867,6 +3952,7 @@ async function renderFinalVideo(){
   }
   if(renderSrcEl){ try{ renderSrcEl.pause(); renderSrcEl.remove(); }catch(e4){} renderSrcEl = null; }
   renderingFinal = false;
+  _renderTentativas = 0; /* v48 */
   return true;
 }
 $("btnProcess").addEventListener("click", function(){ renderFinalVideo(); });
@@ -4709,7 +4795,8 @@ function reencodificarLeve(blob){
       if(!dur){ URL.revokeObjectURL(src.src); reject(new Error("Não consegui ler a duração do vídeo.")); return; }
       var canvas = document.createElement("canvas"); canvas.width = 540; canvas.height = 960;
       var ctx = canvas.getContext("2d");
-      var cs = canvas.captureStream(24);
+      var cs = canvas.captureStream(0); /* v48: mesmo conserto do recordCanvas — tempo real, sem espremer */
+      var _vtL = null; try{ _vtL = cs.getVideoTracks()[0]; }catch(e){}
       try{
         if(src.captureStream){ src.captureStream().getAudioTracks().forEach(function(t){ try{ cs.addTrack(t); }catch(e){} }); }
       }catch(e){}
@@ -4724,12 +4811,13 @@ function reencodificarLeve(blob){
       src.play().then(function(){
         mr.start(250);
         var start = performance.now();
-        (function tick(){
+        var _ivL = setInterval(function(){
           var el = performance.now() - start;
-          if(src.paused || src.ended || el >= dur*1000){ try{ mr.stop(); }catch(e){} try{ src.pause(); }catch(e2){} return; }
+          if(el >= dur*1000 || src.ended){ clearInterval(_ivL); try{ mr.stop(); }catch(e){} try{ src.pause(); }catch(e2){} return; }
+          if(src.paused){ var _pp = src.play(); if(_pp && _pp.catch) _pp.catch(function(){}); }
           drawVideoCover(ctx, src, 540, 960);
-          requestAnimationFrame(tick);
-        })();
+          try{ if(_vtL && _vtL.requestFrame) _vtL.requestFrame(); }catch(e){}
+        }, 41);
       }).catch(function(e){ URL.revokeObjectURL(src.src); reject(e); });
     };
     src.onerror = function(){ URL.revokeObjectURL(src.src); reject(new Error("Não consegui abrir o vídeo para gerar a versão leve.")); };
