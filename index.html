@@ -94,6 +94,9 @@ details li{font-size:13px;color:#ddd;line-height:1.5}
 .camstage{flex:1;min-height:0;position:relative;display:flex;flex-direction:column}
 #screen-capture .cambox{flex:1;min-height:0;position:relative;margin:0;border-radius:0;overflow:hidden}
 #screen-capture .cambox video{width:100%;height:100%;max-height:none;aspect-ratio:auto;object-fit:cover;border-radius:0}
+/* Previa ao vivo da moldura: canvas por cima do video, com o mesmo
+   object-fit:cover do video, para o enquadramento bater com o video final. */
+#frameOverlay{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:2}
 .cam-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 12px;background:linear-gradient(rgba(0,0,0,.65),transparent);z-index:3}
 .cam-back{background:rgba(0,0,0,.45);border:1px solid rgba(212,175,55,.7);color:#f0b429;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer;flex:0 0 42px}
 .cam-ev{flex:1;min-width:0;text-align:center;font-weight:700;font-size:15px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -117,6 +120,18 @@ details li{font-size:13px;color:#ddd;line-height:1.5}
 .config-sheet{position:fixed;left:0;right:0;bottom:0;z-index:60;max-width:720px;margin:0 auto;background:#141414;border:1px solid #333;border-bottom:0;border-radius:22px 22px 0 0;padding:14px 16px calc(20px + env(safe-area-inset-bottom));max-height:84vh;overflow-y:auto;transform:translateY(105%);transition:transform .28s ease;box-shadow:0 -8px 30px rgba(0,0,0,.6)}
 .config-sheet.open{transform:translateY(0)}
 .config-sheet h2{margin:4px 0 2px}
+/* Secoes do painel de configuracao: uma caixa por assunto, com titulo
+   numerado, para o painel nao ficar com tudo amontoado. */
+.sheet-sec{border:1px solid #2a2a2a;border-radius:14px;padding:12px 12px 14px;margin:14px 0;background:#101010}
+.sheet-sec h3{margin:0 0 6px;font-size:16px}
+.sheet-sec h4{font-size:14px;margin:14px 0 6px;color:var(--gold)}
+.sheet-sec p.mut{margin:6px 0}
+.sheet-sec .btn{margin:6px 6px 0 0}
+/* Cartao destacado "Enviar para o cliente" na tela de Compartilhar */
+.send-client{border:1px solid var(--gold);border-radius:14px;padding:12px 14px 14px;margin:12px 0;background:#141414}
+.send-client h3{margin:0 0 4px}
+.send-client p.mut{margin:4px 0}
+.send-client label{margin-top:10px}
 .sheet-close{width:100%;margin-top:14px}
 /* ============ ABA DE TOTEM (foto) ============
    Duas abas no mesmo sistema: 360 (video da plataforma) e Totem (foto do
@@ -136,16 +151,64 @@ body.totem .only-360{display:none!important}
 .only-totem{display:none}
 body.totem .only-totem{display:block}
 #photoPreview{max-height:64vh;object-fit:contain;width:100%;border-radius:12px;background:#000}
+/* ============ ARTE DO TOTEM (montador de arte) ============
+   Frase divertida entre as fotos (tela cheia, texto grande com zoom) e a
+   tela "Montar a arte": miniaturas das fotos para trocar a ordem com o
+   dedo e refazer só uma foto. */
+.phrase-overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.82);z-index:100;text-align:center;padding:24px}
+.phrase-overlay.show{display:flex}
+.phrase-overlay .phrase{font-size:34px;font-weight:900;line-height:1.25;color:#f0b429;text-shadow:0 2px 12px rgba(0,0,0,.8);animation:phrasePop 1.5s ease forwards}
+.phrase-overlay .phrase-sub{font-size:17px;color:#fff;margin-top:14px}
+@keyframes phrasePop{0%{transform:scale(.5);opacity:0}25%{transform:scale(1.12);opacity:1}45%{transform:scale(1)}80%{transform:scale(1.05);opacity:1}100%{transform:scale(1);opacity:1}}
+.totem-thumbs{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.totem-thumb{position:relative;border:3px solid #333;border-radius:12px;overflow:hidden;background:#000;cursor:pointer;padding:0}
+.totem-thumb img{width:100%;display:block;aspect-ratio:9/16;object-fit:cover}
+.totem-thumb.sel{border-color:var(--gold);box-shadow:0 0 0 3px rgba(212,175,55,.4)}
+.totem-thumb .tt-num{position:absolute;top:6px;left:6px;background:var(--gold);color:#000;font-weight:800;font-size:14px;width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.totem-thumb .tt-retake{position:absolute;top:6px;right:6px;background:rgba(0,0,0,.65);color:#fff;border:1px solid var(--gold);border-radius:20px;font-size:12px;padding:5px 9px;cursor:pointer}
+.totem-thumb .tt-move{position:absolute;bottom:6px;left:0;right:0;display:none;justify-content:center;gap:8px}
+.totem-thumb.sel .tt-move{display:flex}
+.totem-thumb .tt-move button{background:rgba(0,0,0,.7);color:#f0b429;border:1px solid var(--gold);border-radius:20px;font-size:13px;font-weight:700;padding:6px 12px;cursor:pointer}
 /* Bolinhas de envio (depois da previa): WhatsApp, Compartilhar, QR Code */
 .share-bubbles{display:flex;justify-content:space-around;gap:10px;margin:18px 0 6px}
 .bubble{width:96px;height:96px;border-radius:50%;border:2px solid var(--gold);background:#1a1a1a;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;font-size:13px;font-weight:700;padding:0}
 .bubble .b-ico{font-size:30px;line-height:1}
+.bubble .b-txt{text-align:center;line-height:1.15;padding:0 4px}
+/* O rotulo "AirDrop / Compartilhar" e mais longo: fonte um pouco menor
+   para caber em 2 linhas dentro da bolinha. */
+#btnShare .b-txt{font-size:11px}
 .bubble:disabled{opacity:.45;cursor:not-allowed}
 .bubble-wa{background:#128c4a;border-color:#25d366}
 .bubble-share{background:#222}
 .bubble-qr{background:#fff;color:#000;border-color:#fff}
 /* Previa maior e centralizada */
 #screen-preview video{max-height:64vh;object-fit:contain}
+/* ============ PRÉVIA EM TELA CHEIA + BOLINHAS (estilo LumaBooth) ============
+   Ao terminar a gravação a prévia abre em tela cheia (fundo preto, vídeo
+   ocupando a tela toda) e já mostra as bolinhas na lateral direita, em
+   coluna, flutuando sobre o vídeo — clicar numa bolinha já envia para o
+   cliente, sem precisar ir para a tela de Compartilhar. As bolinhas da
+   prévia só chamam os botões da tela de Compartilhar (btnWhats/btnShare/
+   btnQR): a lógica de envio continua só lá, sem duplicar nada. As bolinhas
+   só ficam ativas depois que o vídeo final (ou a foto do Totem) está
+   pronto — setPreviewBubbles(true) em showFinal/showPhotoPreview. */
+#screen-preview.fullscreen{position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
+#screen-preview.fullscreen h2,#screen-preview.fullscreen #origInfo,#screen-preview.fullscreen #finalInfo{display:none}
+#screen-preview.fullscreen #origVideo{display:none!important}
+#screen-preview.fullscreen video#finalVideo,#screen-preview.fullscreen img#gifPreview,#screen-preview.fullscreen img#photoPreview{flex:1;min-height:0;max-height:none;width:100%;object-fit:contain;border-radius:0}
+#screen-preview.fullscreen .progress{display:none}
+#screen-preview.fullscreen.rendering .progress{display:block}
+#screen-preview.fullscreen.rendering #progText{display:block;text-align:center;font-size:16px;color:#f0b429}
+#screen-preview.fullscreen #btnConfirm,#screen-preview.fullscreen #btnRetake{flex:0 0 auto}
+#previewBubbles{position:absolute;right:12px;top:50%;transform:translateY(-50%);display:none;flex-direction:column;gap:14px;z-index:5}
+#screen-preview.fullscreen #previewBubbles{display:flex}
+.bubble.sm{width:64px;height:64px}
+.bubble.sm .b-ico{font-size:26px}
+.bubble.sm .b-txt{font-size:10px}
+/* Abas de música (Spotify / Músicas do momento) */
+.music-tabs{display:flex;gap:8px;margin:10px 0}
+.music-tab{flex:1;padding:11px 8px;border-radius:12px;border:2px solid var(--gold);background:#111;color:#fff;font-size:14px;font-weight:700;cursor:pointer}
+.music-tab.on{background:var(--gold);color:#000}
 </style>
 </head>
 <body>
@@ -414,28 +477,28 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <div class="camstage">
 <div class="cambox">
 <video id="cam" playsinline autoplay muted></video>
+<canvas id="frameOverlay" width="720" height="1280" aria-hidden="true" style="display:none"></canvas>
 <div class="cam-top">
 <button class="cam-back" id="btnBackWelcome" aria-label="Voltar">←</button>
 <div class="cam-ev" id="camEventName">Captura 360</div>
 <button class="cam-icon" id="btnOpenGalleryCam" aria-label="Galeria">🖼</button>
 <button class="cam-icon" id="btnOpenConfig" aria-label="Configurar">⚙</button>
 </div>
-<p class="cam-status" id="camStatus">Câmera fechada.</p>
+<p class="cam-status" id="camStatus">Abrindo a câmera...</p>
 <div class="cam-bottom">
 <div class="mode-tabs mini" role="tablist" aria-label="Modo da cabine">
 <button class="mode-tab on" data-mode-chip="360" type="button">🎥 360</button>
 <button class="mode-tab" data-mode-chip="totem" type="button">📸 Totem</button>
 </div>
-<p id="recTime">00:00</p>
+<p id="recTime" class="only-360">00:00</p>
 <div class="recbar" id="recBar">
 <button class="recbtn" id="btnRec" disabled aria-label="Gravar">● Gravar</button>
 <button class="recbtn stop" id="btnStopRec" disabled aria-label="Parar">■ Parar</button>
 <button class="photobtn" id="btnPhoto" disabled aria-label="Tirar foto">📷</button>
 </div>
 <div class="cam-tools">
-<button class="btn sec" id="btnCamera">📷 Abrir câmera</button>
+<button class="btn sec" id="btnCamRetry" style="display:none">🔄 Tentar abrir a câmera de novo</button>
 <button class="btn sec" id="btnFlip" disabled>Trocar câmera</button>
-<button class="btn sec" id="btnStopCam" disabled>Fechar câmera</button>
 </div>
 <p class="cam-hint" id="camHint">Toque no botão vermelho para gravar</p>
 </div>
@@ -446,53 +509,47 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <h2>⚙ Configurar a cabine</h2>
 <p class="mut">Ajuste tudo aqui e toque em "Pronto" — a tela volta a ser só a câmera.</p>
 <p class="mut only-totem">📸 <b>Modo Totem:</b> a foto sai em 720×1280 com a mesma moldura e o mesmo filtro do 360. Efeitos de vídeo, tempo de gravação e música não valem para a foto.</p>
-<h3 class="only-360">Efeitos (pode marcar mais de um)</h3>
-<div id="fxRow" class="only-360">
-<label class="fxchk"><input type="checkbox" data-fx="slow"> 🐢 Câmera lenta</label>
-<label class="fxchk"><input type="checkbox" data-fx="reverse"> ⏪ Reverso</label>
-<label class="fxchk"><input type="checkbox" data-fx="boomerang"> 🔁 Boomerang</label>
-<label class="fxchk"><input type="checkbox" data-fx="rampa"> 📈 Rampa de velocidade</label>
-<label class="fxchk"><input type="checkbox" data-fx="gif"> 🎞 GIF</label>
-</div>
-<p class="mut only-360">Nenhum marcado = vídeo normal. Dá para combinar, por exemplo Câmera lenta + Boomerang + Reverso juntos. A ordem aplicada é: câmera lenta, depois rampa, depois reverso, depois boomerang. A rampa deixa o vídeo lento no começo e no fim e normal no meio, igual ao 360 do LumaBooth.</p>
-<h3 class="only-360">Aplicar efeito em:</h3>
-<div id="fxScopeRow" class="only-360">
-<span class="chip on" data-scope="all">Todo o vídeo</span>
-<span class="chip" data-scope="start">Só no começo</span>
-<span class="chip" data-scope="middle">Só no meio</span>
-<span class="chip" data-scope="end">Só no final</span>
-</div>
-<h3 class="only-360">Tempo de gravação</h3>
-<div id="durRow" class="only-360">
-<span class="chip on" data-dur="5">5 segundos</span>
-<span class="chip" data-dur="10">10 segundos</span>
-<span class="chip" data-dur="15">15 segundos</span>
-</div>
-<p class="mut only-360" id="finalDurInfo">Tempo do vídeo final: ~5 segundos.</p>
-<h3>Contagem regressiva</h3>
-<p class="mut">Tempo para o convidado se posicionar antes de gravar.</p>
-<select id="countSel">
-<option value="3">3 segundos (3-2-1)</option>
-<option value="5">5 segundos (5-4-3-2-1)</option>
-<option value="0">Sem contagem — grava na hora</option>
-</select>
-<h3 class="only-360">Abertura e fechamento do vídeo</h3>
-<label class="fxchk only-360"><input type="checkbox" id="chkIntro"> 🎬 Abertura com o nome do evento (1,5s)</label>
-<label class="fxchk only-360"><input type="checkbox" id="chkOutro"> 🙏 Fechamento "Obrigado!" (1,5s)</label>
-<p class="mut only-360">A abertura e o fechamento entram no vídeo final (não no GIF) e contam no tempo do vídeo acima.</p>
-<h3>Moldura da Mayara</h3>
+<div class="sheet-sec" id="secFrame">
+<h3>1. Moldura</h3>
 <p class="mut">Use o PNG que a Mayara criou no aplicativo da MK (720×1280, meio transparente).</p>
 <button class="btn sec" id="btnCustomFrame">🖼 Usar moldura PNG da Mayara</button>
 <input id="customFrameFile" type="file" accept="image/png,image/*" style="display:none">
 <img id="customFramePreview" alt="Prévia da moldura PNG" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px">
 <p class="mut" id="customFrameInfo">Moldura atual: tema escolhido nas Configurações.</p>
 <button class="btn ghost" id="btnRemoveCustomFrame" style="display:none">✕ Remover moldura PNG e voltar ao tema</button>
-<h3 class="only-360">Música de fundo</h3>
+</div>
+<div class="sheet-sec only-totem" id="secTotem">
+<h3>2. Arte do Totem</h3>
+<p class="mut">Quantas fotos entram na arte? A arte final sai como uma imagem só (720×1280), com a moldura por cima.</p>
+<h4>Quantas fotos na arte</h4>
+<div id="totemCountRow">
+<span class="chip on" data-totem-count="1">1 foto</span>
+<span class="chip" data-totem-count="2">2 fotos</span>
+<span class="chip" data-totem-count="3">3 fotos</span>
+<span class="chip" data-totem-count="4">4 fotos</span>
+</div>
+<h4>Modelo da arte</h4>
+<div id="totemLayoutRow">
+<span class="chip on" data-totem-layout="unica">📷 Foto única</span>
+<span class="chip" data-totem-layout="lado">↔️ Lado a lado</span>
+<span class="chip" data-totem-layout="tira">📜 Tira vertical</span>
+<span class="chip" data-totem-layout="grade">🔲 Grade 2×2</span>
+</div>
+<p class="mut" id="totemLayoutHint">Com 1 foto, a arte é a foto única com a moldura.</p>
+<p class="mut">Depois de tirar as fotos, você monta a arte: toca numa foto para selecionar e troca a ordem com as setas — ou toca em outra foto para trocar de lugar.</p>
+</div>
+<div class="sheet-sec only-360" id="secMusic">
+<h3>2. Música de fundo</h3>
 <button class="btn sec only-360" id="btnMusicCap">🎵 Escolher música de fundo</button>
 <input id="musicFileCap" type="file" accept="audio/*" style="display:none">
 <p class="mut" id="musicNameCap">Sem música — o vídeo final sai sem áudio de fundo.</p>
 <div class="drivebox only-360" id="spBox">
-<b>🎵 Música do Spotify (prévia de 30 segundos)</b>
+<b>🎵 Música de fundo (prévia de 30 segundos)</b>
+<div class="music-tabs">
+<button class="music-tab on" id="btnMusicTabSp" type="button">🎵 Spotify</button>
+<button class="music-tab" id="btnMusicTabIt" type="button">🔥 Músicas do momento</button>
+</div>
+<div id="musicPaneSp">
 <p class="mut" id="spStatus">Para usar o Spotify, cole o Client ID nas Configurações.</p>
 <button class="btn sec" id="btnSpGoSettings">⚙ Abrir Configurações do Spotify</button>
 <div id="spSearchRow" style="display:none;margin-top:8px">
@@ -501,8 +558,69 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 </div>
 <p class="mut" id="spSearchStatus"></p>
 <div id="spResults" style="margin-top:8px"></div>
+</div>
+<div id="musicPaneIt" style="display:none">
+<p class="mut">Busca sem precisar de login nem de conta — é só digitar e escolher. As músicas que estão no TikTok aparecem aqui.</p>
+<input id="itQuery" placeholder="Buscar música — ex.: nome da música ou do artista">
+<button class="btn" id="btnItSearch">🔍 Buscar</button>
+<button class="btn sec" id="btnItTrending">🔥 Ver músicas em alta</button>
+<p class="mut" id="itSearchStatus"></p>
+<div id="itResults" style="margin-top:8px"></div>
+<p class="mut">Também é só a prévia de 30 segundos — não dá para gravar a música inteira. A busca precisa de internet; a música já escolhida continua entrando no vídeo final sem internet.</p>
+</div>
 <div id="spChosen" style="margin-top:8px"></div>
-<p class="mut">O Spotify só deixa gravar o trechinho de 30 segundos da prévia da música. Se o vídeo for mais longo que 30 segundos, a música termina e o vídeo continua sem ela. Não dá para gravar a música inteira nem escolher um trecho qualquer da música.</p>
+<p class="mut">O Spotify e as Músicas do momento só deixam gravar o trechinho de 30 segundos da prévia da música. Se o vídeo for mais longo que 30 segundos, a música termina e o vídeo continua sem ela. Não dá para gravar a música inteira nem escolher um trecho qualquer da música.</p>
+</div>
+</div>
+<div class="sheet-sec" id="secCount">
+<h3>3. Contagem regressiva</h3>
+<p class="mut only-360">Tempo para o convidado se posicionar antes de gravar.</p>
+<p class="mut only-totem">Tempo para o convidado se posicionar antes de cada foto.</p>
+<select id="countSel">
+<option value="3">3 segundos (3-2-1)</option>
+<option value="5">5 segundos (5-4-3-2-1)</option>
+<option value="0">Sem contagem — grava na hora</option>
+</select>
+</div>
+<div class="sheet-sec only-360" id="secFx">
+<h3>4. Efeitos (pode marcar mais de um)</h3>
+<div id="fxRow" class="only-360">
+<label class="fxchk"><input type="checkbox" data-fx="slow"> 🐢 Câmera lenta</label>
+<label class="fxchk"><input type="checkbox" data-fx="reverse"> ⏪ Reverso</label>
+<label class="fxchk"><input type="checkbox" data-fx="boomerang"> 🔁 Boomerang</label>
+<label class="fxchk"><input type="checkbox" data-fx="rampa"> 📈 Rampa de velocidade</label>
+<label class="fxchk"><input type="checkbox" data-fx="gif"> 🎞 GIF</label>
+</div>
+<p class="mut only-360">Nenhum marcado = vídeo normal. Dá para combinar, por exemplo Câmera lenta + Boomerang + Reverso juntos. A ordem aplicada é: câmera lenta, depois rampa, depois reverso, depois boomerang. A rampa deixa o vídeo lento no começo e no fim e normal no meio, igual ao 360 do LumaBooth.</p>
+<h4 class="only-360">Aplicar efeito em:</h4>
+<div id="fxScopeRow" class="only-360">
+<span class="chip on" data-scope="all">Todo o vídeo</span>
+<span class="chip" data-scope="start">Só no começo</span>
+<span class="chip" data-scope="middle">Só no meio</span>
+<span class="chip" data-scope="end">Só no final</span>
+</div>
+</div>
+<div class="sheet-sec only-360" id="secDur">
+<h3>5. Tempo de gravação</h3>
+<div id="durRow" class="only-360">
+<span class="chip on" data-dur="5">5 segundos</span>
+<span class="chip" data-dur="10">10 segundos</span>
+<span class="chip" data-dur="15">15 segundos</span>
+</div>
+<p class="mut only-360" id="finalDurInfo">Tempo do vídeo final: ~5 segundos.</p>
+</div>
+<div class="sheet-sec only-360" id="secIntro">
+<h3>6. Abertura e fechamento do vídeo</h3>
+<label class="fxchk only-360"><input type="checkbox" id="chkIntro"> 🎬 Abertura do vídeo (1,5s)</label>
+<label for="introModeSel">O que aparece no cartão de abertura</label>
+<select id="introModeSel" class="only-360">
+<option value="evento">Nome do evento + "Plataforma 360"</option>
+<option value="icone">Só o ícone da MK</option>
+<option value="ambos">Ícone da MK + nome do evento</option>
+<option value="plataforma">Só "Plataforma 360"</option>
+</select>
+<label class="fxchk only-360"><input type="checkbox" id="chkOutro"> 🙏 Fechamento "Obrigado!" (1,5s)</label>
+<p class="mut only-360">A abertura e o fechamento entram no vídeo final (não no GIF) e contam no tempo do vídeo acima.</p>
 </div>
 <button class="btn big only-360" id="btnGoPreview" style="margin-top:16px">Ver prévia →</button>
 <button class="btn big sec sheet-close" id="btnCloseConfig">✓ Pronto — fechar</button>
@@ -521,6 +639,32 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <video id="finalVideo" playsinline controls style="display:none"></video>
 <img id="gifPreview" alt="Prévia do GIF" style="display:none">
 <img id="photoPreview" alt="Prévia da foto do Totem" style="display:none">
+<!-- Bolinhas de envio NA PRÉVIA (tela cheia): mesmas ações da tela de
+     Compartilhar — só chamam btnWhats/btnShare/btnQR, sem lógica duplicada.
+     Começam desativadas; só ativam quando o vídeo final/foto está pronto. -->
+<div id="previewBubbles" aria-label="Enviar para o cliente">
+  <button class="bubble bubble-wa sm" id="btnWhatsPrev" disabled><span class="b-ico">💬</span><span class="b-txt">WhatsApp</span></button>
+<!-- 3b. MONTAR A ARTE DO TOTEM -->
+<section class="screen" id="screen-totem-art">
+<div class="backrow"><button class="back" id="btnBackArtCam">← Voltar para a câmera</button></div>
+<h2>Montar a arte 📸</h2>
+<p class="mut">Toque numa foto para selecionar. Com uma foto selecionada, toque em outra para trocar de lugar — ou use as setas ◀ ▶ para mover. Toque em ↺ numa foto para tirar só ela de novo.</p>
+<div class="totem-thumbs" id="totemThumbs"></div>
+<h3>Modelo da arte</h3>
+<div id="totemLayoutRowArt">
+<span class="chip on" data-totem-layout="unica">📷 Foto única</span>
+<span class="chip" data-totem-layout="lado">↔️ Lado a lado</span>
+<span class="chip" data-totem-layout="tira">📜 Tira vertical</span>
+<span class="chip" data-totem-layout="grade">🔲 Grade 2×2</span>
+</div>
+<p class="mut" id="totemLayoutHintArt"></p>
+<button class="btn big" id="btnComposeArt">✨ Montar arte →</button>
+<button class="btn big sec" id="btnRetakeAllArt">↺ Refazer todas as fotos</button>
+</section>
+
+  <button class="bubble bubble-share sm" id="btnSharePrev" disabled><span class="b-ico">📤</span><span class="b-txt">AirDrop</span></button>
+  <button class="bubble bubble-qr sm" id="btnQRPrev" disabled><span class="b-ico">🔳</span><span class="b-txt">QR Code</span></button>
+</div>
 <p class="mut" id="finalInfo">O vídeo final ainda não foi gerado.</p>
 <button class="btn big" id="btnConfirm" disabled>Confirmar e compartilhar →</button>
 <button class="btn big sec" id="btnRetake">↺ Refazer</button>
@@ -531,17 +675,30 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <div class="backrow"><button class="back" id="btnBackPreview">← Voltar</button></div>
 <h2>Compartilhar</h2>
 <p class="mut" id="shareReady">Gere o vídeo final primeiro.</p>
-<label for="guestName">Nome do convidado</label>
+<div class="send-client" id="sendClientCard">
+<h3>📩 Enviar para o cliente</h3>
+<p class="mut">Digite o nome e o número do cliente (com DDD) — o vídeo vai direto para ele, sem você precisar salvar o número no celular.</p>
+<label for="guestName">Nome do cliente</label>
 <input id="guestName" placeholder="Ex.: Maria Silva">
-<label for="whatsNumber">Número do WhatsApp da pessoa (com DDD)</label>
+<label for="whatsNumber">Número do WhatsApp do cliente (com DDD)</label>
 <input id="whatsNumber" inputmode="tel" placeholder="Ex.: 11999998888">
-<p class="mut">O vídeo vai como anexo, do jeito que é: ao tocar em WhatsApp, o celular abre a tela de compartilhar com o vídeo já anexado — é só escolher o WhatsApp e a pessoa. Se o celular não permitir anexar direto, o vídeo é baixado no aparelho e abre a conversa com o número acima para você enviar o anexo. Os vídeos ficam salvos no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai.</p>
+</div>
+<p class="mut" id="shareHowto">O vídeo vai como anexo, do jeito que é: ao tocar em WhatsApp, o celular abre a tela de compartilhar com o vídeo já anexado — é só escolher o WhatsApp e a pessoa. Se você digitou o número do cliente acima, depois de compartilhar abre também a conversa com ele no WhatsApp, direto. Se o celular não permitir anexar direto, o vídeo é baixado no aparelho e abre a conversa com o número acima para você enviar o anexo. Os vídeos ficam salvos no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai.</p>
 <div class="share-bubbles">
 <button class="bubble bubble-wa" id="btnWhats" disabled><span class="b-ico">💬</span><span class="b-txt">WhatsApp</span></button>
-<button class="bubble bubble-share" id="btnShare" disabled><span class="b-ico">📤</span><span class="b-txt">Compartilhar</span></button>
+<button class="bubble bubble-share" id="btnShare" disabled><span class="b-ico">📤</span><span class="b-txt">AirDrop / Compartilhar</span></button>
 <button class="bubble bubble-qr" id="btnQR" disabled><span class="b-ico">🔳</span><span class="b-txt">QR Code</span></button>
 </div>
-<label style="display:block;margin:14px 0 4px"><input type="checkbox" id="chkConsent" style="width:auto"> Autorizo a MK Audiovisual a divulgar este vídeo nas redes sociais</label>
+<p class="mut" id="shareOfflineNote" style="display:none"></p>
+<p class="mut" id="airdropNote" style="text-align:center">No iPhone, o menu mostra o AirDrop — funciona até sem internet. No Android, mostra WhatsApp, Drive e os outros aplicativos.</p>
+<div class="drivebox" id="nearbyCard">
+<b>📡 Transferir por aproximação (iPhone → iPhone)</b>
+<p class="mut">Aproxime os dois iPhones — o AirDrop aparece sozinho e manda o vídeo direto, sem internet. Encoste a parte de cima de um celular na do outro (iOS 17 ou mais novo).</p>
+<p><button class="btn sec" id="btnNearbyShare">📤 Abrir o menu de compartilhar</button></p>
+</div>
+
+
+<label style="display:block;margin:14px 0 4px"><input type="checkbox" id="chkConsent" style="width:auto"> <span id="consentText">Autorizo a MK Audiovisual a divulgar este vídeo nas redes sociais</span></label>
 <p class="mut">A autorização fica registrada junto com o vídeo na galeria do evento.</p>
 <button class="btn big sharebtn" id="btnDownload" disabled>⬇ Baixar vídeo</button>
 <button class="btn big sec sharebtn" id="btnEmail" disabled>✉ Enviar link por e-mail</button>
@@ -558,15 +715,23 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 </div>
 <div class="drivebox" id="sbBox" style="display:none">
 <b>☁ Servidor MK — link por 5 dias</b>
-<p class="mut">Envie o vídeo ou a foto para o servidor da MK e gere um link com QR Code para o cliente baixar. O link fica válido por 5 dias — depois o servidor apaga sozinho. O vídeo ou a foto continua salvo neste aparelho.</p>
+<p class="mut">O vídeo ou a foto vai sozinho para o servidor da MK assim que fica pronto — não precisa tocar em nada. O link fica válido por 5 dias — depois o servidor apaga sozinho. O vídeo ou a foto continua salvo neste aparelho, com qualidade total. Sem internet na hora, o vídeo entra na fila e envia sozinho quando a internet voltar.</p>
 <button class="btn" id="btnSbUpload">☁ Enviar para o servidor</button>
 <button class="btn sec" id="btnSbCopy" style="display:none">🔗 Copiar link</button>
 <div class="progress"><i id="sbProgBar" style="width:0%"></i></div>
 <p class="mut" id="sbStatus">Gere o vídeo final primeiro.</p>
+<p class="mut" id="sbOfflineNote" style="display:none"></p>
 <div id="sbLinkWrap" style="display:none">
 <p><a id="sbLink" href="#" target="_blank" style="color:#f0b429;word-break:break-all"></a></p>
 <div id="sbQR"></div>
 <p class="mut" id="sbNote"></p>
+</div>
+<div id="sbGalleryWrap" style="display:none;margin-top:10px;border-top:1px solid #333;padding-top:10px">
+<p style="margin:4px 0"><b>📂 Galeria do evento (link único)</b></p>
+<p><a id="sbGalleryLink" href="#" target="_blank" style="color:#f0b429;word-break:break-all"></a></p>
+<p><button class="btn sec" id="btnSbCopyGallery">🔗 Copiar link da galeria</button></p>
+<div id="sbGalleryQR"></div>
+<p class="mut" id="sbGalleryNote"></p>
 </div>
 </div>
 </section>
@@ -590,6 +755,15 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <p><a id="evDriveLink" href="#" target="_blank"></a></p>
 <div id="evDriveQR"></div>
 <p class="mut" id="evDriveNote"></p>
+</div>
+<div class="drivebox" id="evGalleryBox" style="display:none">
+<b>📂 Galeria do evento — link único para o cliente</b>
+<p class="mut">Um só link com todos os vídeos e fotos deste evento que já foram enviados para o servidor. O cliente abre e baixa tudo, sem login.</p>
+<p><a id="evGalleryLink" href="#" target="_blank" style="color:#f0b429;word-break:break-all"></a></p>
+<p><button class="btn sec" id="btnEvCopyGallery">🔗 Copiar link da galeria</button></p>
+<div id="evGalleryQR"></div>
+<p class="mut" id="evGalleryNote"></p>
+<p class="mut" id="evOfflineNote" style="display:none"></p>
 </div>
 <div id="evQRBox" style="margin-top:10px"></div>
 <p class="mut" id="evShareNote"></p>
@@ -640,7 +814,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <input id="topText" value="MK AUDIOVISUAL">
 <label for="bottomText">Texto de baixo da moldura</label>
 <input id="bottomText" value="PLATAFORMA 360">
-<label><input type="checkbox" id="chkFrame" checked style="width:auto"> Aplicar a moldura no vídeo final</label>
+<label><input type="checkbox" id="chkFrame" checked style="width:auto"> Aplicar a moldura no vídeo final e na foto do Totem</label>
 <label><input type="checkbox" id="chkSparkles" style="width:auto"> Brilhos animados na moldura</label>
 <label>Moldura PNG da Mayara (criada no aplicativo da MK)</label>
 <button class="btn sec" id="btnCustomFrameSet">🖼 Usar moldura PNG da Mayara</button>
@@ -648,7 +822,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <img id="customFramePreviewSet" alt="Prévia da moldura PNG" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px">
 <p class="mut" id="customFrameInfoSet">Moldura atual: tema escolhido nas Configurações.</p>
 <button class="btn ghost" id="btnRemoveCustomFrameSet" style="display:none">✕ Remover moldura PNG e voltar ao tema</button>
-<label for="filterSel">Filtro do vídeo final</label>
+<label for="filterSel">Filtro do vídeo final e da foto do Totem</label>
 <select id="filterSel">
 <option value="normal">Normal — sem filtro</option>
 <option value="pb">Preto e branco</option>
@@ -665,13 +839,25 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <div class="setcard">
 <h3>Gravação</h3>
 <p class="mut">⏱ Contagem regressiva com som: configure na aba de configuração da cabine (sem contagem, 3 ou 5 segundos).</p>
-<label><input type="checkbox" id="chkMotion" style="width:auto"> Iniciar sozinho quando alguém se mexer na frente da câmera</label>
-<label for="musicFile">Música de fundo (opcional)</label>
-<input id="musicFile" type="file" accept="audio/*">
-<p class="mut" id="musicInfo">A música é misturada no vídeo final quando o navegador permite.</p>
+<label class="only-360"><input type="checkbox" id="chkMotion" style="width:auto"> Iniciar sozinho quando alguém se mexer na frente da câmera</label>
+<label for="musicFile" class="only-360">Música de fundo (opcional)</label>
+<input id="musicFile" type="file" accept="audio/*" class="only-360">
+<p class="mut only-360" id="musicInfo">A música é misturada no vídeo final quando o navegador permite.</p>
 </div>
 
-<div class="setcard" id="spSettingsCard">
+<div class="setcard only-360">
+<h3>Cartão de abertura do vídeo</h3>
+<p class="mut">O que aparece no cartão de abertura do vídeo final (1,5s). O fechamento "Obrigado!" não muda.</p>
+<label for="introModeSelSet">O que aparece no cartão de abertura</label>
+<select id="introModeSelSet">
+<option value="evento">Nome do evento + "Plataforma 360"</option>
+<option value="icone">Só o ícone da MK</option>
+<option value="ambos">Ícone da MK + nome do evento</option>
+<option value="plataforma">Só "Plataforma 360"</option>
+</select>
+</div>
+
+<div class="setcard only-360" id="spSettingsCard">
 <h3>🎵 Música do Spotify</h3>
 <p class="mut">Escolha a música do tema no Spotify para tocar embaixo do vídeo. O Spotify só deixa gravar a prévia de 30 segundos da música — não a música inteira.</p>
 <label for="spClientId">Client ID do Spotify</label>
@@ -679,6 +865,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <button class="btn" id="btnSpLogin">Entrar com Spotify</button>
 <button class="btn sec" id="btnSpLogout" style="display:none">Sair do Spotify</button>
 <p class="mut" id="spAuthStatus">Não conectado ao Spotify.</p>
+<p class="mut">Sem conta no Spotify? Na aba de configuração da cabine tem a aba "Músicas do momento", que busca música sem precisar de login.</p>
 <details>
 <summary>Como criar o aplicativo no Spotify (passo a passo)</summary>
 <ol>
@@ -707,7 +894,13 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 
 <div class="setcard">
 <h3>☁ Vídeos no servidor (5 dias)</h3>
-<p class="mut">Os vídeos enviados para o servidor da MK ficam com link e QR Code por 5 dias. Ao abrir o aplicativo, os vídeos com mais de 5 dias são apagados do servidor sozinhos. O vídeo continua salvo neste aparelho. Se faltar 1 dia, avise o cliente para baixar logo.</p>
+<p class="mut">Os vídeos e as fotos vão sozinhos para o servidor da MK assim que ficam prontos, e ficam com link e QR Code por 5 dias. Ao abrir o aplicativo, os vídeos com mais de 5 dias são apagados do servidor sozinhos — <b>a limpeza só roda quando o aplicativo é aberto</b>, porque sem um servidor próprio não dá para agendar a exclusão. O vídeo continua salvo neste aparelho. Se faltar 1 dia, avise o cliente para baixar logo.</p>
+<label for="sbQualSel">Qualidade do envio para o servidor</label>
+<select id="sbQualSel">
+<option value="leve">Leve — economiza espaço (recomendado)</option>
+<option value="maxima">Máxima — mesma do aparelho</option>
+</select>
+<p class="mut" id="sbQualInfo">Versão leve: o vídeo que vai para o servidor é um pouco mais leve que o do aparelho (6 Mbps em vez de 12 Mbps, mesmo tamanho 720×1280), mas continua com qualidade ótima no celular. Um vídeo de 30 s fica com ~22 MB — no plano gratuito do servidor (1 GB) cabem uns 45 vídeos de 30 s por vez. O vídeo original, com qualidade total, continua guardado neste aparelho.</p>
 <button class="btn sec" id="btnSbCleanup">🧹 Verificar e apagar expirados agora</button>
 <p class="mut" id="sbCleanupStatus"></p>
 <div id="sbList" style="margin-top:10px"></div>
@@ -725,26 +918,27 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <li>Grava com a <b>câmera do celular</b>. Não controla a plataforma 360: a plataforma é que gira o aparelho ao redor da pessoa.</li>
 <li>O vídeo final sai em <b>MP4 quando o navegador permite</b> (senão WebM), e geralmente <b>sem áudio</b> no modo com efeito. O vídeo original fica com áudio.</li>
 <li>Câmera lenta e reverso são processados no navegador e <b>podem demorar</b>. Grave vídeos curtos (5 a 15 segundos).</li>
-<li>O QR Code aponta primeiro para o <b>link de download direto do vídeo no servidor MK</b> (válido por 5 dias). Se o vídeo ainda não foi enviado para o servidor, o QR aponta para a <b>pasta do evento no Drive</b> (dentro de "Plataforma 360"). Sem servidor nem Drive, o QR usa o link hospedado colado na tela de Compartilhar.</li>
+<li>O QR Code aponta primeiro para a <b>galeria do evento no servidor MK</b> (um só link com todos os vídeos do evento, válido por 5 dias). Abaixo dele fica o QR só do vídeo, com <b>link de download direto</b>. Se o vídeo ainda não foi enviado para o servidor, o QR aponta para a <b>pasta do evento no Drive</b> (dentro de "Plataforma 360"). Sem servidor nem Drive, o QR usa o link hospedado colado na tela de Compartilhar. O envio para o servidor é <b>automático</b>: o vídeo sobe sozinho quando fica pronto; sem internet, entra na fila e envia sozinho quando a internet voltar.</li>
 <li>Compartilhar o arquivo direto só funciona se o celular e o navegador permitirem. Se não permitir, use o WhatsApp ou baixe e envie manualmente.</li>
 <li>Os vídeos ficam salvos <b>neste aparelho</b>, dentro do evento, até você enviar para o Drive ou baixar. Se apagar os dados do navegador, os vídeos somem.</li>
 <li>A pasta "Plataforma 360" é procurada e criada pelo próprio aplicativo; uma pasta com o mesmo nome criada fora dele não é encontrada (limite da permissão do Google).</li>
 <li>O envio para o Drive precisa <b>autorizar o Google uma vez por aparelho</b>. O envio pode demorar com internet móvel: cada vídeo sobe um por vez.</li>
-<li>O envio para o <b>servidor MK</b> deixa o vídeo com link e QR por <b>5 dias</b> — depois o servidor apaga sozinho. O vídeo continua salvo neste aparelho. O plano grátis do servidor tem 1 GB: se muitos vídeos ficarem lá ao mesmo tempo, pode acabar o espaço — os mais antigos precisam sair antes do prazo.</li>
+<li>O envio para o <b>servidor MK</b> deixa o vídeo com link e QR por <b>5 dias</b> — depois o servidor apaga sozinho. O vídeo continua salvo neste aparelho. O plano grátis do servidor tem 1 GB: o vídeo que vai para o servidor é uma <b>versão leve (6 Mbps, ~22 MB por 30 s)</b>, então cabem uns 45 vídeos de 30 s por vez; a original com qualidade total (12 Mbps) continua guardada neste aparelho. Dá para trocar para a versão máxima nas Configurações. A limpeza dos vídeos expirados <b>só roda quando o aplicativo é aberto</b> — sem servidor próprio não dá para agendar.</li>
 <li>O <b>AirDrop só aparece no iPhone</b>, na tela de compartilhar do sistema. No Android aparecem WhatsApp, Drive, e-mail e os outros aplicativos.</li>
 <li>O <b>GIF</b> sai em 360×640, até 3 segundos, sem som.</li>
 <li>A <b>moldura PNG da Mayara</b> fica salva neste aparelho; para usar em outro celular, escolha o arquivo PNG de novo.</li>
 <li>O <b>efeito em parte do vídeo</b> (começo/meio/fim) vale para câmera lenta, reverso e boomerang juntos; no GIF, o trecho escolhido também vale.</li>
 <li>O <b>tempo do vídeo final</b> depende dos efeitos: câmera lenta dobra o tempo; boomerang dobra de novo; reverso mantém; GIF tem no máximo 3 segundos (combinado com câmera lenta ou boomerang, o GIF fica mais longo e pode demorar para gerar).</li>
-<li>Não há <b>estabilização</b> de imagem nem remoção de fundo por IA, e não há impressão de fotos: este aplicativo só faz vídeo.</li>
+<li>Não há <b>estabilização</b> de imagem nem remoção de fundo por IA, e não há impressão de fotos: este aplicativo faz vídeo e foto (modo Totem).</li>
 <li>A <b>música de fundo</b> pode não entrar no vídeo final em alguns celulares — nesse caso o vídeo sai sem música e o original com áudio continua guardado.</li>
 <li>O <b>Spotify</b> só deixa gravar a prévia de 30 segundos da música — não a música inteira nem um trecho escolhido. A busca precisa de internet; sem internet, a música já escolhida continua entrando no vídeo final.</li>
+<li>As <b>Músicas do momento</b> (iTunes) também só deixam gravar a prévia de 30 segundos — não a música inteira. A busca precisa de internet; a música já escolhida continua entrando no vídeo final sem internet.</li>
 <li>O <b>início por movimento</b> pode disparar se a luz mudar ou alguém passar atrás.</li>
 <li>Não há gravação em <b>240 quadros por segundo</b>: o celular grava no máximo o que a câmera do navegador permite, geralmente 30.</li>
 <li>Sem internet, câmera, gravação, moldura e QR Code funcionam — o gerador de QR já vem dentro do aplicativo. Só o envio (servidor, Drive, WhatsApp) e a busca de música precisam de internet.</li>
 <li><b>Novidades estilo LumaBooth nesta cópia:</b> contagem regressiva configurável (sem contagem, 3 ou 5 s), rampa de velocidade (lento no começo e no fim), filtros Quente, Frio, Vintage e Cinema, abertura com o nome do evento e fechamento "Obrigado!", apresentação automática da galeria, envio do link por e-mail e autorização de divulgação do convidado.</li>
 <li><b>O que o LumaBooth tem e não dá para trazer:</b> impressão de foto (precisa de impressora DNP/Citizen/HiTi ligada por USB e de aplicativo nativo); envio por SMS (precisa de servidor e de conta de SMS — o LumaBooth usa o servidor dele); 120/240 quadros por segundo (o navegador do celular grava no máximo 30); remoção de fundo por IA e retratos de IA (precisam de modelo de IA e de servidor); controle de câmera DSLR/Canon/Nikon/Sony (o navegador só vê a câmera do celular); fita de LED e estação de compartilhamento separada (precisam de hardware e de outro aparelho); pagamento e assinatura (precisam de gateway e servidor).</li>
-<li><b>Modo foto (totem):</b> não está nesta cópia — outra parte do trabalho está criando a aba de Totem no mesmo aplicativo.</li>
+<li><b>Modo foto (Totem):</b> tira 1, 2, 3 ou 4 fotos e monta uma arte só (720×1280) com a moldura por cima: foto única, lado a lado, tira vertical ou grade 2×2. Entre uma foto e outra aparece uma frase divertida na tela. Na tela "Montar a arte" dá para trocar a ordem das fotos tocando nelas ou com as setas, e refazer só uma foto. A arte vai para a galeria do evento como "Arte Totem" e para o servidor, igual ao vídeo.</li>
 </ul>
 </details>
 </div>
@@ -752,6 +946,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 
 </main>
 <div class="count-overlay" id="countOverlay"><div class="big" id="countNum">3</div><div class="sub" id="countSub">Prepare-se...</div></div>
+<div class="phrase-overlay" id="phraseOverlay"><div class="phrase" id="phraseText"></div><div class="phrase-sub" id="phraseSub"></div></div>
 <div id="galleryOverlay">
 <video id="galVideo" playsinline controls autoplay></video>
 <img id="galImg" alt="Foto do GIF" style="display:none">
@@ -797,6 +992,28 @@ var fxScope = "all", recSeconds = 5, recAutoStop = null;
    Contagem: 0 = grava na hora, 3 ou 5 segundos com bip. Abertura/fechamento: cartões
    de 1,5 s no começo/fim do vídeo final (não no GIF). Tudo salvo neste aparelho. */
 var countdownSecs = 3, introCardOn = false, outroCardOn = false;
+/* Cartão de abertura configurável: "icone" (só o ícone da MK), "evento" (nome do
+   evento + "Plataforma 360", como antes), "ambos" (ícone + nome do evento) ou
+   "plataforma" (só "Plataforma 360"). Salvo neste aparelho (mk360IntroMode). */
+var introMode = "evento";
+try{ var _im0 = localStorage.getItem("mk360IntroMode"); if(_im0 === "icone" || _im0 === "evento" || _im0 === "ambos" || _im0 === "plataforma") introMode = _im0; }catch(e){}
+/* Ícone da MK: o próprio ícone do aplicativo (./icon-512.png, já em cache pelo
+   service worker). Se não carregar, o cartão cai para o texto. */
+var mkIconImg = null, mkIconOk = false;
+(function loadMkIcon(){
+  try{
+    var im = new Image();
+    im.onload = function(){ mkIconImg = im; mkIconOk = true; };
+    im.onerror = function(){ mkIconOk = false; };
+    im.src = "./icon-512.png";
+  }catch(e){}
+})();
+function setIntroMode(m){
+  if(m !== "icone" && m !== "evento" && m !== "ambos" && m !== "plataforma") m = "evento";
+  introMode = m;
+  try{ localStorage.setItem("mk360IntroMode", m); }catch(e){}
+  ["introModeSel","introModeSelSet"].forEach(function(id){ var el = $(id); if(el) el.value = m; });
+}
 try{ var _cs0 = parseInt(localStorage.getItem("mk360Countdown"), 10); if(_cs0 === 0 || _cs0 === 3 || _cs0 === 5) countdownSecs = _cs0; }catch(e){}
 try{ introCardOn = localStorage.getItem("mk360Intro") === "1"; outroCardOn = localStorage.getItem("mk360Outro") === "1"; }catch(e){}
 var filterSel = "normal", musicBlob = null, musicURL = null, musicEl = null;
@@ -937,7 +1154,18 @@ function loadQR(){
     document.head.appendChild(s);
   });
 }
-$("btnCamera").addEventListener("click", async function(){
+/* ============ Câmera abre sozinha em tela cheia (sem botão de abrir/fechar) ============
+   A abertura é automática ao entrar na tela da câmera (showScreen chama
+   openCamera; trocar de modo 360/Totem também tenta abrir). Se a câmera for
+   negada ou falhar, aparece a mensagem em português + UM botão de tentar de
+   novo (btnCamRetry), que só aparece nesse caso. */
+var camOpening = false;
+async function openCamera(force){
+  if(camOpening) return;
+  if(!force && stream && $("cam") && $("cam").srcObject){ return; }
+  camOpening = true;
+  var retryBtn = $("btnCamRetry"); if(retryBtn) retryBtn.style.display = "none";
+  $("camStatus").textContent = "Abrindo a câmera...";
   try{
     if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); }
     /* Qualidade TOTAL da câmera: antes o pedido era só 1280x720 (720p em
@@ -949,19 +1177,67 @@ $("btnCamera").addEventListener("click", async function(){
     stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:1920}, height:{ideal:1080}, frameRate:{ideal:30}}, audio:true});
     var v = $("cam"); v.srcObject = stream; await v.play();
     $("camStatus").textContent = captureMode === "totem" ? "Câmera aberta. Posicione a pessoa na frente do totem." : "Câmera aberta. Posicione o celular na plataforma 360.";
-    $("btnRec").disabled = false; $("btnPhoto").disabled = false; $("btnStopCam").disabled = false; $("btnFlip").disabled = false;
+    $("btnRec").disabled = false; $("btnPhoto").disabled = false; $("btnFlip").disabled = false;
     if($("chkMotion") && $("chkMotion").checked){ motionPrev = null; motionHits = 0; motionTick(); }
-  }catch(e){ alert("Não consegui abrir a câmera: " + (e && e.message ? e.message : e) + "\nVerifique a permissão da câmera no navegador."); }
-});
-$("btnStopCam").addEventListener("click", function(){
+    startFrameOverlay();
+  }catch(e){
+    stream = null;
+    $("camStatus").textContent = "A câmera não abriu. Toque para tentar de novo.";
+    if(retryBtn) retryBtn.style.display = "";
+    $("btnRec").disabled = true; $("btnPhoto").disabled = true; $("btnFlip").disabled = true;
+    stopFrameOverlay();
+  }finally{ camOpening = false; }
+}
+function stopCamera(){
   if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
-  $("cam").srcObject = null; $("camStatus").textContent = "Câmera fechada.";
-  $("btnRec").disabled = true; $("btnPhoto").disabled = true; $("btnStopCam").disabled = true; $("btnFlip").disabled = true;
-});
+  var v = $("cam"); if(v) v.srcObject = null;
+  $("camStatus").textContent = "Câmera fechada.";
+  $("btnRec").disabled = true; $("btnPhoto").disabled = true; $("btnFlip").disabled = true;
+  stopFrameOverlay();
+}
+$("btnCamRetry").addEventListener("click", function(){ openCamera(); });
 $("btnFlip").addEventListener("click", async function(){
   facing = (facing === "environment") ? "user" : "environment";
-  $("btnCamera").click();
+  openCamera(true);
 });
+/* ============ Prévia ao vivo da moldura sobre a câmera ============
+   Um <canvas> por cima do <video>, redesenhado no máximo 10x por segundo com
+   o mesmo drawFrame do vídeo final (PNG da Mayara ou tema, com brilhos se
+   ligados). Respeita chkFrame: moldura desligada, o overlay some. O laço
+   para sozinho quando a tela da câmera fecha ou a câmera para. */
+var frameOverlayRAF = null, frameOverlayLast = 0;
+function frameOverlayTick(ts){
+  frameOverlayRAF = null;
+  var cap = $("screen-capture");
+  if(!cap || !cap.classList.contains("on") || !stream){ stopFrameOverlay(); return; }
+  var cv = $("frameOverlay");
+  if(cv){
+    if($("chkFrame") && $("chkFrame").checked){
+      cv.style.display = "";
+      if(!ts || ts - frameOverlayLast >= 100){
+        frameOverlayLast = ts || 0;
+        var v = $("cam");
+        if(v && v.readyState >= 2){
+          var fctx = cv.getContext("2d");
+          fctx.clearRect(0, 0, 720, 1280);
+          drawFrame(fctx, 720, 1280, Date.now() % 100000);
+        }
+      }
+    } else {
+      cv.style.display = "none";
+    }
+  }
+  frameOverlayRAF = requestAnimationFrame(frameOverlayTick);
+}
+function startFrameOverlay(){
+  if(frameOverlayRAF) return;
+  frameOverlayLast = 0;
+  frameOverlayRAF = requestAnimationFrame(frameOverlayTick);
+}
+function stopFrameOverlay(){
+  if(frameOverlayRAF){ cancelAnimationFrame(frameOverlayRAF); frameOverlayRAF = null; }
+  var cv = $("frameOverlay"); if(cv) cv.style.display = "none";
+}
 function beep(freq, ms){
   try{
     var ac = beep._ac || (beep._ac = new (window.AudioContext||window.webkitAudioContext)());
@@ -1024,7 +1300,14 @@ function motionTick(){
    (H.264, que o WhatsApp reproduz) quando o navegador suportar; se não
    suportar, cai para WebM VP9. O tipo do arquivo final segue o formato
    gravado (extForBlob), nunca fixo em ".webm". */
-var REC_BITS = 12000000; /* 12 Mbps */
+var REC_BITS = 12000000; /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
+   O vídeo CRU (gravação original) NÃO fica guardado: depois de renderizar o
+   vídeo final ele é excluído da memória (discardRawVideo) — ver showFinal. */
+var REC_BITS_LIGHT = 6000000; /* 6 Mbps — versão leve que vai para o servidor (720x1280).
+   6 Mbps = 0,75 MB/s: um vídeo de 30 s fica com ~22 MB. No plano gratuito
+   do Supabase (1 GB) cabem uns 45 vídeos de 30 s por vez. O vídeo final
+   (12 Mbps, ~45 MB por 30 s) continua guardado no aparelho, na galeria. */
+var finalBlobLight = null; /* versão leve do vídeo final, só na memória, até o envio terminar */
 function pickMime(){
   if(window.MediaRecorder && MediaRecorder.isTypeSupported){
     if(MediaRecorder.isTypeSupported("video/mp4;codecs=avc1.42E01E,mp4a.40.2")) return "video/mp4;codecs=avc1.42E01E,mp4a.40.2";
@@ -1044,8 +1327,21 @@ function extForBlob(blob){
   return ".webm";
 }
 function isPhotoBlob(blob){ return !!(blob && blob.type && blob.type.indexOf("image/") === 0); }
+/* Limpa a prévia anterior ao começar uma nova gravação: o vídeo final
+   antigo sai da tela e as bolinhas da prévia desativam até o novo vídeo
+   final ficar pronto (o cru antigo já tinha sido descartado em showFinal). */
+function resetPreviewState(){
+  finalBlob = null;
+  if(finalURL){ URL.revokeObjectURL(finalURL); finalURL = null; }
+  var fv = $("finalVideo"); if(fv){ fv.removeAttribute("src"); fv.style.display = "none"; }
+  var gi = $("gifPreview"); if(gi){ gi.removeAttribute("src"); gi.style.display = "none"; }
+  setPreviewBubbles(false);
+  ["btnDownload","btnShare","btnWhats","btnQR","btnConfirm"].forEach(function(id){ var b = $(id); if(b) b.disabled = true; });
+  var be = $("btnEmail"); if(be) be.disabled = true;
+}
 function startRecording(){
   if(!stream){ alert("Abra a câmera primeiro."); return; }
+  resetPreviewState();
   chunks = [];
   var mime = pickMime();
   try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS} : {videoBitsPerSecond:REC_BITS}); }
@@ -1053,14 +1349,21 @@ function startRecording(){
   rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = function(){
     origBlob = new Blob(chunks, {type: baseMime(mime)});
+    chunks = []; /* os pedaços já viraram o origBlob; libera as referências */
     if(origURL) URL.revokeObjectURL(origURL);
     origURL = URL.createObjectURL(origBlob);
-    var v = $("origVideo"); v.src = origURL; v.style.display = "block";
-    $("origInfo").textContent = "Vídeo gravado: " + (origBlob.size/1048576).toFixed(1) + " MB. Assista e, se ficou bom, gere o vídeo final.";
-    $("btnProcess").disabled = false;
+    /* O usuário NUNCA vê o vídeo cru: a prévia só mostra o vídeo final,
+       depois de renderizado. O <video> do cru fica escondido (só existe
+       como fonte da renderização) e é descartado em showFinal. */
+    var v = $("origVideo"); v.removeAttribute("src"); v.style.display = "none";
+    $("origInfo").textContent = "Vídeo gravado (" + (origBlob.size/1048576).toFixed(1) + " MB). Renderizando o vídeo final… aguarde.";
+    $("btnProcess").disabled = true; $("btnProcess").style.display = "none";
     $("btnRec").disabled = false; $("btnStopRec").disabled = true;
     var _rb2 = $("recBar"); if(_rb2) _rb2.classList.remove("recording");
-    showThanks(); setTimeout(function(){ showScreen("screen-preview"); }, 2200);
+    /* Renderização AUTOMÁTICA: depois do "Obrigado!", abre a prévia em tela
+       cheia já renderizando — o botão manual só volta se a renderização
+       automática falhar (fallback em renderFinalVideo). */
+    showThanks(); setTimeout(function(){ showScreen("screen-preview"); startAutoRender(); }, 2200);
   };
   rec.start(250);
   var _rb = $("recBar"); if(_rb) _rb.classList.add("recording");
@@ -1071,6 +1374,14 @@ function startRecording(){
   $("btnRec").disabled = true; $("btnStopRec").disabled = false;
   $("camStatus").textContent = "Gravando... toque em Parar quando a volta terminar.";
 }
+/* RENDERIZAÇÃO AUTOMÁTICA do vídeo final: abre a prévia em tela cheia com
+   o estado de carregamento em português e chama o mesmo processamento do
+   botão "Gerar vídeo final" (renderFinalVideo). */
+function startAutoRender(){
+  var sc = $("screen-preview"); if(sc) sc.classList.add("rendering");
+  setProg(5, "Renderizando o vídeo final… aguarde");
+  renderFinalVideo();
+}
 function stopRecording(){
   if(recAutoStop){ clearTimeout(recAutoStop); recAutoStop = null; }
   if(rec && rec.state !== "inactive"){ rec.stop(); }
@@ -1080,14 +1391,14 @@ function stopRecording(){
 $("btnRec").addEventListener("click", function(){
   /* Tocar para iniciar: se a câmera ainda está fechada, o primeiro toque
      abre a câmera; com a câmera aberta, o toque inicia a contagem e grava. */
-  if(!stream){ $("btnCamera").click(); return; }
+  if(!stream){ openCamera(); return; }
   countdownAndRecord();
 });
 $("btnStopRec").addEventListener("click", function(){ stopRecording(); });
 $("filterSel").addEventListener("change", function(){ filterSel = this.value; });
 function setMusicFile(f){
-  /* Escolher um arquivo de música tira a música do Spotify (só uma música de fundo por vez). */
-  spClearTrack(false);
+  /* Escolher um arquivo de música tira a música escolhida (Spotify ou Músicas do momento — só uma música de fundo por vez). */
+  clearMusicTrack(false);
   if(!f){ musicBlob = null; musicURL = null; musicEl = null; $("musicInfo").textContent = "Nenhuma música escolhida."; $("musicNameCap").textContent = "Sem música — o vídeo final sai sem áudio de fundo."; return; }
   musicBlob = f;
   if(musicURL) URL.revokeObjectURL(musicURL);
@@ -1107,7 +1418,11 @@ $("chkMotion").addEventListener("change", function(){
    guardar client_secret). O usuário cria um aplicativo grátis no painel de
    desenvolvedor do Spotify, cola o Client ID nas Configurações e entra com
    a conta dele. A busca usa a API do Spotify e a música escolhida fica
-   guardada no evento (ev.spotifyTrack).
+   guardada no evento (ev.music, com source "spotify"; ev.spotifyTrack é
+   mantido igual por compatibilidade com eventos antigos).
+   A música do iTunes ("Músicas do momento", sem login) usa o MESMO campo
+   ev.music (source "itunes") e o MESMO <audio> (musicEl) e roteamento de
+   áudio (spMusicTracks -> canvasStreamWithAudio -> MediaRecorder).
    HONESTIDADE: o Spotify só deixa gravar a PRÉVIA de 30 segundos da música
    (preview_url, um MP3). Não dá para gravar a música inteira nem escolher
    um trecho qualquer de uma música de 4 minutos — o Web Playback SDK toca
@@ -1122,7 +1437,14 @@ var SPOTIFY_TOKEN_URL = "https://accounts.spotify.com/api/token";
 var SPOTIFY_API_URL = "https://api.spotify.com/v1";
 var SPOTIFY_TOKEN_KEY = "mk360_spotify";
 var SPOTIFY_CLIENT_KEY = "mk360_spotify_client_id";
-var spotifyTrack = null;
+/* Música escolhida para o evento (Spotify ou iTunes): {source, id, name,
+   artist, cover, preview_url}. O nome antigo da variável era spotifyTrack;
+   virou chosenTrack porque agora vale para as duas fontes. */
+var chosenTrack = null;
+/* Último motivo de falha do token, para a mensagem certa na tela:
+   "sem-token" (nunca entrou), "expirado" (o login expirou e o refresh
+   falhou), "client-id-invalido" (o Client ID está errado). */
+var spTokenError = null;
 var musicAC = null, musicDest = null;
 function spTokenGet(){ try{ var v = localStorage.getItem(SPOTIFY_TOKEN_KEY); return v ? JSON.parse(v) : null; }catch(e){ return null; } }
 function spTokenSet(tk){ try{ localStorage.setItem(SPOTIFY_TOKEN_KEY, JSON.stringify(tk)); }catch(e){} }
@@ -1174,6 +1496,14 @@ async function spLogin(){
     return;
   }
   if(typeof navigator !== "undefined" && navigator.onLine === false){ spSetAuthStatus("Sem internet — conecte para entrar com o Spotify."); return; }
+  /* O Client ID do Spotify tem 32 letras e números. Se o que foi colado não
+     parece com isso, quase certeza que foi copiado pela metade ou é outra
+     coisa — avisar antes de mandar para a página do Spotify dar erro. */
+  if(!/^[0-9a-f]{32}$/i.test(cid)){
+    spSetAuthStatus("Esse Client ID parece incompleto — o Client ID do Spotify tem 32 letras e números. Confira se copiou tudo em developer.spotify.com/dashboard.");
+    alert("Esse Client ID parece incompleto.\n\nO Client ID do Spotify tem 32 letras e números. Abra developer.spotify.com/dashboard, abra o aplicativo e copie o Client ID inteiro de novo.");
+    return;
+  }
   var verifier = spRandomString(64);
   var challenge = await spCodeChallenge(verifier);
   if(!challenge){ spSetAuthStatus("Este navegador não permite o login seguro do Spotify (falta o SHA-256)."); return; }
@@ -1190,61 +1520,86 @@ async function spLogin(){
     "&code_challenge_method=S256&code_challenge=" + encodeURIComponent(challenge);
   location.href = url;
 }
+/* Troca o código da volta do Spotify pelo token. Devolve {ok:true} ou
+   {ok:false, reason} — o motivo nunca é engolido: spHandleRedirect mostra
+   na tela exatamente o que deu errado. Motivos:
+   "sem-verifier" (o code_verifier se perdeu), "sem-client-id",
+   "codigo-invalido" (código expirado/reusado ou Redirect URI diferente),
+   "client-id-invalido" (Client ID errado), "rede" (sem internet). */
 async function spExchangeCode(code){
   var verifier = null;
   try{ verifier = sessionStorage.getItem("mk360_sp_verifier") || localStorage.getItem("mk360_sp_verifier"); }catch(e){}
   var cid = spClientId();
-  if(!verifier || !cid) return false;
+  if(!cid) return {ok:false, reason:"sem-client-id"};
+  if(!verifier) return {ok:false, reason:"sem-verifier"};
   var body = new URLSearchParams();
   body.set("grant_type", "authorization_code");
   body.set("code", code);
   body.set("redirect_uri", SPOTIFY_REDIRECT_URI);
   body.set("client_id", cid);
   body.set("code_verifier", verifier);
+  var r;
   try{
-    var r = await fetch(SPOTIFY_TOKEN_URL, {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body: body.toString()});
-    if(!r.ok) return false;
-    var j = await r.json();
-    if(!j.access_token) return false;
-    spTokenSet({access_token:j.access_token, refresh_token:j.refresh_token || null, expires_at: Date.now() + (j.expires_in || 3600)*1000});
-    try{ sessionStorage.removeItem("mk360_sp_verifier"); localStorage.removeItem("mk360_sp_verifier"); sessionStorage.removeItem("mk360_sp_state"); }catch(e){}
-    return true;
-  }catch(e){ return false; }
+    r = await fetch(SPOTIFY_TOKEN_URL, {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body: body.toString()});
+  }catch(e){ return {ok:false, reason:"rede"}; }
+  var j = null;
+  try{ j = await r.json(); }catch(e){}
+  if(!r.ok || !j || !j.access_token){
+    var err = (j && (j.error || "")) || "";
+    if(err === "invalid_client") return {ok:false, reason:"client-id-invalido"};
+    if(err === "invalid_grant") return {ok:false, reason:"codigo-invalido"};
+    return {ok:false, reason:"http-" + r.status};
+  }
+  spTokenSet({access_token:j.access_token, refresh_token:j.refresh_token || null, expires_at: Date.now() + (j.expires_in || 3600)*1000});
+  try{ sessionStorage.removeItem("mk360_sp_verifier"); localStorage.removeItem("mk360_sp_verifier"); sessionStorage.removeItem("mk360_sp_state"); }catch(e){}
+  return {ok:true};
 }
+/* Renova o token com o refresh_token. Devolve o token novo ou null — e
+   guarda o motivo em spTokenError para a mensagem certa na tela:
+   "expirado" (o refresh expirou ou foi revogado — precisa entrar de novo),
+   "client-id-invalido" (o Client ID está errado), "rede" (sem internet). */
 async function spRefresh(refreshToken){
   var cid = spClientId();
-  if(!cid || !refreshToken) return null;
+  if(!cid || !refreshToken){ spTokenError = !cid ? "client-id-invalido" : "expirado"; return null; }
+  var r;
   try{
     var body = new URLSearchParams();
     body.set("grant_type", "refresh_token");
     body.set("refresh_token", refreshToken);
     body.set("client_id", cid);
-    var r = await fetch(SPOTIFY_TOKEN_URL, {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body: body.toString()});
-    if(!r.ok) return null;
-    var j = await r.json();
-    if(!j.access_token) return null;
-    var tk = {access_token:j.access_token, refresh_token: j.refresh_token || refreshToken, expires_at: Date.now() + (j.expires_in || 3600)*1000};
-    spTokenSet(tk);
-    return tk;
-  }catch(e){ return null; }
+    r = await fetch(SPOTIFY_TOKEN_URL, {method:"POST", headers:{"Content-Type":"application/x-www-form-urlencoded"}, body: body.toString()});
+  }catch(e){ spTokenError = "rede"; return null; }
+  var j = null;
+  try{ j = await r.json(); }catch(e){}
+  if(!r.ok || !j || !j.access_token){
+    var err = (j && (j.error || "")) || "";
+    spTokenError = (err === "invalid_client") ? "client-id-invalido" : "expirado";
+    return null;
+  }
+  var tk = {access_token:j.access_token, refresh_token: j.refresh_token || refreshToken, expires_at: Date.now() + (j.expires_in || 3600)*1000};
+  spTokenSet(tk);
+  spTokenError = null;
+  return tk;
 }
 async function spGetToken(force){
   var tk = spTokenGet();
-  if(!tk || !tk.access_token) return null;
-  if(!force && tk.expires_at && Date.now() < tk.expires_at - 60000) return tk.access_token;
+  if(!tk || !tk.access_token){ spTokenError = "sem-token"; return null; }
+  if(!force && tk.expires_at && Date.now() < tk.expires_at - 60000){ spTokenError = null; return tk.access_token; }
   if(tk.refresh_token){
     var nt = await spRefresh(tk.refresh_token);
     if(nt && nt.access_token) return nt.access_token;
+    return null; /* spRefresh já guardou o motivo em spTokenError */
   }
+  spTokenError = "expirado";
   return null;
 }
 async function spSpotifyFetch(path){
   var token = await spGetToken();
-  if(!token) throw new Error("sem-token");
+  if(!token) throw new Error(spTokenError || "sem-token");
   var r = await fetch(SPOTIFY_API_URL + path, {headers:{Authorization:"Bearer " + token}});
   if(r.status === 401){
     token = await spGetToken(true);
-    if(!token) throw new Error("sem-token");
+    if(!token) throw new Error(spTokenError || "sem-token");
     r = await fetch(SPOTIFY_API_URL + path, {headers:{Authorization:"Bearer " + token}});
   }
   return r;
@@ -1264,7 +1619,19 @@ async function spHandleRedirect(){
   var q;
   try{ q = new URLSearchParams(location.search); }catch(e){ return; }
   var err = q.get("error");
-  if(err){ spCleanUrl(); spUpdateAuthUI(); spSetAuthStatus("O Spotify não autorizou (" + err + "). Tente entrar de novo."); return; }
+  if(err){
+    spCleanUrl(); spUpdateAuthUI();
+    if(err === "access_denied"){
+      spSetAuthStatus("Você cancelou o login no Spotify. Toque em Entrar com Spotify de novo quando quiser.");
+    } else if(err === "invalid_client"){
+      spSetAuthStatus("O Spotify não aceitou o Client ID — ele está errado ou o aplicativo não existe. Confira o Client ID em developer.spotify.com/dashboard e cole de novo nas Configurações.");
+    } else if(err === "redirect_uri_mismatch" || err === "invalid_request"){
+      spSetAuthStatus("O endereço cadastrado no Spotify está diferente do endereço do aplicativo. No painel do Spotify, em Redirect URIs, tem que estar exatamente: https://mk-audiovisual.github.io/mk-captura-360/ (com a barra no fim).");
+    } else {
+      spSetAuthStatus("O Spotify não autorizou (" + err + "). Confira o Client ID e o Redirect URI e tente entrar de novo.");
+    }
+    return;
+  }
   var code = q.get("code");
   if(!code) return;
   var state = q.get("state");
@@ -1272,19 +1639,29 @@ async function spHandleRedirect(){
   try{ savedState = sessionStorage.getItem("mk360_sp_state"); }catch(e){}
   if(savedState && state && savedState !== state){ spCleanUrl(); spUpdateAuthUI(); spSetAuthStatus("A volta do Spotify não conferiu. Toque em Entrar com Spotify de novo."); return; }
   spSetAuthStatus("Conectando com o Spotify...");
-  var ok = await spExchangeCode(code);
+  var res = await spExchangeCode(code);
   spCleanUrl();
   spUpdateAuthUI();
-  if(ok){
+  if(res.ok){
     var me = await spMe();
     spSetAuthStatus(me ? ("Conectado ao Spotify como " + me + ".") : "Conectado ao Spotify.");
+  } else if(res.reason === "sem-verifier"){
+    spSetAuthStatus("O código de segurança do login se perdeu — a página foi recarregada ou abriu em outra aba. Toque em Entrar com Spotify de novo.");
+  } else if(res.reason === "sem-client-id"){
+    spSetAuthStatus("Falta colar o Client ID nas Configurações — crie o aplicativo em developer.spotify.com/dashboard e cole o Client ID aqui.");
+  } else if(res.reason === "client-id-invalido"){
+    spSetAuthStatus("O Client ID está errado ou o aplicativo não existe no painel do Spotify. Confira o Client ID em developer.spotify.com/dashboard e cole de novo.");
+  } else if(res.reason === "codigo-invalido"){
+    spSetAuthStatus("O Spotify não aceitou o código de login — ele expirou ou o endereço cadastrado no Spotify está diferente do endereço do aplicativo. Confira o Redirect URI no painel do Spotify (tem que ser exatamente https://mk-audiovisual.github.io/mk-captura-360/) e toque em Entrar com Spotify de novo.");
+  } else if(res.reason === "rede"){
+    spSetAuthStatus("Sem internet — a conexão com o Spotify precisa de internet. Toque em Entrar com Spotify de novo quando voltar a internet.");
   } else {
-    spSetAuthStatus("Não consegui conectar com o Spotify. Confira o Client ID e tente de novo.");
+    spSetAuthStatus("Não consegui conectar com o Spotify (" + res.reason + "). Confira o Client ID e o Redirect URI e tente de novo.");
   }
 }
 function spLogout(){
   try{ localStorage.removeItem(SPOTIFY_TOKEN_KEY); }catch(e){}
-  spClearTrack(true);
+  clearMusicTrack(true);
   spUpdateAuthUI();
   spSetAuthStatus("Você saiu do Spotify. Para usar de novo, toque em Entrar com Spotify.");
 }
@@ -1307,27 +1684,33 @@ async function spSearch(){
   var q = qEl ? (qEl.value || "").trim() : "";
   var st = $("spSearchStatus");
   function msg(t){ if(st) st.textContent = t; }
+  if(typeof navigator !== "undefined" && navigator.onLine === false){ msg("Sem internet — a busca do Spotify precisa de internet."); return; }
+  if(!spClientId()){ msg("Falta colar o Client ID nas Configurações — crie o aplicativo em developer.spotify.com/dashboard e cole o Client ID aqui."); return; }
   if(!q){ msg("Digite o nome da música ou do artista."); return; }
-  if(typeof navigator !== "undefined" && navigator.onLine === false){ msg("Sem internet — a busca de música precisa de internet."); return; }
-  if(!spClientId()){ msg("Para usar o Spotify, cole o Client ID nas Configurações."); return; }
+  if(!spTokenGet()){ msg("Entre com o Spotify primeiro — toque em Entrar com Spotify nas Configurações."); return; }
   msg("Buscando no Spotify...");
   var r;
   try{
     r = await spSpotifyFetch("/search?q=" + encodeURIComponent(q) + "&type=track&limit=10");
   }catch(e){
-    if(e && e.message === "sem-token"){ msg("Entre com o Spotify primeiro (botão nas Configurações)."); }
-    else if(typeof navigator !== "undefined" && navigator.onLine === false){ msg("Sem internet — a busca de música precisa de internet."); }
+    if(e && e.message === "expirado"){ msg("O login do Spotify expirou — toque em Entrar com Spotify de novo nas Configurações."); }
+    else if(e && e.message === "client-id-invalido"){ msg("O Client ID está errado — confira o Client ID em developer.spotify.com/dashboard e cole de novo nas Configurações."); }
+    else if(e && e.message === "sem-token"){ msg("Entre com o Spotify primeiro — toque em Entrar com Spotify nas Configurações."); }
+    else if(typeof navigator !== "undefined" && navigator.onLine === false){ msg("Sem internet — a busca do Spotify precisa de internet."); }
     else { msg("Não consegui buscar no Spotify. Verifique a internet e tente de novo."); }
     return;
   }
   if(!r.ok){
-    if(r.status === 401 || r.status === 403){ msg("O Spotify não aceitou a conexão. Toque em Entrar com Spotify de novo nas Configurações."); }
+    if(r.status === 401){ msg("O login do Spotify expirou — toque em Entrar com Spotify de novo nas Configurações."); }
+    else if(r.status === 403){ msg("O Spotify não deixou buscar com essa conta. Toque em Entrar com Spotify de novo nas Configurações."); }
+    else if(r.status === 429){ msg("O Spotify pediu para esperar um pouco — tente buscar de novo daqui a alguns segundos."); }
+    else if(r.status === 400){ msg("O Spotify não entendeu a busca. Confira o Client ID e o Redirect URI nas Configurações e tente de novo."); }
     else { msg("O Spotify respondeu com erro (" + r.status + "). Tente de novo."); }
     return;
   }
   var j = await r.json();
   var tracks = ((j.tracks && j.tracks.items) || []).map(function(it){
-    return {id: it.id, name: it.name, artist: (it.artists || []).map(function(a){ return a.name; }).join(", "), cover: (it.album && it.album.images && it.album.images.length) ? it.album.images[it.album.images.length - 1].url : "", preview_url: it.preview_url || ""};
+    return {source:"spotify", id: it.id, name: it.name, artist: (it.artists || []).map(function(a){ return a.name; }).join(", "), cover: (it.album && it.album.images && it.album.images.length) ? it.album.images[it.album.images.length - 1].url : "", preview_url: it.preview_url || ""};
   });
   spRenderResults(tracks);
 }
@@ -1345,21 +1728,21 @@ function spRenderResults(items){
     d.innerHTML = cover + "<b>" + esc(t.name) + "</b><br><span class=\"mut\">" + esc(t.artist) + "</span>" + (t.preview_url ? "" : ' <span class="tag">sem prévia</span>');
     d.addEventListener("click", function(){
       if(!t.preview_url){ alert("Essa música não tem prévia para gravar, escolha outra."); return; }
-      setSpotifyTrack(t);
+      setMusicTrack(t);
       if(st) st.textContent = "Música escolhida: " + t.name + " — " + t.artist + ". Ela vai entrar no vídeo final (prévia de 30 s).";
       spTogglePreview();
     });
     box.appendChild(d);
   });
 }
-function setSpotifyTrack(track, opts){
+function setMusicTrack(track, opts){
   opts = opts || {};
   if(!track) return;
   if(!track.preview_url){
     alert("Essa música não tem prévia para gravar, escolha outra.");
     return;
   }
-  spotifyTrack = {id: track.id, name: track.name, artist: track.artist, cover: track.cover || "", preview_url: track.preview_url};
+  chosenTrack = {source: track.source || "spotify", id: track.id, name: track.name, artist: track.artist, cover: track.cover || "", preview_url: track.preview_url};
   if(musicURL){ try{ URL.revokeObjectURL(musicURL); }catch(e){} }
   musicBlob = null; musicURL = null;
   try{ if(musicEl){ musicEl.pause(); } }catch(e){}
@@ -1367,27 +1750,32 @@ function setSpotifyTrack(track, opts){
   musicEl.crossOrigin = "anonymous";
   musicEl.preload = "auto";
   musicEl.loop = false; /* a prévia tem 30 s e não repete: se o vídeo for mais longo, a música termina e o vídeo continua */
-  musicEl.src = spotifyTrack.preview_url;
+  musicEl.src = chosenTrack.preview_url;
   musicEl.onended = function(){ var b = $("btnSpPreview"); if(b) b.textContent = "▶ Ouvir prévia"; };
   spUpdateChosenUI();
   if(!opts.skipSave) spSaveTrackToEvent();
 }
+/* Nome da fonte da música escolhida, para mostrar na tela. */
+function musicSourceLabel(){
+  return (chosenTrack && chosenTrack.source === "itunes") ? "Músicas do momento" : "Spotify";
+}
 function spUpdateChosenUI(){
   var mi = $("musicInfo"), mc = $("musicNameCap"), box = $("spChosen");
-  if(!spotifyTrack) return;
-  var label = spotifyTrack.name + " — " + spotifyTrack.artist;
-  if(mi) mi.textContent = "Música do Spotify: " + label + ". Ela entra no vídeo final (só a prévia de 30 segundos).";
-  if(mc) mc.textContent = "🎵 Música do Spotify: " + label + " — vai entrar no vídeo final (prévia de 30 s).";
+  if(!chosenTrack) return;
+  var label = chosenTrack.name + " — " + chosenTrack.artist;
+  var src = musicSourceLabel();
+  if(mi) mi.textContent = "Música (" + src + "): " + label + ". Ela entra no vídeo final (só a prévia de 30 segundos).";
+  if(mc) mc.textContent = "🎵 Música (" + src + "): " + label + " — vai entrar no vídeo final (prévia de 30 s).";
   if(box){
     box.innerHTML = "";
     var d = document.createElement("div"); d.className = "ev-item";
-    var cover = spotifyTrack.cover ? '<img src="' + esc(spotifyTrack.cover) + '" alt="Capa" style="width:48px;height:48px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px">' : "";
-    d.innerHTML = cover + "<b>" + esc(spotifyTrack.name) + "</b><br><span class=\"mut\">" + esc(spotifyTrack.artist) + " • Spotify • prévia de 30 s</span><div style=\"margin-top:8px\"><button class=\"btn sec\" id=\"btnSpPreview\">▶ Ouvir prévia</button> <button class=\"btn sec\" id=\"btnSpRemove\">✕ Tirar música</button></div>";
+    var cover = chosenTrack.cover ? '<img src="' + esc(chosenTrack.cover) + '" alt="Capa" style="width:48px;height:48px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px">' : "";
+    d.innerHTML = cover + "<b>" + esc(chosenTrack.name) + "</b><br><span class=\"mut\">" + esc(chosenTrack.artist) + " • " + esc(src) + " • prévia de 30 s</span><div style=\"margin-top:8px\"><button class=\"btn sec\" id=\"btnSpPreview\">▶ Ouvir prévia</button> <button class=\"btn sec\" id=\"btnSpRemove\">✕ Tirar música</button></div>";
     box.appendChild(d);
     var pv = $("btnSpPreview");
     if(pv) pv.addEventListener("click", spTogglePreview);
     var rm = $("btnSpRemove");
-    if(rm) rm.addEventListener("click", function(){ spClearTrack(false); });
+    if(rm) rm.addEventListener("click", function(){ clearMusicTrack(false); });
   }
 }
 function spTogglePreview(){
@@ -1405,10 +1793,10 @@ function spTogglePreview(){
     }
   }catch(e){}
 }
-function spClearTrack(skipSave){
-  var wasSpotify = !!spotifyTrack;
-  spotifyTrack = null;
-  if(wasSpotify){
+function clearMusicTrack(skipSave){
+  var hadTrack = !!chosenTrack;
+  chosenTrack = null;
+  if(hadTrack){
     try{ if(musicEl){ musicEl.pause(); } }catch(e){}
     musicEl = null;
     var mi = $("musicInfo"); if(mi) mi.textContent = "Nenhuma música escolhida.";
@@ -1422,17 +1810,24 @@ async function spSaveTrackToEvent(){
     if(!currentEventId) return;
     var ev = await idbGet("events", currentEventId);
     if(!ev) return;
-    ev.spotifyTrack = spotifyTrack || null;
+    /* Campo novo (comum às duas fontes) + campo antigo por compatibilidade
+       com eventos já criados e outras cópias do aplicativo. */
+    ev.music = chosenTrack || null;
+    ev.spotifyTrack = chosenTrack || null;
     await idbPut("events", ev);
   }catch(e){}
 }
 function spRestoreFromEvent(ev){
-  if(ev && ev.spotifyTrack && ev.spotifyTrack.preview_url){ setSpotifyTrack(ev.spotifyTrack, {skipSave:true}); }
-  else if(spotifyTrack){ spClearTrack(true); }
+  var saved = (ev && ev.music) || (ev && ev.spotifyTrack) || null;
+  if(saved && saved.preview_url){
+    if(!saved.source) saved.source = "spotify"; /* eventos antigos só tinham Spotify */
+    setMusicTrack(saved, {skipSave:true});
+  }
+  else if(chosenTrack){ clearMusicTrack(true); }
 }
 function musicLabel(){
   if(musicBlob) return musicBlob.name;
-  if(spotifyTrack) return spotifyTrack.name + " — " + spotifyTrack.artist + " (Spotify, prévia de 30 s)";
+  if(chosenTrack) return chosenTrack.name + " — " + chosenTrack.artist + " (" + musicSourceLabel() + ", prévia de 30 s)";
   return "";
 }
 /* Roteamento do áudio da música para o MediaRecorder do vídeo final:
@@ -1445,7 +1840,7 @@ function musicLabel(){
 function spMusicTracks(){
   try{
     if(!musicEl) return [];
-    if(!musicEl._spSrc){
+    if(!musicEl._musicSrc){
       var AC = window.AudioContext || window.webkitAudioContext;
       if(!AC) return [];
       if(!musicAC) musicAC = new AC();
@@ -1454,17 +1849,101 @@ function spMusicTracks(){
       musicDest = musicAC.createMediaStreamDestination();
       src.connect(musicDest);
       try{ src.connect(musicAC.destination); }catch(e){}
-      musicEl._spSrc = src;
+      musicEl._musicSrc = src;
     } else if(musicAC && musicAC.state === "suspended"){ musicAC.resume(); }
     return musicDest ? musicDest.stream.getAudioTracks() : [];
   }catch(e){ return []; }
 }
+/* ================= Músicas do momento (iTunes) — SEM login =================
+   Segunda fonte de música, sem conta e sem Client ID: busca gratuita na API
+   do iTunes (https://itunes.apple.com/search?term=...&media=music&
+   entity=song&limit=25&country=BR). A resposta traz results[] com previewUrl
+   (prévia de 30 s em MP3), trackName, artistName e artworkUrl100 (capa).
+   A música escolhida usa EXATAMENTE o mesmo caminho da do Spotify:
+   setMusicTrack() -> mesmo <audio> (musicEl) -> mesmo spMusicTracks() ->
+   canvasStreamWithAudio() -> MediaRecorder do vídeo final. Por isso a
+   prévia do iTunes grava no vídeo do mesmo jeito, e a música já escolhida
+   continua entrando no vídeo final sem internet (só a busca precisa dela).
+   HONESTIDADE: também é só a prévia de 30 segundos — não dá para gravar
+   a música inteira. */
+var ITUNES_API_URL = "https://itunes.apple.com/search";
+var ITUNES_TRENDING_TERM = "hits 2026";
+var itTrendingLoaded = false;
+function itSetStatus(t){ var el = $("itSearchStatus"); if(el) el.textContent = t; }
+async function itSearch(term){
+  var q = (term !== undefined ? term : ($("itQuery") ? ($("itQuery").value || "").trim() : ""));
+  if(typeof navigator !== "undefined" && navigator.onLine === false){ itSetStatus("Sem internet — a busca de músicas precisa de internet."); return; }
+  if(!q){ itSetStatus("Digite o nome da música ou do artista — ou toque em Ver músicas em alta."); return; }
+  itSetStatus("Buscando músicas em alta...");
+  var url = ITUNES_API_URL + "?term=" + encodeURIComponent(q) + "&media=music&entity=song&limit=25&country=BR";
+  var r;
+  try{
+    r = await fetch(url);
+  }catch(e){
+    if(typeof navigator !== "undefined" && navigator.onLine === false){ itSetStatus("Sem internet — a busca de músicas precisa de internet."); }
+    else { itSetStatus("Não consegui buscar as músicas. Verifique a internet e tente de novo."); }
+    return;
+  }
+  if(!r.ok){ itSetStatus("O serviço de músicas respondeu com erro (" + r.status + "). Tente de novo."); return; }
+  var j = null;
+  try{ j = await r.json(); }catch(e){ itSetStatus("Não consegui ler a resposta da busca. Tente de novo."); return; }
+  var tracks = ((j && j.results) || []).map(function(it){
+    return {source:"itunes", id:"itunes-" + it.trackId, name: it.trackName || "Música sem nome", artist: it.artistName || "", cover: it.artworkUrl100 || "", preview_url: it.previewUrl || ""};
+  }).filter(function(t){ return !!t.preview_url; });
+  itRenderResults(tracks);
+}
+function itRenderResults(items){
+  var box = $("itResults"); if(!box) return;
+  box.innerHTML = "";
+  if(!items.length){ itSetStatus("Não achei nenhuma música com esse nome. Tente outro nome ou outro artista — ou toque em Ver músicas em alta."); return; }
+  itSetStatus("Toque numa música para escolher. Só entra no vídeo a prévia de 30 segundos dela.");
+  items.forEach(function(t){
+    var d = document.createElement("div");
+    d.className = "ev-item";
+    d.style.cursor = "pointer";
+    var cover = t.cover ? '<img src="' + esc(t.cover) + '" alt="Capa" style="width:48px;height:48px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px">' : "";
+    d.innerHTML = cover + "<b>" + esc(t.name) + "</b><br><span class=\"mut\">" + esc(t.artist) + "</span>";
+    d.addEventListener("click", function(){
+      setMusicTrack(t);
+      itSetStatus("Música escolhida: " + t.name + " — " + t.artist + ". Ela vai entrar no vídeo final (prévia de 30 s).");
+      spTogglePreview();
+    });
+    box.appendChild(d);
+  });
+}
+function itSearchTrending(){
+  var qEl = $("itQuery");
+  if(qEl) qEl.value = ITUNES_TRENDING_TERM;
+  return itSearch(ITUNES_TRENDING_TERM);
+}
+/* Troca entre as abas "Spotify" e "Músicas do momento". Na primeira vez que
+   abre a aba do iTunes, já carrega as músicas em alta sozinha. */
+function switchMusicTab(which){
+  var sp = $("musicPaneSp"), it = $("musicPaneIt");
+  var tabSp = $("btnMusicTabSp"), tabIt = $("btnMusicTabIt");
+  if(sp) sp.style.display = (which === "itunes") ? "none" : "";
+  if(it) it.style.display = (which === "itunes") ? "" : "none";
+  if(tabSp) tabSp.classList.toggle("on", which !== "itunes");
+  if(tabIt) tabIt.classList.toggle("on", which === "itunes");
+  if(which === "itunes" && !itTrendingLoaded){
+    itTrendingLoaded = true;
+    itSearchTrending();
+  }
+}
+/* ================= fim das Músicas do momento (iTunes) ================= */
+
 /* Liga os botões do Spotify e restaura o Client ID ao abrir o aplicativo. */
 (function(){
   var loginBtn = $("btnSpLogin"); if(loginBtn) loginBtn.addEventListener("click", spLogin);
   var logoutBtn = $("btnSpLogout"); if(logoutBtn) logoutBtn.addEventListener("click", spLogout);
   var searchBtn = $("btnSpSearch"); if(searchBtn) searchBtn.addEventListener("click", spSearch);
   var qEl = $("spQuery"); if(qEl) qEl.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); spSearch(); } });
+  /* Músicas do momento (iTunes): abas, busca e músicas em alta. */
+  var tabSp = $("btnMusicTabSp"); if(tabSp) tabSp.addEventListener("click", function(){ switchMusicTab("spotify"); });
+  var tabIt = $("btnMusicTabIt"); if(tabIt) tabIt.addEventListener("click", function(){ switchMusicTab("itunes"); });
+  var itBtn = $("btnItSearch"); if(itBtn) itBtn.addEventListener("click", function(){ itSearch(); });
+  var itTrendBtn = $("btnItTrending"); if(itTrendBtn) itTrendBtn.addEventListener("click", itSearchTrending);
+  var itQEl = $("itQuery"); if(itQEl) itQEl.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); itSearch(); } });
   var cidEl = $("spClientId"); if(cidEl) cidEl.addEventListener("change", function(){ spUpdateAuthUI(); });
   var goBtn = $("btnSpGoSettings"); if(goBtn) goBtn.addEventListener("click", function(){ showScreen("screen-settings"); setTimeout(function(){ var el = $("spSettingsCard"); if(el) el.scrollIntoView(); }, 60); });
   try{
@@ -1479,11 +1958,17 @@ function spMusicTracks(){
     try{ hasCode = !!new URLSearchParams(location.search).get("code"); }catch(e){}
     spUpdateAuthUI();
     if(!t && spTokenGet() && !hasCode){
-      spSetAuthStatus("A conexão com o Spotify expirou. Toque em Entrar com Spotify de novo.");
+      if(spTokenError === "client-id-invalido"){
+        spSetAuthStatus("O Client ID está errado — confira o Client ID em developer.spotify.com/dashboard e cole de novo nas Configurações.");
+      } else if(spTokenError === "rede"){
+        spSetAuthStatus("Sem internet — não consegui renovar o login do Spotify. Ele volta sozinho quando tiver internet.");
+      } else {
+        spSetAuthStatus("O login do Spotify expirou — toque em Entrar com Spotify de novo.");
+      }
     }
   });
 })();
-/* ================= fim do Spotify ================= */
+/* ================= fim do Spotify + Músicas do momento ================= */
 
 /* ============ Moldura PNG da Mayara + efeito por trecho + duração ============ */
 function updateCustomFrameUI(){
@@ -1581,6 +2066,10 @@ document.querySelectorAll("#fxRow input[type=checkbox]").forEach(function(cb){
   if(csEl){ csEl.value = String(countdownSecs); csEl.addEventListener("change", function(){ countdownSecs = parseInt(this.value, 10) || 0; try{ localStorage.setItem("mk360Countdown", String(countdownSecs)); }catch(e){} }); }
   var inEl = $("chkIntro");
   if(inEl){ inEl.checked = introCardOn; inEl.addEventListener("change", function(){ introCardOn = this.checked; try{ localStorage.setItem("mk360Intro", introCardOn ? "1" : "0"); }catch(e){} updateFinalDurInfo(); }); }
+  var imEl = $("introModeSel");
+  if(imEl){ imEl.value = introMode; imEl.addEventListener("change", function(){ setIntroMode(this.value); }); }
+  var imEl2 = $("introModeSelSet");
+  if(imEl2){ imEl2.value = introMode; imEl2.addEventListener("change", function(){ setIntroMode(this.value); }); }
   var outEl = $("chkOutro");
   if(outEl){ outEl.checked = outroCardOn; outEl.addEventListener("change", function(){ outroCardOn = this.checked; try{ localStorage.setItem("mk360Outro", outroCardOn ? "1" : "0"); }catch(e){} updateFinalDurInfo(); }); }
 })();
@@ -1637,7 +2126,7 @@ $("galVideo").addEventListener("ended", function(){ if(galIdx < galList.length-1
 
 function canvasStreamWithAudio(canvas, srcVideo){
   var cs = canvas.captureStream(30);
-  /* Música (arquivo ou prévia do Spotify): roteada por AudioContext
+  /* Música (arquivo ou prévia do Spotify ou do iTunes): roteada por AudioContext
      (createMediaElementSource -> MediaStreamDestination) para entrar no
      MediaRecorder do vídeo final; se o navegador não permitir, cai para
      musicEl.captureStream() (jeito antigo). O áudio do microfone, que vem
@@ -1670,8 +2159,28 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
     var mime = pickMime();
     try{ mr = new MediaRecorder(cs, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS} : {videoBitsPerSecond:REC_BITS}); }
     catch(e){ reject(e); return; }
+    /* Segundo gravador, ao mesmo tempo, sobre o MESMO stream do canvas:
+       grava a versão leve (6 Mbps) que vai para o servidor, enquanto o
+       gravador principal guarda a original (12 Mbps) no aparelho. Dois
+       MediaRecorder no mesmo stream funcionam no Chrome e no Safari; se
+       o navegador não deixar, o leve fica nulo e o envio re-encodifica
+       o vídeo final depois (reencodificarLeve), sem quebrar nada. */
+    finalBlobLight = null;
+    var lightChunks = [], mrLight = null, stopped = 0;
+    if(sbQualidadeEnvio() === "leve"){
+      try{
+        mrLight = new MediaRecorder(cs, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS_LIGHT} : {videoBitsPerSecond:REC_BITS_LIGHT});
+        mrLight.ondataavailable = function(e){ if(e.data && e.data.size) lightChunks.push(e.data); };
+        mrLight.onstop = function(){ finalBlobLight = new Blob(lightChunks, {type: baseMime(mime)}); tryResolve(); };
+        mrLight.start(250);
+      }catch(e){ mrLight = null; }
+    }
+    function tryResolve(){
+      stopped++;
+      if(stopped >= (mrLight ? 2 : 1)) resolve(new Blob(outChunks, {type: baseMime(mime)}));
+    }
     mr.ondataavailable = function(e){ if(e.data && e.data.size) outChunks.push(e.data); };
-    mr.onstop = function(){ resolve(new Blob(outChunks, {type: baseMime(mime)})); };
+    mr.onstop = function(){ tryResolve(); };
     mr.start(250);
     var start = performance.now();
     function tick(){
@@ -1679,7 +2188,7 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
       setProg(Math.min(100, el/durationMs*100), "Gerando vídeo final... " + Math.round(el/durationMs*100) + "%");
       if(onFrame) onFrame(el);
       if(el < durationMs){ requestAnimationFrame(tick); }
-      else { try{ mr.stop(); }catch(e){} }
+      else { try{ mr.stop(); }catch(e){} try{ if(mrLight) mrLight.stop(); }catch(e){} }
     }
     requestAnimationFrame(tick);
   });
@@ -1722,25 +2231,83 @@ async function makeGIF(src, dur, fxArr, scope){
 /* Cartão de abertura/fechamento (estilo LumaBooth "before/after videos"): tela preta
    com o nome do evento em dourado. Vira uma imagem que entra na fila de quadros
    do vídeo final (15 quadros a 10 fps = 1,5 s). */
-function makeTitleCard(line1, line2){
+function makeTitleCard(line1, line2, mode){
   return new Promise(function(res){
     var c = document.createElement("canvas"); c.width = 720; c.height = 1280;
     var x = c.getContext("2d");
     x.fillStyle = "#000"; x.fillRect(0, 0, 720, 1280);
-    x.fillStyle = "#d4af37"; x.fillRect(0, 556, 720, 6); x.fillRect(0, 724, 720, 6);
-    x.fillStyle = "#f0b429"; x.textAlign = "center";
-    x.font = "800 62px sans-serif";
-    x.fillText(String(line1 || "").toUpperCase().slice(0, 24), 360, 640, 640);
-    x.fillStyle = "#ffffff"; x.font = "700 38px sans-serif";
-    x.fillText(String(line2 || "").toUpperCase().slice(0, 28), 360, 700, 640);
+    var m = mode || "texto";
+    /* Ícone da MK em círculo com anel dourado; se o ícone não carregou,
+       devolve false e quem chamou cai para o texto. */
+    function drawIcon(cx, cy, size){
+      if(!mkIconOk || !mkIconImg) return false;
+      try{
+        x.save();
+        x.beginPath(); x.arc(cx, cy, size/2, 0, 6.283); x.clip();
+        x.drawImage(mkIconImg, cx-size/2, cy-size/2, size, size);
+        x.restore();
+        x.strokeStyle = "#d4af37"; x.lineWidth = 6;
+        x.beginPath(); x.arc(cx, cy, size/2+6, 0, 6.283); x.stroke();
+        return true;
+      }catch(e){ return false; }
+    }
+    function goldLines(y1, y2){ x.fillStyle = "#d4af37"; x.fillRect(0, y1, 720, 6); x.fillRect(0, y2, 720, 6); }
+    function textCard(l1, l2, y1, y2, f1, f2){
+      x.fillStyle = "#f0b429"; x.textAlign = "center"; x.font = f1;
+      x.fillText(String(l1 || "").toUpperCase().slice(0, 24), 360, y1, 640);
+      x.fillStyle = "#ffffff"; x.font = f2;
+      x.fillText(String(l2 || "").toUpperCase().slice(0, 28), 360, y2, 640);
+    }
+    if(m === "icone"){
+      /* (a) Só o ícone da MK, centralizado. Sem ícone, cai para o texto. */
+      goldLines(330, 950);
+      if(!drawIcon(360, 640, 380)){ goldLines(556, 724); textCard("MK AUDIOVISUAL", "", 640, 700, "800 62px sans-serif", "700 38px sans-serif"); }
+    } else if(m === "ambos"){
+      /* (c) Ícone da MK em cima + nome do evento embaixo. */
+      goldLines(300, 980);
+      if(drawIcon(360, 500, 260)){
+        textCard(line1, line2, 800, 860, "800 56px sans-serif", "700 36px sans-serif");
+      } else {
+        goldLines(556, 724); textCard(line1, line2, 640, 700, "800 62px sans-serif", "700 38px sans-serif");
+      }
+    } else if(m === "plataforma"){
+      /* (d) Só "Plataforma 360" (como antes, sem o nome do evento). */
+      goldLines(556, 724);
+      textCard("Plataforma 360", "MK Audiovisual", 640, 700, "800 62px sans-serif", "700 38px sans-serif");
+    } else {
+      /* (b) "evento" e o padrão antigo ("texto", usado no fechamento
+         "Obrigado!"): nome do evento em cima + "Plataforma 360" embaixo. */
+      goldLines(556, 724);
+      textCard(line1, line2, 640, 700, "800 62px sans-serif", "700 38px sans-serif");
+    }
     var im = new Image();
     im.onload = function(){ res(im); }; im.onerror = function(){ res(im); };
     im.src = c.toDataURL("image/jpeg", 0.92);
   });
 }
+/* ============ VÍDEO CRU NÃO É GUARDADO ============
+   Auditoria: o vídeo cru (origBlob, criado em rec.onstop a partir dos
+   pedaços do MediaRecorder) NUNCA foi salvo no IndexedDB nem enviado ao
+   servidor — ele só existia em memória (variáveis globais origBlob/origURL)
+   e era EXIBIDO no <video id="origVideo"> da prévia. O que vai para a
+   galeria (IndexedDB, saveFinalVideo) e para o servidor (sbAutoEnviar/
+   sbEnviarVideo, via sbBlobParaEnvio) é SEMPRE o vídeo final (finalBlob,
+   com moldura/efeitos/música) ou a versão leve dele — nunca o cru.
+   Depois que o vídeo final está pronto, o cru é descartado aqui: libera o
+   blob da memória, revoga a URL, tira o vídeo cru da tela e zera as
+   variáveis, para nenhum lugar do app salvar ou mostrar o vídeo cru. */
+function discardRawVideo(){
+  if(origURL){ try{ URL.revokeObjectURL(origURL); }catch(e){} origURL = null; }
+  origBlob = null; chunks = [];
+  var v = $("origVideo");
+  if(v){ try{ v.pause(); }catch(e){} v.removeAttribute("src"); v.style.display = "none"; }
+  var oi = $("origInfo");
+  if(oi) oi.textContent = "Vídeo original excluído — só o vídeo final fica guardado.";
+}
 function showFinal(blob, label){
   if(finalURL) URL.revokeObjectURL(finalURL);
   finalURL = URL.createObjectURL(blob);
+  discardRawVideo(); /* vídeo final pronto: o cru sai da memória e da tela */
   if(blob.type === "image/gif"){
     $("finalVideo").style.display = "none";
     var gi = $("gifPreview"); gi.src = finalURL; gi.style.display = "block";
@@ -1756,9 +2323,18 @@ function showFinal(blob, label){
     sr.textContent = "✅ Vídeo pronto " + mold + " e " + mus + " — já pode compartilhar com o cliente.";
   }
   setProg(100, "Pronto!");
+  var sc = $("screen-preview"); if(sc) sc.classList.remove("rendering");
   $("btnDownload").disabled = false; $("btnShare").disabled = false; $("btnWhats").disabled = false; $("btnQR").disabled = false; $("btnConfirm").disabled = false;
   if($("btnEmail")) $("btnEmail").disabled = false;
-  saveFinalVideo().then(function(rec){ lastSavedVideo = rec || null; updateShareDriveBox(); updateSbBox(); });
+  setPreviewBubbles(true); /* bolinhas da prévia em tela cheia já podem enviar */
+  saveFinalVideo().then(function(rec){
+    lastSavedVideo = rec || null;
+    /* Guarda a versão leve (6 Mbps) na memória, só até o envio terminar —
+       o vídeo final (12 Mbps) continua guardado na galeria do aparelho. */
+    if(rec && finalBlobLight && finalBlob && finalBlob.type !== "image/gif") lightBlobs[rec.id] = finalBlobLight;
+    updateShareDriveBox(); updateSbBox();
+    if(rec) sbAutoEnviar(rec); /* envio automático para o servidor, sem travar a tela */
+  });
 }
 function effectLabel(){
   var parts = [];
@@ -1795,10 +2371,29 @@ function buildEffectOrder(imgs, fxArr, scope){
   var b = scope === "start" ? Math.ceil(n/3) : scope === "middle" ? Math.floor(2*n/3) : n;
   return imgs.slice(0, a).concat(applyFx(imgs.slice(a, b))).concat(imgs.slice(b));
 }
-$("btnProcess").addEventListener("click", async function(){
-  if(!origBlob){ alert("Grave um vídeo primeiro."); return; }
-  $("btnProcess").disabled = true;
-  setProg(5, "Preparando o vídeo...");
+/* Bolinhas da prévia: só chamam os botões da tela de Compartilhar — a
+   lógica de envio (WhatsApp / AirDrop / QR) continua só lá, sem duplicar. */
+function setPreviewBubbles(on){
+  ["btnWhatsPrev","btnSharePrev","btnQRPrev"].forEach(function(id){ var b = $(id); if(b) b.disabled = !on; });
+}
+$("btnWhatsPrev").addEventListener("click", function(){ var b = $("btnWhats"); if(b && !b.disabled) b.click(); });
+$("btnSharePrev").addEventListener("click", function(){ var b = $("btnShare"); if(b && !b.disabled) b.click(); });
+$("btnQRPrev").addEventListener("click", function(){ var b = $("btnQR"); if(b && !b.disabled) b.click(); });
+/* Processamento do vídeo final (moldura, efeitos, música, qualidade).
+   Antes era só o clique do botão "Gerar vídeo final"; agora é uma função
+   chamada AUTOMATICAMENTE ao terminar a gravação (startAutoRender) e pelo
+   botão "Ver prévia" quando ainda não há vídeo final. O botão manual fica
+   escondido e só reaparece como fallback se a renderização automática
+   falhar. Retorna true quando o vídeo final ficou pronto. */
+var renderingFinal = false;
+async function renderFinalVideo(){
+  if(renderingFinal) return false;
+  if(!origBlob){ alert("Grave um vídeo primeiro."); return false; }
+  renderingFinal = true;
+  var sc = $("screen-preview"); if(sc) sc.classList.add("rendering");
+  var bp = $("btnProcess"); if(bp){ bp.disabled = true; bp.style.display = "none"; }
+  finalBlobLight = null; /* a versão leve é gerada de novo junto com o vídeo final */
+  setProg(5, "Renderizando o vídeo final… aguarde");
   try{
     var src = document.createElement("video");
     src.src = origURL; src.muted = true; src.playsInline = true; src.preload = "auto";
@@ -1818,7 +2413,7 @@ $("btnProcess").addEventListener("click", async function(){
         var order = buildEffectOrder(fr.imgs, fxList, fxScope);
         if(introCardOn || outroCardOn){
           var evName = ($("camEventName") ? $("camEventName").textContent : "") || "MK AUDIOVISUAL";
-          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360"); for(var ci=0; ci<15; ci++){ order.unshift(introImg); } }
+          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci=0; ci<15; ci++){ order.unshift(introImg); } }
           if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co=0; co<15; co++){ order.push(outroImg); } }
         }
         var outDur = order.length * 100;
@@ -1845,20 +2440,31 @@ $("btnProcess").addEventListener("click", async function(){
     }
   }catch(e){
     if(musicEl){ try{ musicEl.pause(); }catch(e2){} }
-    alert("Não consegui gerar o vídeo final: " + (e && e.message ? e.message : e));
-    setProg(0, "Erro ao gerar. Tente um vídeo mais curto.");
+    /* Renderização automática falhou: mostra o botão manual como fallback
+       e avisa em português — o vídeo cru continua na memória para tentar
+       de novo (só é descartado em showFinal, quando o final fica pronto). */
+    var sc2 = $("screen-preview"); if(sc2) sc2.classList.remove("rendering");
+    var bp2 = $("btnProcess");
+    if(bp2){ bp2.disabled = false; bp2.style.display = ""; }
+    alert("Não consegui renderizar o vídeo final automaticamente: " + (e && e.message ? e.message : e) + " Toque em “Gerar vídeo final” para tentar de novo.");
+    setProg(0, "Erro ao gerar. Toque em “Gerar vídeo final” para tentar de novo.");
+    renderingFinal = false;
+    return false;
   }
-  $("btnProcess").disabled = false;
-});
+  renderingFinal = false;
+  return true;
+}
+$("btnProcess").addEventListener("click", function(){ renderFinalVideo(); });
 $("btnDownload").addEventListener("click", function(){
   if(!finalBlob) return;
   var a = document.createElement("a");
   a.href = finalURL; a.download = finalBlob.type === "image/gif" ? "gif-360-mk-audiovisual.gif" : isPhotoBlob(finalBlob) ? "foto-totem-mk-audiovisual.jpg" : "video-360-mk-audiovisual" + extForBlob(finalBlob); a.click();
 });
 function shareBtnLabel(){ return isIOS() ? "📤 Compartilhar (AirDrop / apps)" : "📤 Compartilhar (WhatsApp / apps)"; }
-/* Bolinha de compartilhar: o rótulo fica no <span class="b-txt"> da bolinha
-   (o textContent direto apagaria o ícone). No iPhone o rótulo vira AirDrop. */
-if(isIOS()){ var _bs = $("btnShare"); if(_bs){ var _bt = _bs.querySelector(".b-txt"); if(_bt) _bt.textContent = "AirDrop"; } }
+/* Bolinha de compartilhar: o rotulo fixo no HTML e "AirDrop / Compartilhar"
+   (o textContent direto apagaria o icone). Um site nao tem acesso direto ao
+   AirDrop: no iPhone ele aparece dentro do menu de compartilhar do sistema,
+   que e o que este botao abre — com o ARQUIVO de video/foto anexado. */
 $("btnShare").addEventListener("click", async function(){
   if(!finalBlob) return;
   var isGif = finalBlob.type === "image/gif";
@@ -1872,30 +2478,63 @@ $("btnShare").addEventListener("click", async function(){
       await navigator.share({files:[file], title:titulo, text:texto});
       return;
     }
-    if(navigator.share){
-      await navigator.share({title:titulo, text:texto + ". Baixei o arquivo, te envio por aqui."});
-      return;
-    }
-  }catch(e){}
-  alert("Este navegador não permite compartilhar o arquivo direto. Use Baixar e envie pelo WhatsApp, ou use o botão do WhatsApp abaixo.");
+  }catch(e){
+    /* O usuario cancelou o menu de compartilhar: nao baixa nada nem avisa. */
+    if(e && e.name === "AbortError") return;
+  }
+  /* Sem navigator.share, ou sem aceitar o arquivo: baixa o arquivo no
+     aparelho e avisa em portugues (antes so compartilhava o texto, sem o
+     arquivo, ou so avisava sem baixar). */
+  downloadBlob(finalBlob, fname);
+  alert("Este navegador não permite compartilhar o arquivo direto. O vídeo foi baixado no aparelho — envie pelo WhatsApp ou por outro aplicativo.");
+});
+/* Botão "Abrir o menu de compartilhar" do cartão de aproximação (iPhone →
+   iPhone): abre o MESMO menu do botão "AirDrop / Compartilhar" — é lá que
+   o AirDrop aparece. É só aproximar os dois iPhones (parte de cima com
+   parte de cima, iOS 17 ou mais novo) que o AirDrop aparece sozinho e
+   manda o vídeo direto, sem internet. */
+var _nbBtn = $("btnNearbyShare");
+if(_nbBtn) _nbBtn.addEventListener("click", function(){
+  if(!finalBlob){ alert("Gere o vídeo final primeiro."); return; }
+  var bs = $("btnShare");
+  if(bs && !bs.disabled){ bs.click(); }
+  else { alert("Gere o vídeo final primeiro."); }
 });
 function onlyDigits(s){ return String(s || "").replace(/\D/g, ""); }
+/* Normaliza o numero do WhatsApp digitado: tira espacos, tracos e
+   parenteses; se ja comecar com 55 (Brasil), nao prefixa de novo; se tiver
+   10 ou 11 digitos (DDD + numero), prefixa 55. Qualquer outro tamanho volta
+   como foi digitado, sem inventar prefixo. */
+function normalizeWhatsNumber(raw){
+  var d = onlyDigits(raw);
+  if(!d) return "";
+  if(d.indexOf("55") === 0) return d;
+  if(d.length === 10 || d.length === 11) return "55" + d;
+  return d;
+}
 async function sendVideoWhatsApp(blob, name){
+  /* Sem internet, o WhatsApp nao abre nem envia: avisar em portugues em vez
+     de falhar em silencio. O video continua salvo no aparelho; o caminho sem
+     internet e o AirDrop (iPhone) ou Compartilhar. */
+  if(semInternet()){ alert("Sem internet — o WhatsApp precisa de internet. Manda pelo AirDrop (iPhone) ou Compartilhar, que funcionam sem internet."); return; }
   /* Reutilizado pelo Totem: se o arquivo for imagem, os textos falam de foto
      (a foto do totem) em vez de video — o envio e o fallback sao os mesmos. */
   var foto = isPhotoBlob(blob);
   var titulo = foto ? "Foto — MK Audiovisual" : "Vídeo 360 — MK Audiovisual";
   var texto = foto ? "Sua foto do Totem — MK Audiovisual" : "Seu vídeo da Plataforma 360 — MK Audiovisual";
+  var msg = foto ? "Sua foto do Totem — MK Audiovisual! 📸 Baixei a foto no celular, estou te enviando o anexo por aqui." : "Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 Baixei o vídeo no celular, estou te enviando o anexo por aqui.";
   var file = new File([blob], name, {type: blob.type || "video/webm"});
+  var waNum = normalizeWhatsNumber($("whatsNumber") ? $("whatsNumber").value : "");
   if(navigator.canShare && navigator.canShare({files:[file]})){
     await navigator.share({files:[file], title:titulo, text:texto});
+    /* Compartilhou o arquivo: se o numero do cliente foi digitado, abre
+       tambem a conversa com ele no WhatsApp (wa.me), direto, sem precisar
+       salvar o numero no celular. Sem numero, fica so o compartilhar. */
+    if(waNum){ window.open("https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg), "_blank"); }
     return;
   }
-  var num = onlyDigits(($("whatsNumber") ? $("whatsNumber").value : "") || "");
-  var waNum = num ? ((num.length > 11 && num.indexOf("55") === 0) ? num : "55" + num) : "";
   if(semInternet()){ alert("Sem internet — o WhatsApp precisa de internet para abrir a conversa. O vídeo continua salvo no aparelho; toque em Baixar e envie quando a internet voltar."); return; }
   downloadBlob(blob, name);
-  var msg = foto ? "Sua foto do Totem — MK Audiovisual! 📸 Baixei a foto no celular, estou te enviando o anexo por aqui." : "Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 Baixei o vídeo no celular, estou te enviando o anexo por aqui.";
   window.open(waNum ? "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg) : "https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
   alert(foto ? "Este celular não permite anexar a foto direto. A foto foi baixada no aparelho: na conversa do WhatsApp, toque no anexo e envie a foto que acabou de baixar." : "Este celular não permite anexar o vídeo direto. O vídeo foi baixado no aparelho: na conversa do WhatsApp, toque no anexo e envie o vídeo que acabou de baixar.");
 }
@@ -1913,8 +2552,9 @@ $("btnEmail").addEventListener("click", function(){
   if(!link) link = ($("hostedLink") ? $("hostedLink").value : "" ) || "";
   if(!link) link = location.href;
   var guest = ($("guestName") ? $("guestName").value : "" ) || "";
-  var subj = "Seu vídeo 360 — MK Audiovisual";
-  var body = "Olá" + (guest ? " " + guest : "") + "! Aqui está o seu vídeo da Plataforma 360 — MK Audiovisual:\n\n" + link + "\n\nBaixe o vídeo pelo link. Obrigado!";
+  var isTotem = captureMode === "totem";
+  var subj = isTotem ? "Sua foto — MK Audiovisual" : "Seu vídeo 360 — MK Audiovisual";
+  var body = "Olá" + (guest ? " " + guest : "") + "! Aqui está " + (isTotem ? "a sua foto do Totem" : "o seu vídeo da Plataforma 360") + " — MK Audiovisual:\n\n" + link + "\n\n" + (isTotem ? "Baixe a foto pelo link. Obrigado!" : "Baixe o vídeo pelo link. Obrigado!");
   location.href = "mailto:?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body);
 });
 $("btnQR").addEventListener("click", async function(){
@@ -1927,18 +2567,33 @@ $("btnQR").addEventListener("click", async function(){
     var ok0 = await loadQR();
     var box0 = $("qrBox"); box0.innerHTML = "";
     var dl0 = sbDownloadUrl(v0.sbPath, v0.name);
+    var ups0 = currentEventId ? await sbEventEnviados(currentEventId) : [];
+    var dias0 = ups0.length ? await sbDiasEvento(currentEventId) : null;
     if(ok0 && window.QRCode){
+      /* QR principal: a GALERIA DO EVENTO — um só link com todos os vídeos
+         do evento. O QR de vídeo único continua abaixo, como opção secundária. */
+      if(ups0.length){
+        var gurl0 = galeriaUrl(currentEventId);
+        var divG = document.createElement("div"); divG.className = "qr"; box0.appendChild(divG);
+        new QRCode(divG, {text: gurl0, width: 180, height: 180});
+        var pG = document.createElement("p"); pG.className = "mut";
+        pG.textContent = "QR Code da galeria do evento — aponte a câmera e baixe TODOS os vídeos do evento (" + ups0.length + " já enviado(s)" + (dias0 !== null && dias0 > 0 ? ", link válido por mais " + dias0 + " dia(s)" : "") + ").";
+        box0.appendChild(pG);
+        var pG2 = document.createElement("p"); pG2.className = "mut";
+        pG2.textContent = "Link da galeria: " + gurl0;
+        box0.appendChild(pG2);
+      }
       var div0 = document.createElement("div"); div0.className = "qr"; box0.appendChild(div0);
       new QRCode(div0, {text: dl0, width: 180, height: 180});
       var p0 = document.createElement("p"); p0.className = "mut";
-      p0.textContent = "QR Code do vídeo no servidor — aponte a câmera e o vídeo BAIXA direto no celular (válido por 5 dias).";
+      p0.textContent = ups0.length ? "QR só deste vídeo (download direto, válido por 5 dias)." : "QR Code do vídeo no servidor — aponte a câmera e o vídeo BAIXA direto no celular (válido por 5 dias).";
       box0.appendChild(p0);
-      $("qrNote").textContent = "Link do QR: " + dl0;
+      $("qrNote").textContent = "Link do QR: " + (ups0.length ? galeriaUrl(currentEventId) : dl0);
     } else {
       var p20 = document.createElement("p");
-      p20.textContent = "Sem internet para carregar o gerador de QR. Copie este link: " + dl0;
+      p20.textContent = "Sem internet para carregar o gerador de QR. Copie este link: " + (ups0.length ? galeriaUrl(currentEventId) : dl0);
       box0.appendChild(p20);
-      $("qrNote").textContent = dl0;
+      $("qrNote").textContent = ups0.length ? galeriaUrl(currentEventId) : dl0;
     }
     return;
   }
@@ -1946,7 +2601,11 @@ $("btnQR").addEventListener("click", async function(){
   var ev = currentEventId ? await idbGet("events", currentEventId) : null;
   var target = (ev && ev.driveLink) || link;
   if(!target){
-    alert("Este vídeo ainda não foi enviado para o servidor nem está no Drive, então o QR não tem para onde apontar.\n\nToque em \"Enviar para o servidor\" (abaixo) para gerar o link e o QR de download direto, ou conecte o Google Drive nas Configurações e toque em \"Enviar pro Drive\" na Galeria.");
+    if(semInternet()){
+      alert("Sem internet — o QR só vai funcionar depois que o vídeo subir para o banco. O vídeo está guardado neste aparelho, nada se perde. O vídeo entrou na fila e envia sozinho quando a internet voltar; aí o QR já funciona.\n\nSem internet, manda pelo AirDrop (iPhone) ou Compartilhar — funciona sem internet.");
+    } else {
+      alert("Este vídeo ainda não foi enviado para o servidor nem está no Drive, então o QR não tem para onde apontar.\n\nToque em \"Enviar para o servidor\" (abaixo) para gerar o link e o QR de download direto, ou conecte o Google Drive nas Configurações e toque em \"Enviar pro Drive\" na Galeria.");
+    }
     return;
   }
   var ok = await loadQR();
@@ -2099,6 +2758,7 @@ async function openEvent(id){
   $("evQRBox").innerHTML = ""; $("evShareNote").textContent = "";
   spRestoreFromEvent(ev);
   updateEventDriveBox(ev);
+  updateEventGalleryBox();
   await renderVideos(); await loadEvents();
   document.getElementById("eventOpen").scrollIntoView({behavior:"smooth"});
 }
@@ -2123,6 +2783,12 @@ async function renderVideos(){
       if(sbDias === null || sbDias <= 0) sbLine = '<span style="color:#ff8a8a">☁ Link expirado no servidor</span>';
       else if(sbDias <= 1) sbLine = '<span style="color:#ff8a8a">☁ No servidor • ⚠ expira ' + (sbDias === 1 ? "amanhã" : "hoje") + '</span>';
       else sbLine = '<span style="color:#f0b429">☁ No servidor • restam ' + sbDias + ' dia(s)</span>';
+    } else if(sbEnviandoIds[v.id]){
+      sbLine = '<span style="color:#f0b429">☁ Enviando para o servidor…</span>';
+    } else if(sbFilaTem(v.id)){
+      sbLine = '<span style="color:#f0b429">⏳ Na fila — envia sozinho quando a internet voltar</span>';
+    } else {
+      sbLine = '<span style="color:#bbb">☁ Ainda não enviado para o servidor</span>';
     }
     var consentTag = v.consent === true ? ' <span class="tag">✓ Pode divulgar</span>' : (v.consent === false ? ' <span class="tag">✕ Não autorizou divulgar</span>' : '');
     d.innerHTML = media +
@@ -2163,20 +2829,28 @@ async function videoAction(act, vid, btn){
       return;
     }
     var target = v.driveLink || v.hostedLink;
-    if(!target){ alert("Este arquivo ainda não foi enviado para o servidor nem está no Drive. Toque em \"☁ Enviar p/ servidor\" para gerar o QR de download direto."); return; }
+    if(!target){
+      if(semInternet()){ alert("Sem internet — o QR só vai funcionar depois que o vídeo subir para o banco. O vídeo está guardado neste aparelho, nada se perde. Toque em \"☁ Enviar p/ servidor\" para entrar na fila: ele envia sozinho quando a internet voltar. Sem internet, manda pelo AirDrop (iPhone) ou Compartilhar — funciona sem internet."); }
+      else { alert("Este arquivo ainda não foi enviado para o servidor nem está no Drive. Toque em \"☁ Enviar p/ servidor\" para gerar o QR de download direto."); }
+      return;
+    }
     showQR(box, target, v.driveLink ? "QR Code do vídeo no Drive. Aponte a câmera do celular." : "QR Code do link do vídeo hospedado. Aponte a câmera do celular.");
   }
   else if(act === "sbupload"){ sbEnviarVideo(v, btn); }
   else if(act === "sbcopy"){ copiarTexto(v.sbLink); }
   else if(act === "sbqr"){
     var box2 = btn.closest(".vid-item").querySelector(".vid-sbqr");
-    if(!v.sbLink){ alert("Este vídeo ainda não foi enviado para o servidor. Toque em \"☁ Enviar p/ servidor\"."); return; }
+    if(!v.sbLink){
+      if(semInternet()){ alert("Sem internet — o QR só vai funcionar depois que o vídeo subir para o banco. O vídeo está guardado neste aparelho, nada se perde. Toque em \"☁ Enviar p/ servidor\" para entrar na fila: ele envia sozinho quando a internet voltar."); }
+      else { alert("Este vídeo ainda não foi enviado para o servidor. Toque em \"☁ Enviar p/ servidor\"."); }
+      return;
+    }
     showQR(box2, sbDownloadUrl(v.sbPath, v.name), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
   }
 }
 async function ensureEvent(){
   if(currentEventId) return currentEventId;
-  var ev = {id: uid(), name: "Evento sem nome", date: new Date().toISOString().slice(0,10), client: "", createdAt: Date.now(), driveLink: "", driveFolderId: "", driveFolderPending: true, spotifyTrack: spotifyTrack || null};
+  var ev = {id: uid(), name: "Evento sem nome", date: new Date().toISOString().slice(0,10), client: "", createdAt: Date.now(), driveLink: "", driveFolderId: "", driveFolderPending: true, music: chosenTrack || null, spotifyTrack: chosenTrack || null};
   await idbPut("events", ev); currentEventId = ev.id;
   if(driveToken){ try{ await ensureEventFolder(ev); }catch(e){} }
   await loadEvents(); await openEvent(ev.id);
@@ -2203,7 +2877,7 @@ async function saveFinalVideo(){
 $("btnCreateEvent").addEventListener("click", async function(){
   var name = ($("evName").value || "").trim();
   if(!name){ alert("Digite o nome do evento."); return; }
-  var ev = {id: uid(), name: name, date: $("evDate").value || "", client: ($("evClient").value || "").trim(), createdAt: Date.now(), driveLink: "", driveFolderId: "", driveFolderPending: !driveToken, spotifyTrack: spotifyTrack || null};
+  var ev = {id: uid(), name: name, date: $("evDate").value || "", client: ($("evClient").value || "").trim(), createdAt: Date.now(), driveLink: "", driveFolderId: "", driveFolderPending: !driveToken, music: chosenTrack || null, spotifyTrack: chosenTrack || null};
   await idbPut("events", ev);
   if(driveToken){
     try{ await ensureEventFolder(ev); }
@@ -2422,6 +3096,277 @@ function sbPathFor(v){ return v.eventId + "/" + v.id + "_" + v.name; }
 function sbExpiraEm(v){ var base = v.sbCreatedAt ? Date.parse(v.sbCreatedAt) : (v.sbUploadedAt || v.createdAt || 0); return base + SB360_MS; }
 function sbDiasRestantes(v){ if(!v.sbLink) return null; return Math.ceil((sbExpiraEm(v) - Date.now()) / 86400000); }
 function sbSetStatus(txt){ var el = $("sbStatus"); if(el) el.textContent = txt; }
+
+/* ============ Envio automático + versão leve + galeria por evento ============
+   (1) ENVIO AUTOMÁTICO: assim que o vídeo/foto é salvo na galeria do evento,
+   sbAutoEnviar() sobe sozinho para o bucket, sem tocar em "Enviar para o
+   servidor" e sem travar a tela. Sem internet, o id do vídeo entra na FILA
+   (só o id — o blob já está no IndexedDB da galeria) e envia sozinho quando
+   a internet voltar (evento "online" + verificação ao abrir o app).
+   (2) VERSÃO LEVE: o arquivo que vai para o banco é re-encodificado para
+   ~6 Mbps em 720x1280 (dois MediaRecorder sobre o mesmo stream na geração
+   final — ver recordCanvas; se o navegador não deixar, re-encodifica o
+   blob final com reencodificarLeve). A original (12 Mbps) continua guardada
+   no aparelho, na galeria. A foto do Totem já é leve (JPEG) e vai como está.
+   (3) GALERIA POR EVENTO: cada evento tem seu link único
+   galeria.html?evento=<id>. O app grava <evento>/galeria.json no bucket
+   com a lista (nome, caminho, data, dias restantes) — a galeria.html lê a
+   lista direto da API pública do Storage (testado com a chave anon) e usa
+   o galeria.json como reserva (é ele que traz o nome do evento).
+   (4) QR: aponta para a galeria do evento, não mais para um vídeo só.
+   O QR do evento fica pronto sozinho depois que os vídeos sobem. */
+var SB360_QUAL_KEY = "mk360_sb_qualidade"; /* "leve" (padrão) | "maxima" */
+function sbQualidadeEnvio(){
+  try{ var q = localStorage.getItem(SB360_QUAL_KEY); return q === "maxima" ? "maxima" : "leve"; }
+  catch(e){ return "leve"; }
+}
+function sbQualidadeSalvar(q){
+  try{ localStorage.setItem(SB360_QUAL_KEY, q === "maxima" ? "maxima" : "leve"); }catch(e){}
+}
+var GALERIA_BASE = "https://mk-audiovisual.github.io/mk-captura-360/galeria.html";
+function galeriaUrl(evId){ return GALERIA_BASE + "?evento=" + encodeURIComponent(evId); }
+var lightBlobs = {}; /* id do vídeo -> Blob leve (6 Mbps), só na memória, até o envio terminar */
+var sbEnviandoIds = {}; /* id do vídeo -> true enquanto o upload está rolando */
+async function sbEventEnviados(evId){
+  var all = await idbAll("videos");
+  return all.filter(function(v){ return v.eventId === evId && v.sbLink; });
+}
+async function sbDiasEvento(evId){
+  var ups = await sbEventEnviados(evId);
+  if(!ups.length) return null;
+  var d = null;
+  ups.forEach(function(v){ var r = sbDiasRestantes(v); if(r !== null && (d === null || r < d)) d = r; });
+  return d;
+}
+/* ---- Fila offline: só guarda os ids (o blob já está no IndexedDB) ---- */
+var SB_FILA_KEY = "mk360_sb_fila";
+function sbFilaGet(){
+  try{ var v = JSON.parse(localStorage.getItem(SB_FILA_KEY) || "[]"); return Array.isArray(v) ? v : []; }
+  catch(e){ return []; }
+}
+function sbFilaSet(f){ try{ localStorage.setItem(SB_FILA_KEY, JSON.stringify(f)); }catch(e){} }
+function sbFilaAdd(id){
+  var f = sbFilaGet();
+  if(!f.some(function(x){ return x.id === id; })){ f.push({id:id, tentativas:0}); sbFilaSet(f); }
+}
+function sbFilaRemove(id){ sbFilaSet(sbFilaGet().filter(function(x){ return x.id !== id; })); }
+function sbFilaTem(id){ return sbFilaGet().some(function(x){ return x.id === id; }); }
+/* ---- Re-encodifica o vídeo final para a versão leve (6 Mbps, 720x1280).
+   Usado quando o segundo MediaRecorder não gerou a versão leve na hora
+   (navegador sem suporte, ou vídeo que estava na fila offline e a versão
+   leve da memória já se foi). O vídeo final já tem a moldura embutida, por
+   isso aqui só se desenha o quadro (drawVideoCover), sem drawFrame — senão
+   a moldura sairia duas vezes. Demora o tempo do vídeo (é em tempo real). */
+function reencodificarLeve(blob){
+  return new Promise(function(resolve, reject){
+    var src = document.createElement("video");
+    src.src = URL.createObjectURL(blob); src.muted = true; src.playsInline = true; src.preload = "auto";
+    src.onloadedmetadata = function(){
+      var dur = src.duration && isFinite(src.duration) ? src.duration : 0;
+      if(!dur){ URL.revokeObjectURL(src.src); reject(new Error("Não consegui ler a duração do vídeo.")); return; }
+      var canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
+      var ctx = canvas.getContext("2d");
+      var cs = canvas.captureStream(30);
+      try{
+        if(src.captureStream){ src.captureStream().getAudioTracks().forEach(function(t){ try{ cs.addTrack(t); }catch(e){} }); }
+      }catch(e){}
+      var mime = pickMime();
+      var chunks = [];
+      var mr;
+      try{ mr = new MediaRecorder(cs, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS_LIGHT} : {videoBitsPerSecond:REC_BITS_LIGHT}); }
+      catch(e){ URL.revokeObjectURL(src.src); reject(e); return; }
+      mr.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+      mr.onstop = function(){ URL.revokeObjectURL(src.src); resolve(new Blob(chunks, {type: baseMime(mime)})); };
+      mr.onerror = function(){ reject(new Error("Falha ao gerar a versão leve.")); };
+      src.play().then(function(){
+        mr.start(250);
+        var start = performance.now();
+        (function tick(){
+          var el = performance.now() - start;
+          if(src.paused || src.ended || el >= dur*1000){ try{ mr.stop(); }catch(e){} try{ src.pause(); }catch(e2){} return; }
+          ctx.clearRect(0,0,720,1280); drawVideoCover(ctx, src, 720, 1280);
+          requestAnimationFrame(tick);
+        })();
+      }).catch(function(e){ URL.revokeObjectURL(src.src); reject(e); });
+    };
+    src.onerror = function(){ URL.revokeObjectURL(src.src); reject(new Error("Não consegui abrir o vídeo para gerar a versão leve.")); };
+  });
+}
+/* ---- Escolhe o que vai para o servidor: foto/GIF vai como está; vídeo vai
+   na versão leve (6 Mbps) quando a configuração é "leve", ou na máxima
+   (12 Mbps, mesma do aparelho) quando a configuração é "máxima". ---- */
+async function sbBlobParaEnvio(v){
+  if(!v || !v.blob) return null;
+  if(isPhotoBlob(v.blob) || v.blob.type === "image/gif") return {blob: v.blob, leve: false};
+  if(sbQualidadeEnvio() === "maxima") return {blob: v.blob, leve: false};
+  if(lightBlobs[v.id]) return {blob: lightBlobs[v.id], leve: true};
+  sbSetStatus("Gerando a versão leve para enviar… (só um instante)");
+  var leve = await reencodificarLeve(v.blob);
+  return {blob: leve, leve: true};
+}
+/* ---- Envio automático: chamado logo depois de salvar o vídeo/foto na
+   galeria. Não trava a tela e não mostra alerta: se der errado ou estiver
+   sem internet, o vídeo entra na fila e tenta sozinho depois. ---- */
+async function sbAutoEnviar(v){
+  if(!v || !v.blob || v.sbLink) return;
+  if(typeof navigator !== "undefined" && navigator.onLine === false){
+    sbFilaAdd(v.id);
+    sbSetStatus("📶 Sem internet — o vídeo entrou na fila e envia sozinho quando a internet voltar.");
+    updateSbBox();
+    if(currentEventId){ try{ await renderVideos(); }catch(e){} }
+    return;
+  }
+  sbEnviarVideo(v, null, {auto:true});
+}
+/* ---- Processa a fila: envia um por vez, na ordem. Roda quando a internet
+   volta (evento "online") e quando o aplicativo é aberto. ---- */
+var sbFilaProcessando = false;
+async function sbProcessarFila(){
+  if(sbFilaProcessando) return 0;
+  if(typeof navigator !== "undefined" && navigator.onLine === false) return 0;
+  var fila = sbFilaGet();
+  if(!fila.length) return 0;
+  sbFilaProcessando = true;
+  var enviados = 0;
+  try{
+    for(var i=0;i<fila.length;i++){
+      var v = await idbGet("videos", fila[i].id);
+      if(!v || v.sbLink){ sbFilaRemove(fila[i].id); continue; }
+      var ok = await sbEnviarVideo(v, null, {auto:true, daFila:true});
+      if(ok) enviados++;
+    }
+  }catch(e){}
+  sbFilaProcessando = false;
+  if(enviados > 0){
+    /* A internet voltou e a fila subiu sozinha: avisar, porque é agora que
+       o QR passa a funcionar. */
+    sbSetStatus("✅ Vídeos enviados — o QR já funciona.");
+    atualizarAvisosOffline();
+    updateSbBox(); updateEventGalleryBox();
+    alert("Vídeos enviados — o QR já funciona! " + (enviados === 1 ? "1 vídeo subiu para o servidor." : enviados + " vídeos subiram para o servidor."));
+  }
+  return enviados;
+}
+/* ---- Aviso de QR offline: o QR do banco/galeria NÃO funciona sem internet,
+   porque o vídeo está só no aparelho e nunca subiu. O aplicativo deixa isso
+   claro e mostra o estado da fila; o caminho offline para entregar o vídeo
+   na hora é o AirDrop (iPhone) ou o Compartilhar (Nearby Share no Android),
+   que funcionam sem internet. O vídeo continua guardado no aparelho
+   (IndexedDB) mesmo offline — nada se perde. O QR do evento só aparece
+   como "pronto" quando há pelo menos um vídeo enviado; sem envio, aparece
+   o aviso em vez do QR. ---- */
+async function atualizarAvisosOffline(){
+  var off = semInternet();
+  var ups = currentEventId ? await sbEventEnviados(currentEventId) : [];
+  var fila = sbFilaGet().length;
+  var enviando = Object.keys(sbEnviandoIds).length > 0;
+  var estadoFila = "";
+  if(enviando) estadoFila = "Enviando…";
+  else if(fila > 0) estadoFila = fila === 1 ? "1 vídeo aguardando internet." : fila + " vídeos aguardando internet.";
+  else if(ups.length) estadoFila = "Enviado ✓ — o QR já funciona.";
+  var filaTxt = fila > 0 ? " Faltam " + fila + " vídeo(s) na fila." : "";
+  /* Tela de Compartilhar: aviso + caminho offline (AirDrop / Compartilhar). */
+  var sh = $("shareOfflineNote");
+  if(sh){
+    if(off && !ups.length){
+      sh.style.display = "block";
+      sh.textContent = "Sem internet — o QR só vai funcionar depois que o vídeo subir para o banco. O vídeo está guardado neste aparelho, nada se perde. " + estadoFila + " Sem internet? Manda pelo AirDrop (iPhone) ou Compartilhar — funciona sem internet.";
+    } else if(off && ups.length){
+      sh.style.display = "block";
+      sh.textContent = "Sem internet neste aparelho agora — mas os vídeos já enviados continuam com o QR funcionando." + filaTxt + " Para os vídeos novos: manda pelo AirDrop (iPhone) ou Compartilhar — funciona sem internet.";
+    } else if(!off && fila > 0){
+      sh.style.display = "block";
+      sh.textContent = "⏳ " + estadoFila + " O vídeo está guardado neste aparelho, nada se perde.";
+    } else {
+      sh.style.display = "none";
+    }
+  }
+  /* Caixa do servidor (tela de Compartilhar): estado da fila. */
+  var sb = $("sbOfflineNote");
+  if(sb){
+    if(off && !ups.length){
+      sb.style.display = "block";
+      sb.textContent = "Sem internet — o QR só vai funcionar depois que o vídeo subir para o banco. O vídeo está guardado neste aparelho, nada se perde. " + estadoFila;
+    } else if(off && ups.length){
+      sb.style.display = "block";
+      sb.textContent = "Sem internet agora — os vídeos já enviados continuam com o QR funcionando." + filaTxt;
+    } else if(!off && fila > 0){
+      sb.style.display = "block";
+      sb.textContent = "⏳ " + estadoFila;
+    } else {
+      sb.style.display = "none";
+    }
+  }
+  /* Galeria do evento: mesmo aviso. */
+  var ev = $("evOfflineNote");
+  if(ev){
+    if(off && !ups.length){
+      ev.style.display = "block";
+      ev.textContent = "Sem internet — o QR da galeria só vai funcionar depois que os vídeos subirem para o banco. Os vídeos estão guardados neste aparelho, nada se perde. " + estadoFila;
+    } else if(off && ups.length){
+      ev.style.display = "block";
+      ev.textContent = "Sem internet agora — os vídeos já enviados continuam com o QR funcionando." + filaTxt;
+    } else if(!off && fila > 0){
+      ev.style.display = "block";
+      ev.textContent = "⏳ " + estadoFila;
+    } else {
+      ev.style.display = "none";
+    }
+  }
+}
+/* ---- galeria.json do evento no bucket: a galeria.html lê a lista de vídeos
+   direto da API pública do Storage, mas o JSON é a reserva (e é ele que
+   traz o nome do evento). Atualizado a cada envio e a cada limpeza. ---- */
+async function sbAtualizarGaleriaJson(evId){
+  if(!evId) return;
+  try{
+    var ev = await idbGet("events", evId); if(!ev) return;
+    var all = await idbAll("videos");
+    var ups = all.filter(function(v){ return v.eventId === evId && v.sbLink; }).sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
+    if(!ups.length){
+      try{ await sbApagarArquivo(evId + "/galeria.json"); }catch(e){}
+      return;
+    }
+    var data = {evento: evId, nome: ev.name || "", cliente: ev.client || "", data: ev.date || "", geradoEm: new Date().toISOString(), diasValidade: SB360_DIAS,
+      videos: ups.map(function(v){
+        return {id: v.id, nome: v.name, caminho: v.sbPath, link: v.sbLink, download: sbDownloadUrl(v.sbPath, v.name),
+          criadoEm: v.sbCreatedAt || new Date(v.sbUploadedAt || v.createdAt).toISOString(),
+          expiraEm: new Date(sbExpiraEm(v)).toISOString(), diasRestantes: sbDiasRestantes(v),
+          tamanho: v.sbTamanho || 0, leve: !!v.sbLeve, convidado: v.guest || ""};
+      })};
+    var blob = new Blob([JSON.stringify(data)], {type:"application/json"});
+    await sbUploadArquivo(evId + "/galeria.json", blob);
+  }catch(e){}
+}
+/* ---- Caixa da galeria do evento (tela Galeria): link único + QR prontos
+   sozinhos assim que o primeiro vídeo sobe. ---- */
+async function updateEventGalleryBox(){
+  var box = $("evGalleryBox"); if(!box) return;
+  if(!currentEventId){ box.style.display = "none"; return; }
+  var ev = await idbGet("events", currentEventId); if(!ev){ box.style.display = "none"; return; }
+  var ups = await sbEventEnviados(currentEventId);
+  box.style.display = "block";
+  if(!ups.length){
+    var l0 = $("evGalleryLink"); l0.href = "#"; l0.textContent = "";
+    var q0 = $("evGalleryQR"); if(q0) q0.innerHTML = "";
+    /* Sem envio, o QR não aparece — aparece o aviso. Sem internet, o aviso
+       explica que o QR só funciona depois que os vídeos subirem. */
+    $("evGalleryNote").textContent = semInternet()
+      ? "Nenhum vídeo enviado para o servidor ainda — e sem internet o QR não tem para onde apontar. Os vídeos estão guardados neste aparelho, nada se perde, e enviam sozinhos quando a internet voltar."
+      : "Nenhum vídeo enviado para o servidor ainda. Assim que o primeiro vídeo subir (o envio é automático), o link e o QR da galeria aparecem aqui sozinhos.";
+    atualizarAvisosOffline();
+    return;
+  }
+  var url = galeriaUrl(currentEventId);
+  var l = $("evGalleryLink"); l.href = url; l.textContent = url;
+  var dias = await sbDiasEvento(currentEventId);
+  var diasTxt = (dias === null || dias <= 0) ? "O link expirou — envie os vídeos de novo para gerar um link novo."
+    : dias <= 1 ? "Este link fica válido por mais 1 dia — avise o cliente para baixar logo."
+    : "Este link fica válido por mais " + dias + " dias.";
+  $("evGalleryNote").textContent = "Link único deste evento com todos os " + ups.length + " vídeo(s) enviado(s). " + diasTxt + " A limpeza dos vídeos expirados só roda quando o aplicativo é aberto.";
+  showQR($("evGalleryQR"), url, "QR Code da galeria do evento — o cliente aponta a câmera e baixa todos os vídeos.");
+  atualizarAvisosOffline();
+}
 function copiarTexto(txt){
   if(!txt) return;
   if(navigator.clipboard && navigator.clipboard.writeText){
@@ -2482,34 +3427,79 @@ function sbApagarArquivo(path){
     headers: {apikey: key, Authorization: "Bearer " + key}
   }, 15000).then(function(r){ if(!r.ok && r.status !== 404) throw new Error("Servidor respondeu " + r.status); });
 }
-async function sbEnviarVideo(v, btn){
-  if(!v || !v.blob){ alert("Não encontrei o vídeo neste aparelho."); return; }
-  if(typeof navigator !== "undefined" && navigator.onLine === false){ alert("Sem internet. Conecte e tente de novo — o vídeo continua salvo no aparelho."); return; }
+async function sbEnviarVideo(v, btn, opts){
+  opts = opts || {};
+  var auto = !!opts.auto;
+  if(!v || !v.blob){ if(!auto) alert("Não encontrei o vídeo neste aparelho."); return false; }
+  if(sbEnviandoIds[v.id]) return false; /* já está enviando: não envia duas vezes */
+  if(typeof navigator !== "undefined" && navigator.onLine === false){
+    sbFilaAdd(v.id);
+    sbSetStatus("📶 Sem internet — o vídeo entrou na fila e envia sozinho quando a internet voltar.");
+    updateSbBox();
+    if(!auto) alert("Sem internet. O vídeo entrou na fila e envia sozinho quando a internet voltar — ele continua salvo no aparelho.");
+    return false;
+  }
   var path = sbPathFor(v);
   var oldLabel = btn ? btn.textContent : "";
   if(btn){ btn.disabled = true; btn.textContent = "☁ Enviando... 0%"; }
-  sbSetStatus("Enviando " + v.name + " para o servidor... 0%");
+  sbEnviandoIds[v.id] = true;
+  sbSetStatus("Enviando para o servidor…");
   var bar = $("sbProgBar"); if(bar) bar.style.width = "0%";
+  if(currentEventId){ try{ await renderVideos(); }catch(e){} }
   try{
-    await sbUploadArquivo(path, v.blob, function(p){
+    /* Versão leve (6 Mbps) para o banco, quando a configuração é "leve".
+       Foto do Totem (JPEG) e GIF vão como estão — já são leves. */
+    var envio = await sbBlobParaEnvio(v);
+    if(!envio) throw new Error("Não consegui preparar o arquivo para enviar.");
+    var blobEnvio = envio.blob;
+    await sbUploadArquivo(path, blobEnvio, function(p){
       if(btn) btn.textContent = "☁ Enviando... " + p + "%";
-      sbSetStatus("Enviando " + v.name + " para o servidor... " + p + "%");
+      sbSetStatus("Enviando para o servidor… " + p + "%");
       var b2 = $("sbProgBar"); if(b2) b2.style.width = p + "%";
     });
     v.sbPath = path;
     v.sbLink = sbPublicUrl(path);
     v.sbUploadedAt = Date.now();
     v.sbCreatedAt = new Date(v.sbUploadedAt).toISOString();
+    v.sbLeve = envio.leve;
+    v.sbTamanho = blobEnvio.size;
     await idbPut("videos", v);
     if(lastSavedVideo && lastSavedVideo.id === v.id) lastSavedVideo = v;
-    sbSetStatus("✅ Enviado! Link válido por 5 dias.");
+    sbFilaRemove(v.id);
+    if(lightBlobs[v.id]) delete lightBlobs[v.id];
+    sbSetStatus("✅ Enviado ✓ — link válido por 5 dias." + (envio.leve ? " (versão leve para o servidor; a original com qualidade total continua neste aparelho)" : ""));
     var b3 = $("sbProgBar"); if(b3) b3.style.width = "100%";
+    await sbAtualizarGaleriaJson(v.eventId);
     updateSbBox();
+    updateEventGalleryBox();
     await renderVideos(); renderSbList();
+    return true;
   }catch(e){
     if(btn){ btn.disabled = false; btn.textContent = oldLabel || "☁ Enviar p/ servidor"; }
-    sbSetStatus("❌ Não consegui enviar: " + (e && e.message ? e.message : e) + " O vídeo continua salvo no aparelho, tente de novo.");
-    alert("Não consegui enviar para o servidor: " + (e && e.message ? e.message : e));
+    if(auto){
+      /* Automático não interrompe ninguém com alerta: entra na fila e tenta
+         sozinho quando a internet voltar ou o aplicativo abrir de novo.
+         Depois de 3 tentativas sem sucesso, sai da fila e pede para tentar
+         no botão manual — para não ficar tentando para sempre. */
+      sbFilaAdd(v.id);
+      var f3 = sbFilaGet(), tent = 0;
+      for(var ti=0;ti<f3.length;ti++){ if(f3[ti].id === v.id){ f3[ti].tentativas = (f3[ti].tentativas || 0) + 1; tent = f3[ti].tentativas; } }
+      if(tent >= 3){
+        sbFilaRemove(v.id);
+        sbSetStatus("Não consegui enviar este vídeo depois de 3 tentativas. Toque em \"☁ Enviar para o servidor\" para tentar de novo.");
+      } else {
+        sbFilaSet(f3);
+        sbSetStatus("⏳ Na fila — envia sozinho quando a internet voltar. (" + (e && e.message ? e.message : e) + ")");
+      }
+    } else {
+      sbSetStatus("❌ Não consegui enviar: " + (e && e.message ? e.message : e) + " O vídeo continua salvo no aparelho, tente de novo.");
+      alert("Não consegui enviar para o servidor: " + (e && e.message ? e.message : e));
+    }
+    updateSbBox();
+    return false;
+  }finally{
+    delete sbEnviandoIds[v.id];
+    if(currentEventId){ try{ await renderVideos(); }catch(e){} }
   }
 }
 async function sbTargetVideo(){
@@ -2525,6 +3515,23 @@ async function updateSbBox(){
   box.style.display = "block";
   var btn = $("btnSbUpload"), copyBtn = $("btnSbCopy"), linkWrap = $("sbLinkWrap");
   var v = await sbTargetVideo();
+  /* Galeria do evento (link único + QR): aparece sozinha assim que o primeiro
+     vídeo do evento sobe — sem clique para gerar. */
+  var galWrap = $("sbGalleryWrap");
+  var ups = await sbEventEnviados(currentEventId);
+  if(galWrap){
+    if(ups.length){
+      galWrap.style.display = "block";
+      var gurl = galeriaUrl(currentEventId);
+      var gl = $("sbGalleryLink"); gl.href = gurl; gl.textContent = gurl;
+      var diasG = await sbDiasEvento(currentEventId);
+      var gn = $("sbGalleryNote");
+      if(gn) gn.textContent = "Um só link com todos os " + ups.length + " vídeo(s) enviado(s) deste evento. " + ((diasG === null || diasG <= 0) ? "O link expirou — envie os vídeos de novo." : diasG <= 1 ? "Este link fica válido por mais 1 dia — avise o cliente para baixar logo." : "Este link fica válido por mais " + diasG + " dias.");
+      showQR($("sbGalleryQR"), gurl, "QR Code da galeria do evento — o cliente aponta a câmera e baixa todos os vídeos.");
+    } else {
+      galWrap.style.display = "none";
+    }
+  }
   if(!v){
     if(btn) btn.disabled = true;
     if(copyBtn) copyBtn.style.display = "none";
@@ -2542,7 +3549,7 @@ async function updateSbBox(){
     var dias = sbDiasRestantes(v);
     if(dias === null || dias <= 0) sbSetStatus("⚠ O link deste vídeo expirou no servidor. Envie de novo para gerar um link novo.");
     else if(dias <= 1) sbSetStatus("✅ Vídeo no servidor — ⚠ expira " + (dias === 1 ? "amanhã" : "hoje") + ". Avise o cliente para baixar logo.");
-    else sbSetStatus("✅ Vídeo no servidor — link válido por mais " + dias + " dia(s).");
+    else sbSetStatus("✅ Enviado ✓ — link válido por mais " + dias + " dia(s)." + (v.sbLeve ? " (versão leve para o servidor; a original com qualidade total continua neste aparelho)" : ""));
     var bar = $("sbProgBar"); if(bar) bar.style.width = "100%";
     showQR($("sbQR"), sbDownloadUrl(v.sbPath, v.name), "QR Code do vídeo no servidor — aponte a câmera e o vídeo BAIXA direto no celular. Válido por 5 dias.");
     var note = $("sbNote");
@@ -2553,8 +3560,11 @@ async function updateSbBox(){
     if(linkWrap) linkWrap.style.display = "none";
     var q = $("sbQR"); if(q) q.innerHTML = "";
     var bar2 = $("sbProgBar"); if(bar2) bar2.style.width = "0%";
-    sbSetStatus("Este vídeo ainda não foi enviado para o servidor. Toque em \"Enviar para o servidor\" para gerar o link e o QR por 5 dias.");
+    if(sbEnviandoIds[v.id]) sbSetStatus("Enviando para o servidor…");
+    else if(sbFilaTem(v.id)) sbSetStatus("⏳ Na fila — envia sozinho quando a internet voltar.");
+    else sbSetStatus("Este vídeo ainda não foi enviado para o servidor. Toque em \"Enviar para o servidor\" para gerar o link e o QR por 5 dias.");
   }
+  atualizarAvisosOffline();
 }
 $("btnSbUpload").addEventListener("click", async function(){
   var v = await sbTargetVideo();
@@ -2565,6 +3575,25 @@ $("btnSbCopy").addEventListener("click", async function(){
   var v = await sbTargetVideo();
   if(v && v.sbLink) copiarTexto(v.sbLink);
 });
+$("btnSbCopyGallery").addEventListener("click", function(){
+  if(currentEventId) copiarTexto(galeriaUrl(currentEventId));
+});
+$("btnEvCopyGallery").addEventListener("click", function(){
+  if(currentEventId) copiarTexto(galeriaUrl(currentEventId));
+});
+/* Configuração da qualidade do envio (Configurações > Vídeos no servidor). */
+(function(){
+  var sel = $("sbQualSel");
+  if(!sel) return;
+  sel.value = sbQualidadeEnvio();
+  sel.addEventListener("change", function(){
+    sbQualidadeSalvar(sel.value);
+    var info = $("sbQualInfo");
+    if(info) info.textContent = sel.value === "maxima"
+      ? "Versão máxima: o vídeo que vai para o servidor é o mesmo do aparelho (12 Mbps, 720×1280). Um vídeo de 30 s fica com ~45 MB — no plano gratuito do servidor (1 GB) cabem uns 22 vídeos de 30 s por vez."
+      : "Versão leve: o vídeo que vai para o servidor é um pouco mais leve que o do aparelho (6 Mbps em vez de 12 Mbps, mesmo tamanho 720×1280), mas continua com qualidade ótima no celular. Um vídeo de 30 s fica com ~22 MB — no plano gratuito do servidor (1 GB) cabem uns 45 vídeos de 30 s por vez. O vídeo original, com qualidade total, continua guardado neste aparelho.";
+  });
+})();
 $("btnSbCleanup").addEventListener("click", async function(){
   var el = $("sbCleanupStatus");
   if(semInternet()){ if(el) el.textContent = "Sem internet — a verificação de expirados precisa de internet."; alert("Sem internet — a verificação de vídeos expirados precisa de internet. Tente de novo quando a internet voltar."); return; }
@@ -2611,7 +3640,10 @@ async function renderSbList(){
 /* Limpeza automática na abertura: apaga do bucket os vídeos com mais de 5 dias
    (pela data de criação que o Storage devolve) e tira o link da lista local.
    O vídeo continua salvo no aparelho. Sem internet ou sem a chave, não faz nada
-   e não quebra o aplicativo. */
+   e não quebra o aplicativo. POR EVENTO: lista cada pasta de evento no bucket,
+   apaga TODOS os vídeos daquele evento com mais de 5 dias e refaz o
+   galeria.json do evento. LIMITE HONESTO: a limpeza só roda quando o
+   aplicativo é aberto — sem servidor próprio não dá para agendar a exclusão. */
 var sbCleanupRunning = false;
 async function limparVideosExpirados(){
   if(sbCleanupRunning) return 0;
@@ -2619,6 +3651,7 @@ async function limparVideosExpirados(){
   if(!sb360Key()) return 0;
   sbCleanupRunning = true;
   var apagados = 0;
+  var evsAfetados = {}; /* eventos que tiveram vídeo apagado: o galeria.json deles precisa ser refeito */
   try{
     var evs = await idbAll("events");
     var all = await idbAll("videos");
@@ -2633,13 +3666,17 @@ async function limparVideosExpirados(){
           if(all[k].sbPath === path && f.created_at && all[k].sbCreatedAt !== f.created_at){ all[k].sbCreatedAt = f.created_at; await idbPut("videos", all[k]); }
         }
         if(created && Date.now() - created > SB360_MS){
-          try{ await sbApagarArquivo(path); apagados++; }catch(e){ continue; }
+          try{ await sbApagarArquivo(path); apagados++; evsAfetados[evs[i].id] = true; }catch(e){ continue; }
           for(var m=0;m<all.length;m++){
             if(all[m].sbPath === path){ all[m].sbPath = ""; all[m].sbLink = ""; all[m].sbUploadedAt = 0; all[m].sbCreatedAt = ""; await idbPut("videos", all[m]); }
           }
         }
       }
     }
+    /* Reescreve o galeria.json dos eventos afetados (sem os vídeos apagados;
+       se não sobrou nenhum vídeo no servidor, o galeria.json é apagado). */
+    var idsAfetados = Object.keys(evsAfetados);
+    for(var a=0;a<idsAfetados.length;a++){ try{ await sbAtualizarGaleriaJson(idsAfetados[a]); }catch(e){} }
   }catch(e){}
   sbCleanupRunning = false;
   if(apagados){ if(currentEventId){ try{ await renderVideos(); }catch(e){} } renderSbList(); }
@@ -2648,6 +3685,12 @@ async function limparVideosExpirados(){
 loadEvents();
 /* Ao abrir o aplicativo, apagar do servidor os vídeos com mais de 5 dias (o servidor não tem limpeza sozinho). */
 setTimeout(function(){ limparVideosExpirados().catch(function(){}); }, 5000);
+/* Fila offline: quando a internet voltar, envia sozinho o que ficou na fila;
+   ao abrir o aplicativo, confere a fila também. O aviso de QR offline é
+   atualizado junto (online/offline). */
+window.addEventListener("online", function(){ atualizarAvisosOffline(); sbProcessarFila(); });
+window.addEventListener("offline", function(){ atualizarAvisosOffline(); });
+setTimeout(function(){ atualizarAvisosOffline(); sbProcessarFila().catch(function(){}); }, 8000);
 
 
 /* ============ Instalação do Captura 360 ============ */
@@ -2725,16 +3768,36 @@ function setCaptureMode(m){
     c.classList.toggle("on", c.getAttribute("data-mode-chip") === captureMode);
   });
   var hint = $("camHint");
-  if(hint) hint.textContent = captureMode === "totem" ? "Toque no botão da câmera para tirar a foto" : "Toque no botão vermelho para gravar";
+  if(hint) hint.textContent = captureMode === "totem" ? totemHintText() : "Toque no botão vermelho para gravar";
   var dl = $("btnDownload");
   if(dl) dl.textContent = captureMode === "totem" ? "⬇ Baixar foto" : "⬇ Baixar vídeo";
+  /* Textos da tela de Compartilhar: no Totem falam de foto/arte, no 360 de vídeo. */
+  var sh = $("shareHowto");
+  if(sh){
+    if(!sh.dataset.orig) sh.dataset.orig = sh.textContent;
+    sh.textContent = captureMode === "totem" ? "A foto (ou a arte do Totem) vai como anexo, do jeito que é: ao tocar em WhatsApp, o celular abre a tela de compartilhar com a foto já anexada — é só escolher o WhatsApp e a pessoa. Se você digitou o número do cliente acima, depois de compartilhar abre também a conversa com ele no WhatsApp, direto. Se o celular não permitir anexar direto, a foto é baixada no aparelho e abre a conversa com o número acima para você enviar o anexo. As fotos ficam salvas no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai." : sh.dataset.orig;
+  }
+  var ct = $("consentText");
+  if(ct){
+    if(!ct.dataset.orig) ct.dataset.orig = ct.textContent;
+    ct.textContent = captureMode === "totem" ? "Autorizo a MK Audiovisual a divulgar esta foto nas redes sociais" : ct.dataset.orig;
+  }
+  if(captureMode === "totem"){ syncTotemChips(); }
   var bp = $("btnProcess");
-  if(bp) bp.style.display = captureMode === "totem" ? "none" : "";
+  /* Botão manual "Gerar vídeo final" fica escondido nos dois modos: a
+     renderização é automática ao terminar a gravação; ele só reaparece
+     como fallback se a renderização automática falhar (renderFinalVideo). */
+  if(bp) bp.style.display = "none";
   if(captureMode === "360"){ var pv = $("photoPreview"); if(pv) pv.style.display = "none"; }
   var ce = $("camEventName");
   if(ce && !currentEventId) ce.textContent = captureMode === "totem" ? "Totem — Foto" : "Captura 360";
   var tp = $("topEvent");
   if(tp && !currentEventId) tp.textContent = captureMode === "totem" ? "Totem — Foto" : "Captura 360";
+  /* Troca de modo 360/Totem na tela da câmera: se a câmera ainda não abriu,
+     tenta abrir sozinha (vale para os dois modos, que usam a mesma câmera). */
+  if($("screen-capture") && $("screen-capture").classList.contains("on")){
+    if(!stream){ openCamera(); } else { startFrameOverlay(); }
+  }
 }
 document.querySelectorAll("[data-mode-chip]").forEach(function(c){
   c.addEventListener("click", function(){ setCaptureMode(c.getAttribute("data-mode-chip")); });
@@ -2760,7 +3823,7 @@ function takePhoto(){
   drawFrame(ctx, 720, 1280, 0);
   var done = function(blob){
     if(!blob){ alert("Não consegui tirar a foto. Tente de novo."); return; }
-    photoBlob = blob; finalBlob = blob;
+    photoBlob = blob; finalBlob = blob; finalBlobLight = null; /* foto não tem versão leve: JPEG já é leve */
     if(photoURL) URL.revokeObjectURL(photoURL);
     photoURL = URL.createObjectURL(blob);
     if(finalURL) URL.revokeObjectURL(finalURL);
@@ -2777,33 +3840,37 @@ function takePhoto(){
     }catch(e){ alert("Não consegui tirar a foto neste navegador. Tente de novo."); }
   }
 }
-function showPhotoPreview(blob){
+function showPhotoPreview(blob, art){
   $("origVideo").style.display = "none";
   $("finalVideo").style.display = "none";
   $("gifPreview").style.display = "none";
   var pv = $("photoPreview"); pv.src = photoURL; pv.style.display = "block";
   var mold = !$("chkFrame").checked ? "sem moldura" : (customFrameImg ? "com a moldura PNG da Mayara" : "com a moldura do tema");
-  $("origInfo").textContent = "Foto tirada: " + (blob.size/1048576).toFixed(1) + " MB, 720×1280, " + mold + ", filtro " + filterSel + ".";
+  var isArt = !!art;
+  $("origInfo").textContent = isArt ? ("Arte do Totem pronta: " + art.count + " fotos (" + art.layoutName + "), " + (blob.size/1048576).toFixed(1) + " MB, 720×1280, " + mold + ", filtro " + filterSel + ".") : ("Foto tirada: " + (blob.size/1048576).toFixed(1) + " MB, 720×1280, " + mold + ", filtro " + filterSel + ".");
   $("btnProcess").style.display = "none";
-  setProg(100, "Foto pronta!");
-  $("finalInfo").textContent = "✅ Foto pronta " + mold + " — confira e toque em Confirmar e compartilhar.";
+  setProg(100, isArt ? "Arte pronta!" : "Foto pronta!");
+  $("finalInfo").textContent = isArt ? ("✅ Arte do Totem pronta " + mold + " — confira e toque em Confirmar e compartilhar.") : ("✅ Foto pronta " + mold + " — confira e toque em Confirmar e compartilhar.");
   var sr = $("shareReady");
-  if(sr) sr.textContent = "✅ Foto pronta " + mold + " — já pode compartilhar com o cliente.";
+  if(sr) sr.textContent = isArt ? ("✅ Arte do Totem pronta " + mold + " — já pode compartilhar com o cliente.") : ("✅ Foto pronta " + mold + " — já pode compartilhar com o cliente.");
   $("btnDownload").disabled = false; $("btnShare").disabled = false; $("btnWhats").disabled = false; $("btnQR").disabled = false; $("btnConfirm").disabled = false;
+  if($("btnEmail")) $("btnEmail").disabled = false; /* e-mail também vale para foto/arte */
+  var dl = $("btnDownload"); if(dl) dl.textContent = isArt ? "⬇ Baixar arte" : "⬇ Baixar foto";
+  setPreviewBubbles(true); /* bolinhas da prévia valem para a foto do Totem também */
   /* Salva na galeria do evento e vira o alvo do envio ao servidor / QR,
      igual ao video final (lastSavedVideo). */
-  saveFinalPhoto().then(function(rec){ lastSavedVideo = rec || null; updateShareDriveBox(); updateSbBox(); });
+  saveFinalPhoto(art).then(function(rec){ lastSavedVideo = rec || null; updateShareDriveBox(); updateSbBox(); if(rec) sbAutoEnviar(rec); /* envio automático para o servidor, sem travar a tela */ });
   showScreen("screen-preview");
 }
-async function saveFinalPhoto(){
+async function saveFinalPhoto(art){
   if(!photoBlob) return null;
   try{
     var evId = await ensureEvent();
     var ev = await idbGet("events", evId);
     var count = (await idbAll("videos")).filter(function(v){ return v.eventId === evId; }).length + 1;
     var guest = ($("guestName").value || "").trim().replace(/[^a-zA-Z0-9À-ÿ]+/g, "-").replace(/^-+|-+$/g, "");
-    var name = "foto-totem-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ".jpg";
-    var fxLabel = "Foto Totem" + (filterSel && filterSel !== "normal" ? " • filtro " + filterSel : "");
+    var name = art ? ("arte-totem-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ".jpg") : ("foto-totem-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ".jpg");
+    var fxLabel = art ? ("Arte Totem • " + art.count + " fotos • " + art.layoutName + (filterSel && filterSel !== "normal" ? " • filtro " + filterSel : "")) : ("Foto Totem" + (filterSel && filterSel !== "normal" ? " • filtro " + filterSel : ""));
     var rec = {id: uid(), eventId: evId, name: name, blob: photoBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), driveLink: "", sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
     await idbPut("videos", rec);
     $("finalInfo").textContent += " Salva na pasta do evento \"" + ev.name + "\".";
@@ -2811,17 +3878,324 @@ async function saveFinalPhoto(){
     return rec;
   }catch(e){ alert("A foto ficou pronta, mas não consegui salvar na pasta do evento: " + e.message); return null; }
 }
+
+/* ============ Arte do Totem: 1 a 4 fotos numa imagem só ============
+   Ideias trazidas dos apps de cabine de fotos (LumaBooth, Simple Booth
+   HALO e cabines on-line): escolher quantas fotos entram na arte, modelos
+   prontos de layout (foto única, lado a lado, tira vertical, grade 2x2),
+   contagem 3-2-1 com frase divertida entre as fotos, e montar a arte no
+   local com a moldura por cima — tudo numa imagem só 720x1280, que vai
+   para a galeria ("Arte Totem"), para o servidor e para o WhatsApp/QR
+   igual à foto única. As fotos da sessão ficam SÓ na memória e SEM a
+   moldura: a moldura entra uma vez só, na arte final, por cima de tudo. */
+var TOTEM_PHRASES = [
+  "Você ficou bonito desse jeito, agora tenta outra pose!",
+  "Mais uma!",
+  "Capricha na pose!",
+  "Essa vai ficar linda!",
+  "Arrasou! Mais uma pose!",
+  "Agora faz uma careta!",
+  "Sorriso de cinema, hein!",
+  "Essa é a melhor, pode confiar!",
+  "Pose de capa de revista!",
+  "Todo mundo junto agora!",
+  "Faz o coração com a mão!",
+  "Olha que foto linda vai sair!"
+];
+var totemCount = 1, totemLayout = "unica";
+var totemShots = []; /* canvases 720x1280, sem moldura, na ordem da arte */
+var totemSelShot = 0, totemBusy = false, totemLastPhrase = -1;
+function totemLayoutsFor(n){
+  if(n <= 1) return ["unica"];
+  if(n === 2) return ["lado", "tira"];
+  if(n === 3) return ["tira"];
+  return ["tira", "grade"];
+}
+function totemLayoutName(l){
+  if(l === "lado") return "lado a lado";
+  if(l === "tira") return "tira vertical";
+  if(l === "grade") return "grade 2×2";
+  return "foto única";
+}
+function totemDefaultLayout(n){ return n === 2 ? "lado" : (n >= 3 ? "tira" : "unica"); }
+function totemCfgKey(){ return "mk360TotemCfg:" + (currentEventId || "sem-evento"); }
+function loadTotemCfg(){
+  var cfg = null;
+  try{ cfg = JSON.parse(localStorage.getItem(totemCfgKey()) || "null") || JSON.parse(localStorage.getItem("mk360TotemCfg") || "null"); }catch(e){}
+  var n = cfg && cfg.count ? parseInt(cfg.count, 10) : 1;
+  if(!(n >= 1 && n <= 4)) n = 1;
+  totemCount = n;
+  var ok = totemLayoutsFor(n);
+  totemLayout = (cfg && cfg.layout && ok.indexOf(cfg.layout) >= 0) ? cfg.layout : totemDefaultLayout(n);
+  totemShots = []; totemSelShot = 0;
+  syncTotemChips();
+}
+function saveTotemCfg(){
+  try{
+    var cfg = JSON.stringify({count: totemCount, layout: totemLayout});
+    localStorage.setItem(totemCfgKey(), cfg);
+    localStorage.setItem("mk360TotemCfg", cfg);
+  }catch(e){}
+}
+function setTotemCount(n){
+  if(totemBusy) return;
+  n = parseInt(n, 10);
+  if(!(n >= 1 && n <= 4)) return;
+  totemCount = n;
+  if(totemLayoutsFor(n).indexOf(totemLayout) < 0) totemLayout = totemDefaultLayout(n);
+  totemShots = []; totemSelShot = 0;
+  saveTotemCfg(); syncTotemChips();
+}
+function setTotemLayout(l){
+  if(totemBusy) return;
+  if(totemLayoutsFor(totemCount).indexOf(l) < 0) return;
+  totemLayout = l;
+  saveTotemCfg(); syncTotemChips();
+}
+function totemHintText(){
+  return totemCount > 1 ? ("Toque no botão da câmera para tirar " + totemCount + " fotos") : "Toque no botão da câmera para tirar a foto";
+}
+function syncTotemChips(){
+  var ok = totemLayoutsFor(totemCount);
+  document.querySelectorAll("[data-totem-count]").forEach(function(c){
+    c.classList.toggle("on", parseInt(c.getAttribute("data-totem-count"), 10) === totemCount);
+  });
+  document.querySelectorAll("[data-totem-layout]").forEach(function(c){
+    var l = c.getAttribute("data-totem-layout");
+    c.classList.toggle("on", l === totemLayout);
+    c.style.display = ok.indexOf(l) >= 0 ? "" : "none";
+  });
+  var h = $("totemLayoutHint");
+  if(h) h.textContent = totemCount <= 1 ? "Com 1 foto, a arte é a foto única com a moldura." : ("Com " + totemCount + " fotos: " + ok.map(totemLayoutName).join(" ou ") + ".");
+  var ha = $("totemLayoutHintArt");
+  if(ha) ha.textContent = totemCount <= 1 ? "" : ("Arte com " + totemCount + " fotos — modelo atual: " + totemLayoutName(totemLayout) + ".");
+  var hint = $("camHint");
+  if(hint && captureMode === "totem") hint.textContent = totemHintText();
+}
+function pickTotemPhrase(){
+  if(!TOTEM_PHRASES.length) return "";
+  var i = Math.floor(Math.random() * TOTEM_PHRASES.length);
+  if(TOTEM_PHRASES.length > 1){ while(i === totemLastPhrase){ i = Math.floor(Math.random() * TOTEM_PHRASES.length); } }
+  totemLastPhrase = i;
+  return TOTEM_PHRASES[i];
+}
+function showTotemPhrase(text, sub){
+  var ov = $("phraseOverlay");
+  if(!ov){ return wait(1500); }
+  $("phraseText").textContent = text;
+  $("phraseSub").textContent = sub || "";
+  var ph = $("phraseText");
+  ph.style.animation = "none"; void ph.offsetWidth; ph.style.animation = "";
+  ov.classList.add("show");
+  beep(990, 150);
+  return wait(1500).then(function(){ ov.classList.remove("show"); });
+}
+/* Uma foto da sessão: só o quadro da câmera em cover 720x1280 (com o
+   filtro), SEM a moldura — a moldura entra uma vez só na arte final. */
+function captureTotemShotCanvas(){
+  var v = $("cam");
+  if(!stream || !v || v.readyState < 2){ return null; }
+  var c = document.createElement("canvas"); c.width = 720; c.height = 1280;
+  var ctx = c.getContext("2d");
+  drawVideoCover(ctx, v, 720, 1280);
+  return c;
+}
+async function totemCountdown(){
+  showOverlay("📸", "Prepare-se...");
+  await wait(700);
+  if(countdownSecs > 0){
+    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se..."); beep(880, 180); await wait(700); }
+  }
+  showOverlay("📸", "Foto!"); beep(1320, 350); await wait(350);
+  hideOverlay();
+}
+async function runTotemSession(){
+  if(totemBusy) return;
+  if(captureMode !== "totem") return;
+  var v = $("cam");
+  if(!stream || !v || v.readyState < 2){ alert("Abra a câmera primeiro."); return; }
+  if(totemCount <= 1){ countdownAndPhoto(); return; }
+  totemBusy = true;
+  $("btnPhoto").disabled = true;
+  totemShots = []; totemSelShot = 0;
+  try{
+    for(var i=0; i<totemCount; i++){
+      if(i > 0){
+        await showTotemPhrase(pickTotemPhrase(), "Foto " + (i+1) + " de " + totemCount + " — prepare a pose!");
+      }
+      $("camStatus").textContent = "Foto " + (i+1) + " de " + totemCount + " — prepare a pose!";
+      await totemCountdown();
+      var shot = captureTotemShotCanvas();
+      if(!shot){ alert("Não consegui tirar a foto " + (i+1) + ". Tente de novo."); break; }
+      totemShots.push(shot);
+      $("camStatus").textContent = "Foto " + (i+1) + " de " + totemCount + " pronta! ✔";
+      beep(1174, 120);
+    }
+  }finally{
+    totemBusy = false;
+    $("btnPhoto").disabled = false;
+    hideOverlay();
+    var ov = $("phraseOverlay"); if(ov) ov.classList.remove("show");
+  }
+  if(totemShots.length === totemCount){ showTotemArtScreen(); }
+  else { $("camStatus").textContent = "Câmera aberta. Posicione a pessoa na frente do totem."; }
+}
+async function retakeTotemShot(i){
+  if(totemBusy || !totemShots[i]) return;
+  totemBusy = true;
+  $("btnPhoto").disabled = true;
+  showScreen("screen-capture");
+  try{
+    $("camStatus").textContent = "Refazendo a foto " + (i+1) + " — prepare a pose!";
+    await totemCountdown();
+    var shot = captureTotemShotCanvas();
+    if(shot){ totemShots[i] = shot; totemSelShot = i; }
+    else { alert("Não consegui tirar a foto de novo. Tente mais uma vez."); }
+  }finally{
+    totemBusy = false;
+    $("btnPhoto").disabled = false;
+    hideOverlay();
+  }
+  showTotemArtScreen();
+}
+/* Desenha uma foto cobrindo o retângulo (mesmo "cover" do drawVideoCover,
+   mas a fonte é um canvas e o destino é um retângulo da arte). */
+function drawCoverRect(ctx, src, x, y, w, h){
+  var sw = src.width || 720, sh = src.height || 1280;
+  var s = Math.max(w/sw, h/sh), dw = sw*s, dh = sh*s;
+  ctx.drawImage(src, x + (w-dw)/2, y + (h-dh)/2, dw, dh);
+}
+function totemLayoutRects(layout, n){
+  var g = 6; /* friso entre as fotos */
+  if(layout === "lado") return [{x:0,y:0,w:357,h:1280},{x:363,y:0,w:357,h:1280}];
+  if(layout === "tira"){
+    var h = (1280 - (n-1)*g)/n, r = [];
+    for(var i=0;i<n;i++) r.push({x:0, y:i*(h+g), w:720, h:h});
+    return r;
+  }
+  if(layout === "grade") return [{x:0,y:0,w:357,h:637},{x:363,y:0,w:357,h:637},{x:0,y:643,w:357,h:637},{x:363,y:643,w:357,h:637}];
+  return [{x:0,y:0,w:720,h:1280}];
+}
+function composeTotemArt(shots, layout){
+  var c = document.createElement("canvas"); c.width = 720; c.height = 1280;
+  var ctx = c.getContext("2d");
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 720, 1280);
+  var rects = totemLayoutRects(layout, shots.length);
+  for(var i=0; i<shots.length && i<rects.length; i++){
+    drawCoverRect(ctx, shots[i], rects[i].x, rects[i].y, rects[i].w, rects[i].h);
+  }
+  drawFrame(ctx, 720, 1280, 0);
+  return c;
+}
+function canvasToJpegBlob(c){
+  return new Promise(function(res){
+    if(c.toBlob){ c.toBlob(function(b){ res(b); }, "image/jpeg", 0.92); return; }
+    try{
+      var parts = c.toDataURL("image/jpeg", 0.92).split(",");
+      var bin = atob(parts[1]); var arr = new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++){ arr[i] = bin.charCodeAt(i); }
+      res(new Blob([arr], {type:"image/jpeg"}));
+    }catch(e){ res(null); }
+  });
+}
+async function composeAndShowTotemArt(){
+  if(!totemShots.length){ alert("Tire as fotos primeiro."); return; }
+  var c = composeTotemArt(totemShots, totemLayout);
+  var blob = await canvasToJpegBlob(c);
+  if(!blob){ alert("Não consegui montar a arte. Tente de novo."); return; }
+  photoBlob = blob; finalBlob = blob; finalBlobLight = null;
+  if(photoURL) URL.revokeObjectURL(photoURL);
+  photoURL = URL.createObjectURL(blob);
+  if(finalURL) URL.revokeObjectURL(finalURL);
+  finalURL = photoURL;
+  showPhotoPreview(blob, {count: totemShots.length, layoutName: totemLayoutName(totemLayout)});
+}
+function totemThumbURL(shot){
+  var t = document.createElement("canvas"); t.width = 144; t.height = 256;
+  var tc = t.getContext("2d");
+  drawCoverRect(tc, shot, 0, 0, 144, 256);
+  try{ return t.toDataURL("image/jpeg", 0.8); }catch(e){ return ""; }
+}
+function renderTotemThumbs(){
+  var wrap = $("totemThumbs"); if(!wrap) return;
+  wrap.innerHTML = "";
+  totemShots.forEach(function(shot, i){
+    var d = document.createElement("div");
+    d.className = "totem-thumb" + (i === totemSelShot ? " sel" : "");
+    var img = document.createElement("img");
+    img.src = totemThumbURL(shot);
+    img.alt = "Foto " + (i+1) + " da arte";
+    d.appendChild(img);
+    var num = document.createElement("span"); num.className = "tt-num"; num.textContent = String(i+1);
+    d.appendChild(num);
+    var rt = document.createElement("button"); rt.className = "tt-retake"; rt.type = "button"; rt.textContent = "↺ Refazer";
+    rt.addEventListener("click", function(e){ e.stopPropagation(); retakeTotemShot(i); });
+    d.appendChild(rt);
+    var mv = document.createElement("div"); mv.className = "tt-move";
+    var bl = document.createElement("button"); bl.type = "button"; bl.textContent = "◀ Mover";
+    bl.addEventListener("click", function(e){ e.stopPropagation(); totemMoveShot(i, -1); });
+    var br = document.createElement("button"); br.type = "button"; br.textContent = "Mover ▶";
+    br.addEventListener("click", function(e){ e.stopPropagation(); totemMoveShot(i, 1); });
+    mv.appendChild(bl); mv.appendChild(br); d.appendChild(mv);
+    d.addEventListener("click", function(){ totemTapThumb(i); });
+    wrap.appendChild(d);
+  });
+}
+function totemTapThumb(i){
+  if(totemSelShot === i){ totemSelShot = -1; renderTotemThumbs(); return; }
+  if(totemSelShot >= 0 && totemSelShot < totemShots.length){
+    var tmp = totemShots[totemSelShot]; totemShots[totemSelShot] = totemShots[i]; totemShots[i] = tmp;
+    totemSelShot = i;
+  } else {
+    totemSelShot = i;
+  }
+  renderTotemThumbs();
+}
+function totemMoveShot(i, dir){
+  var j = i + dir;
+  if(j < 0 || j >= totemShots.length) return;
+  var tmp = totemShots[i]; totemShots[i] = totemShots[j]; totemShots[j] = tmp;
+  totemSelShot = j;
+  renderTotemThumbs();
+}
+function showTotemArtScreen(){
+  if(totemSelShot < 0 || totemSelShot >= totemShots.length) totemSelShot = 0;
+  renderTotemThumbs();
+  syncTotemChips();
+  showScreen("screen-totem-art");
+}
+document.querySelectorAll("[data-totem-count]").forEach(function(c){
+  c.addEventListener("click", function(){ setTotemCount(c.getAttribute("data-totem-count")); });
+});
+document.querySelectorAll("[data-totem-layout]").forEach(function(c){
+  c.addEventListener("click", function(){ setTotemLayout(c.getAttribute("data-totem-layout")); });
+});
+$("btnComposeArt").addEventListener("click", composeAndShowTotemArt);
+$("btnRetakeAllArt").addEventListener("click", function(){ totemShots = []; totemSelShot = 0; showScreen("screen-capture"); if(!stream){ openCamera(); } });
+$("btnBackArtCam").addEventListener("click", function(){ showScreen("screen-capture"); if(!stream){ openCamera(); } });
+
 $("btnPhoto").addEventListener("click", function(){
   /* Igual ao botao de gravar: se a camera ainda esta fechada, o primeiro
-     toque abre a camera; com a camera aberta, faz a contagem e tira a foto. */
-  if(!stream){ $("btnCamera").click(); return; }
+     toque abre a camera; com a camera aberta, tira a foto — ou a sequencia
+     de fotos da arte do Totem, quando a arte tem mais de 1 foto. */
+  if(!stream){ openCamera(); return; }
+  if(captureMode === "totem" && totemCount > 1){ runTotemSession(); return; }
   countdownAndPhoto();
 });
 
 /* ============ Fluxo guiado da cabine (telas) ============ */
-var SCREENS = ["screen-welcome","screen-capture","screen-preview","screen-share","screen-gallery","screen-settings"];
+var SCREENS = ["screen-welcome","screen-capture","screen-preview","screen-totem-art","screen-share","screen-gallery","screen-settings"];
 function showScreen(id){
   SCREENS.forEach(function(s){ var el = $(s); if(el) el.classList.toggle("on", s === id); });
+  /* A prévia abre em TELA CHEIA (vídeo ocupando a tela toda, fundo preto,
+     bolinhas na lateral direita); ao sair dela, a tela cheia é removida. */
+  var sp = $("screen-preview");
+  if(sp) sp.classList.toggle("fullscreen", id === "screen-preview");
+  /* Câmera em tela cheia: ao entrar na tela da câmera ela abre sozinha; ao
+     sair, a prévia da moldura para (a câmera continua aberta para voltar
+     rápido, sem pedir permissão de novo). */
+  if(id === "screen-capture"){ if(!stream){ openCamera(); } else { startFrameOverlay(); } }
+  else { stopFrameOverlay(); }
   window.scrollTo(0, 0);
   if(id === "screen-gallery"){ renderVideos(); }
   if(id === "screen-share"){ updateShareDriveBox(); updateSbBox(); }
@@ -2840,14 +4214,14 @@ async function updateWelcome(){
   var ce = $("camEventName"); if(ce) ce.textContent = currentEventId ? name : (captureMode === "totem" ? "Totem — Foto" : "Captura 360");
 }
 var _openEvent = openEvent;
-openEvent = async function(id){ await _openEvent(id); updateWelcome(); };
+openEvent = async function(id){ await _openEvent(id); updateWelcome(); loadTotemCfg(); };
 var _loadEvents = loadEvents;
 loadEvents = async function(){ await _loadEvents(); updateWelcome(); };
 $("btnStart").addEventListener("click", function(){
   showScreen("screen-capture");
   /* Cabine em tela cheia: abre a câmera sozinha ao entrar, para a pessoa
      só precisar tocar no botão vermelho para gravar. */
-  if(!stream){ $("btnCamera").click(); }
+  if(!stream){ openCamera(); }
 });
 $("btnOpenGallery").addEventListener("click", function(){ showScreen("screen-gallery"); });
 $("btnSettingsTop").addEventListener("click", function(){ showScreen("screen-settings"); });
@@ -2860,8 +4234,13 @@ $("btnCloseConfig").addEventListener("click", closeConfigSheet);
 $("sheetBackdrop").addEventListener("click", closeConfigSheet);
 $("btnOpenGalleryCam").addEventListener("click", function(){ closeConfigSheet(); showScreen("screen-gallery"); });
 $("btnChangeEvent").addEventListener("click", function(){ showScreen("screen-settings"); });
-$("btnGoPreview").addEventListener("click", function(){ closeConfigSheet(); showScreen("screen-preview"); });
-$("btnRetake").addEventListener("click", function(){ showScreen("screen-capture"); if(!stream){ $("btnCamera").click(); } });
+$("btnGoPreview").addEventListener("click", function(){
+  closeConfigSheet();
+  if(finalBlob){ showScreen("screen-preview"); return; }
+  if(origBlob){ showScreen("screen-preview"); startAutoRender(); return; }
+  alert("Grave um vídeo primeiro.");
+});
+$("btnRetake").addEventListener("click", function(){ showScreen("screen-capture"); if(!stream){ openCamera(); } });
 $("btnConfirm").addEventListener("click", function(){
   if(finalBlob){ showScreen("screen-share"); }
   else { alert("Gere o vídeo final primeiro."); }
@@ -2870,6 +4249,7 @@ $("btnBackWelcome").addEventListener("click", function(){ closeConfigSheet(); sh
 $("btnBackCapture").addEventListener("click", function(){ showScreen("screen-capture"); });
 $("btnBackPreview").addEventListener("click", function(){ showScreen("screen-preview"); });
 $("btnBackGallery").addEventListener("click", function(){ showScreen("screen-welcome"); });
+loadTotemCfg();
 $("btnBackSettings").addEventListener("click", function(){ showScreen("screen-welcome"); });
 $("btnManageEvent").addEventListener("click", function(){ showScreen("screen-settings"); });
 $("btnGalleryEvent").addEventListener("click", function(){ showScreen("screen-gallery"); });

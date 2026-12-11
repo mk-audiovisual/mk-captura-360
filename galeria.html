@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<!-- Galeria por evento — MK Audiovisual (Captura 360)
+     Página pública, sem login: o cliente abre o link (ou o QR) e baixa os
+     vídeos do evento dele. Cada evento tem seu próprio link:
+     galeria.html?evento=<id do evento> — só aparecem os vídeos daquele
+     evento, nada de misturar eventos/clientes.
+     A lista vem da API pública do Storage (POST /storage/v1/object/list/
+     videos-360 com prefix do evento, chave pública anon — testada); se a
+     listagem falhar, usa o arquivo <evento>/galeria.json que o aplicativo
+     grava no bucket junto com os vídeos (é ele que traz o nome do evento).
+     Os vídeos ficam no ar por 5 dias a partir do envio. -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark">
+<title>Baixe aqui seus vídeos — MK Audiovisual</title>
+<style>
+:root{--gold:#d4af37;--gold2:#f0b429;--bg:#000;--card:#141414;--txt:#fff;--mut:#bbb;--line:#333;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{text-align:center;padding:26px 16px 8px}
+header .logo{font-size:15px;color:var(--gold);letter-spacing:3px;font-weight:800}
+header h1{font-size:24px;margin:10px 0 4px;color:var(--gold2)}
+header .ev{font-size:15px;color:var(--txt);margin:0}
+header .sub{font-size:13px;color:var(--mut);margin:8px 0 0;line-height:1.5}
+main{max-width:720px;margin:0 auto;padding:10px 14px 40px}
+.banner{border:1px solid var(--gold);border-radius:12px;background:#1a1503;padding:12px 14px;margin:14px 0;font-size:14px;line-height:1.5;text-align:center}
+.banner.warn{border-color:#b3232a;background:#220a0a}
+.search{width:100%;padding:13px;border-radius:10px;border:1px solid #555;background:#111;color:#fff;font-size:15px;margin:6px 0 4px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}
+@media (max-width:480px){.grid{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
+.card video,.card img{width:100%;border-radius:8px;background:#000;display:block}
+.card .nm{font-size:14px;font-weight:700;margin:8px 0 2px;word-break:break-word}
+.card .meta{font-size:12px;color:var(--mut);margin:0 0 8px;line-height:1.5}
+.tag{display:inline-block;background:#222;border:1px solid var(--gold);color:var(--gold);border-radius:20px;padding:3px 9px;font-size:11px;margin:2px 2px 2px 0}
+.tag.red{border-color:#b3232a;color:#ff8a8a}
+.btn{display:block;text-align:center;background:var(--gold);color:#000;border:0;border-radius:12px;padding:13px 10px;font-size:15px;font-weight:700;margin:6px 0 2px;cursor:pointer;text-decoration:none}
+.btn.sec{background:#222;color:#fff;border:1px solid var(--gold)}
+.mut{color:var(--mut);font-size:13px;line-height:1.5}
+.center{text-align:center;padding:30px 10px}
+.spin{width:34px;height:34px;border:3px solid #333;border-top-color:var(--gold);border-radius:50%;margin:14px auto;animation:sp 1s linear infinite}
+@keyframes sp{to{transform:rotate(360deg)}}
+footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
+/* Visualizador em tela cheia (segundo dispositivo): toca o vídeo clicado
+   ocupando a tela toda, com fechar + WhatsApp + Baixar. */
+#viewer{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
+#viewer.open{display:flex}
+#viewer video,#viewer img{flex:1;min-height:0;width:100%;object-fit:contain;background:#000}
+#viewer .v-top{display:flex;align-items:center;gap:10px}
+#viewer .v-name{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#viewer .v-close{background:rgba(255,255,255,.12);border:1px solid var(--gold);color:#fff;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer;flex:0 0 42px}
+#viewer .v-actions{display:flex;gap:10px;margin-top:12px}
+#viewer .v-actions .btn{flex:1;margin:0}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo">MK AUDIOVISUAL</div>
+  <h1>Baixe aqui seus vídeos</h1>
+  <p class="ev" id="evName">Carregando evento…</p>
+  <p class="sub" id="evMeta"></p>
+</header>
+<main>
+  <div class="banner" id="daysBanner" style="display:none"></div>
+  <input class="search" id="search" type="search" placeholder="🔍 Procurar vídeo pelo nome…" style="display:none">
+  <button class="btn" id="btnSlide" style="display:none">▶ Apresentação automática</button>
+  <p class="mut" id="liveNote" style="text-align:center;display:none">🔄 Galeria ao vivo — atualiza sozinha a cada 5 segundos.</p>
+  <div id="list"><div class="center"><div class="spin"></div><p class="mut">Buscando os vídeos do evento…</p></div></div>
+  <p class="mut" style="text-align:center">Os vídeos ficam no ar por 5 dias a partir do envio. Baixe logo para não perder. Dúvidas? Fale com a MK Audiovisual.</p>
+</main>
+<!-- Visualizador em tela cheia: abre ao clicar num vídeo/foto da lista.
+     A apresentação automática usa este mesmo visualizador, passando de
+     vídeo em vídeo em sequência (em loop) até parar. -->
+<div id="viewer" role="dialog" aria-label="Ver vídeo em tela cheia">
+  <div class="v-top"><span class="v-name" id="viewerName"></span><button class="v-close" id="viewerClose" aria-label="Fechar">✕</button></div>
+  <video id="viewerVideo" playsinline controls style="display:none"></video>
+  <img id="viewerImg" alt="" style="display:none">
+  <div class="v-actions">
+    <a class="btn" id="viewerWhats" target="_blank" rel="noopener">💬 WhatsApp</a>
+    <a class="btn sec" id="viewerDl" download>⬇ Baixar</a>
+  </div>
+</div>
+<!-- Desenvolvido por Claudinho Maceió -->
+<footer>Desenvolvido por <b>Claudinho Maceió</b></footer>
+<script>
+(function(){
+"use strict";
+var SB_URL = "https://pxgseazqbdsiqinrosio.supabase.co";
+var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+var BUCKET = "videos-360";
+var DIAS = 5;
+var MS_DIA = 86400000;
+var params = new URLSearchParams(location.search);
+var evento = params.get("evento") || "";
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function publicUrl(path){ return SB_URL + "/storage/v1/object/public/" + BUCKET + "/" + path.split("/").map(function(p){ return encodeURIComponent(p); }).join("/"); }
+function downloadUrl(path, name){ return publicUrl(path) + "?download=" + encodeURIComponent(name || path.split("/").pop()); }
+function diasRestantes(criadoEm){
+  var base = criadoEm ? Date.parse(criadoEm) : 0;
+  if(!base) return null;
+  return Math.ceil((base + DIAS * MS_DIA - Date.now()) / MS_DIA);
+}
+function fmtMB(bytes){ if(!bytes) return ""; return (bytes / 1048576).toFixed(1) + " MB"; }
+function fmtData(iso){ try{ var d = new Date(iso); return d.toLocaleDateString("pt-BR") + " " + d.toLocaleTimeString("pt-BR", {hour:"2-digit", minute:"2-digit"}); }catch(e){ return ""; } }
+function erro(msg){
+  $("evName").textContent = "Não consegui abrir a galeria";
+  $("list").innerHTML = '<div class="center"><p>' + esc(msg) + '</p><p class="mut">Confira se o link está completo ou peça o link da galeria de novo para a MK Audiovisual.</p></div>';
+}
+var todos = [];
+var visiveis = []; /* última lista mostrada na tela (com o filtro da busca) */
+function render(filtro){
+  var list = $("list");
+  var f = (filtro || "").trim().toLowerCase();
+  var vis = todos.filter(function(v){ return !f || (v.nome || "").toLowerCase().indexOf(f) !== -1 || (v.convidado || "").toLowerCase().indexOf(f) !== -1; });
+  if(!todos.length){
+    list.innerHTML = '<div class="center"><p>Nenhum vídeo neste evento ainda.</p><p class="mut">Os vídeos aparecem aqui sozinhos assim que subirem para o servidor — esta página atualiza sozinha a cada 5 segundos, sem precisar recarregar.</p></div>';
+    return;
+  }
+  if(!vis.length){
+    list.innerHTML = '<div class="center"><p>Nenhum vídeo com esse nome.</p><p class="mut">Tente outro nome ou limpe a busca.</p></div>';
+    return;
+  }
+  visiveis = vis;
+  var html = '<div class="grid">';
+  vis.forEach(function(v){
+    var isFoto = (v.tipo || "").indexOf("image/") === 0 || /\.jpe?g$|\.png$/i.test(v.nome || "");
+    var midia = isFoto
+      ? '<img src="' + esc(v.link) + '" alt="' + esc(v.nome) + '" loading="lazy">'
+      : '<video src="' + esc(v.link) + '" playsinline controls preload="metadata"></video>';
+    var dias = v.diasRestantes;
+    var tagDias = "";
+    if(dias === null || dias === undefined) tagDias = "";
+    else if(dias <= 0) tagDias = '<span class="tag red">⚠ expirado</span>';
+    else if(dias <= 1) tagDias = '<span class="tag red">⚠ expira ' + (dias === 1 ? "amanhã" : "hoje") + '</span>';
+    else tagDias = '<span class="tag">restam ' + dias + ' dia(s)</span>';
+    html += '<div class="card" data-idx="' + vis.indexOf(v) + '">' + midia +
+      '<p class="nm">' + esc(v.nome) + '</p>' +
+      '<p class="meta">' + esc(fmtData(v.criadoEm)) + (v.tamanho ? ' • ' + esc(fmtMB(v.tamanho)) : "") + (v.leve ? ' • versão leve' : "") + '</p>' +
+      '<p style="margin:0 0 4px">' + tagDias + (v.convidado ? '<span class="tag">👤 ' + esc(v.convidado) + '</span>' : "") + '</p>' +
+      '<a class="btn" href="' + esc(v.download) + '">⬇ Baixar ' + (isFoto ? "foto" : "vídeo") + '</a>' +
+      '<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent("Seu " + (isFoto ? "foto" : "vídeo") + " da Plataforma 360 — MK Audiovisual: " + v.download) + '">💬 WhatsApp</a>' +
+      '</div>';
+  });
+  html += '</div>';
+  list.innerHTML = html;
+}
+function mostrarBanner(){
+  var b = $("daysBanner");
+  if(!todos.length){ b.style.display = "none"; return; }
+  var min = null;
+  todos.forEach(function(v){ if(v.diasRestantes !== null && v.diasRestantes !== undefined && (min === null || v.diasRestantes < min)) min = v.diasRestantes; });
+  b.style.display = "block";
+  if(min === null){ b.textContent = "Os vídeos desta galeria ficam no ar por 5 dias a partir do envio. Baixe logo para não perder."; b.className = "banner"; return; }
+  if(min <= 0){ b.textContent = "⚠ Este link expirou — os vídeos já saíram do ar. Fale com a MK Audiovisual para gerar um link novo."; b.className = "banner warn"; return; }
+  if(min <= 1){ b.textContent = "⚠ Este link fica válido por mais 1 dia — baixe seus vídeos logo!"; b.className = "banner warn"; return; }
+  b.textContent = "Este link fica válido por mais " + min + " dias. Baixe seus vídeos antes do prazo.";
+  b.className = "banner";
+}
+function listarPorAPI(){
+  return fetch(SB_URL + "/storage/v1/object/list/" + BUCKET, {
+    method: "POST",
+    headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"},
+    body: JSON.stringify({prefix: evento + "/", limit: 200, offset: 0, sortBy: {column: "created_at", order: "asc"}})
+  }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+  .then(function(files){
+    var out = [];
+    (files || []).forEach(function(f){
+      if(!f || !f.name || f.name === "galeria.json") return; /* galeria.json não é vídeo */
+      var path = evento + "/" + f.name;
+      var criado = f.created_at || (f.metadata && f.metadata.lastModified) || "";
+      out.push({nome: f.name, caminho: path, link: publicUrl(path), download: downloadUrl(path, f.name),
+        criadoEm: criado, diasRestantes: diasRestantes(criado),
+        tamanho: (f.metadata && f.metadata.size) || 0, tipo: (f.metadata && f.metadata.mimetype) || "", leve: false, convidado: ""});
+    });
+    return out;
+  });
+}
+function lerGaleriaJson(){
+  return fetch(publicUrl(evento + "/galeria.json"), {cache: "no-store"})
+    .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+    .then(function(j){
+      var nome = j && j.nome ? j.nome : "";
+      var vids = (j && j.videos) || [];
+      var out = vids.map(function(v){
+        return {nome: v.nome, caminho: v.caminho, link: v.link || publicUrl(v.caminho), download: v.download || downloadUrl(v.caminho, v.nome),
+          criadoEm: v.criadoEm || "", diasRestantes: (v.diasRestantes !== undefined ? v.diasRestantes : diasRestantes(v.criadoEm)),
+          tamanho: v.tamanho || 0, tipo: /\.jpe?g$|\.png$/i.test(v.nome || "") ? "image/jpeg" : "video/mp4",
+          leve: !!v.leve, convidado: v.convidado || ""};
+      });
+      return {nome: nome, cliente: (j && j.cliente) || "", data: (j && j.data) || "", videos: out};
+    });
+}
+function buscarDados(){
+  /* A listagem da API é a fonte principal; o galeria.json é a reserva e é
+     ele que traz o nome do evento para o título. */
+  var pApi = listarPorAPI().catch(function(){ return null; });
+  var pJson = lerGaleriaJson().catch(function(){ return null; });
+  return Promise.all([pApi, pJson]);
+}
+function chaveLista(lista){
+  return (lista || []).map(function(v){ return (v.caminho || "") + "|" + (v.tamanho || 0) + "|" + (v.criadoEm || ""); }).sort().join(";");
+}
+var listaChave = "";
+/* Aplica o resultado da busca e diz se a lista MUDOU (vídeo novo ou
+   removido). O título, o contador e o banner atualizam sempre; a grade só
+   é redesenhada quando muda — e nunca no meio de um vídeo tocando. */
+function aplicarResultado(res){
+  var porApi = res[0], porJson = res[1];
+  if(porApi && porApi.length){
+    todos = porApi;
+    /* Nome do evento, quando o JSON existir: */
+    if(porJson && porJson.nome){
+      todos.forEach(function(v){
+        var jv = null;
+        for(var i=0;i<porJson.videos.length;i++){ if(porJson.videos[i].caminho === v.caminho){ jv = porJson.videos[i]; break; } }
+        if(jv){ v.convidado = jv.convidado || v.convidado; v.leve = jv.leve; v.tamanho = v.tamanho || jv.tamanho; }
+      });
+    }
+  } else if(porJson && porJson.videos.length){
+    todos = porJson.videos;
+  } else {
+    todos = [];
+  }
+  var nomeEv = (porJson && porJson.nome) || "";
+  $("evName").textContent = nomeEv ? "Evento: " + nomeEv : "Evento MK Audiovisual";
+  var meta = [];
+  if(porJson && porJson.cliente) meta.push("Cliente: " + porJson.cliente);
+  if(porJson && porJson.data) meta.push("Data: " + porJson.data.split("-").reverse().join("/"));
+  meta.push(todos.length ? todos.length + (todos.length === 1 ? " vídeo" : " vídeos") : "Nenhum vídeo enviado ainda");
+  $("evMeta").textContent = meta.join("  •  ");
+  mostrarBanner();
+  $("btnSlide").style.display = todos.length ? "" : "none";
+  var novaChave = chaveLista(todos);
+  var mudou = novaChave !== listaChave;
+  return mudou; /* a chave só avança quando a grade é redesenhada (ver main/atualizarGaleria) */
+}
+/* ============ GALERIA AO VIVO (segundo dispositivo) ============
+   A página busca a lista de vídeos do banco a cada 5 segundos, sem
+   recarregar: vídeo novo aparece sozinho na lista. Sem duplicar (a grade
+   só é redesenhada quando a lista muda) e sem interromper um vídeo que
+   esteja tocando, o visualizador em tela cheia ou a apresentação. */
+var atualizando = false;
+function algumVideoTocando(){
+  var vs = document.querySelectorAll("#list video");
+  for(var i=0;i<vs.length;i++){ if(!vs[i].paused && !vs[i].ended) return true; }
+  return false;
+}
+function atualizarGaleria(){
+  if(atualizando) return;
+  atualizando = true;
+  buscarDados().then(function(res){
+    var mudou = aplicarResultado(res);
+    if(mudou && !algumVideoTocando() && !$("viewer").classList.contains("open") && !slideshowOn){
+      render($("search").value);
+      listaChave = chaveLista(todos);
+    }
+    var ln = $("liveNote");
+    if(ln){ ln.style.display = ""; ln.textContent = "🔄 Ao vivo — atualiza sozinha a cada 5 segundos • última atualização " + new Date().toLocaleTimeString("pt-BR"); }
+  }).catch(function(){ /* sem internet nesta volta: tenta de novo em 5 s */ })
+  .then(function(){ atualizando = false; });
+}
+/* ============ VISUALIZADOR EM TELA CHEIA + APRESENTAÇÃO ============
+   Clicar num vídeo/foto abre ele em tela cheia (neste mesmo aparelho,
+   outro celular, tablet ou TV), com WhatsApp e Baixar. A apresentação
+   automática roda todos os vídeos em sequência em tela cheia (ao terminar
+   um, passa para o próximo; repete em loop) até tocar em Parar. */
+var slideshowOn = false, slideTimer = null, slideIdx = 0;
+function ehFoto(v){ return (v.tipo || "").indexOf("image/") === 0 || /\.jpe?g$|\.png$/i.test(v.nome || ""); }
+function abrirViewer(v){
+  if(!v) return;
+  var foto = ehFoto(v);
+  $("viewerName").textContent = v.nome || "";
+  var vv = $("viewerVideo"), vi = $("viewerImg");
+  if(foto){
+    vv.pause(); vv.removeAttribute("src"); vv.style.display = "none";
+    vi.src = v.link; vi.style.display = "";
+  } else {
+    vi.removeAttribute("src"); vi.style.display = "none";
+    vv.src = v.link; vv.style.display = "";
+    try{ var _pr = vv.play(); if(_pr && _pr.catch) _pr.catch(function(){}); }catch(e){}
+  }
+  var waTxt = "Seu " + (foto ? "foto" : "vídeo") + " da Plataforma 360 — MK Audiovisual: " + v.download;
+  $("viewerWhats").href = "https://wa.me/?text=" + encodeURIComponent(waTxt);
+  var dl = $("viewerDl"); dl.href = v.download; dl.setAttribute("download", v.nome || "");
+  $("viewer").classList.add("open");
+}
+function fecharViewer(){
+  slideshowParar();
+  var vv = $("viewerVideo");
+  try{ vv.pause(); }catch(e){}
+  vv.removeAttribute("src"); vv.style.display = "none";
+  var vi = $("viewerImg"); vi.removeAttribute("src"); vi.style.display = "none";
+  $("viewer").classList.remove("open");
+}
+function slideMostrar(i){
+  if(!slideshowOn) return;
+  var lista = visiveis.length ? visiveis : todos;
+  if(!lista.length){ slideshowParar(); return; }
+  slideIdx = ((i % lista.length) + lista.length) % lista.length;
+  var v = lista[slideIdx];
+  abrirViewer(v);
+  if(slideTimer){ clearTimeout(slideTimer); slideTimer = null; }
+  if(ehFoto(v)){ slideTimer = setTimeout(function(){ slideMostrar(slideIdx + 1); }, 5000); }
+}
+function slideshowIniciar(){
+  var lista = visiveis.length ? visiveis : todos;
+  if(!lista.length) return;
+  slideshowOn = true;
+  $("btnSlide").textContent = "⏸ Parar apresentação";
+  slideMostrar(0);
+}
+function slideshowParar(){
+  if(slideTimer){ clearTimeout(slideTimer); slideTimer = null; }
+  if(!slideshowOn) return;
+  slideshowOn = false;
+  $("btnSlide").textContent = "▶ Apresentação automática";
+}
+$("viewerClose").addEventListener("click", fecharViewer);
+$("viewerVideo").addEventListener("ended", function(){ if(slideshowOn) slideMostrar(slideIdx + 1); });
+$("btnSlide").addEventListener("click", function(){
+  if(slideshowOn){ slideshowParar(); fecharViewer(); }
+  else { slideshowIniciar(); }
+});
+document.addEventListener("keydown", function(e){ if(e.key === "Escape" && $("viewer").classList.contains("open")) fecharViewer(); });
+/* Clique num vídeo/foto da grade abre o visualizador; clique nos botões
+   (Baixar / WhatsApp) continua fazendo só a ação do botão. */
+$("list").addEventListener("click", function(e){
+  if(e.target.closest("a.btn")) return;
+  var midia = e.target.closest("video,img");
+  if(!midia) return;
+  var card = midia.closest(".card");
+  if(!card) return;
+  var idx = parseInt(card.getAttribute("data-idx"), 10);
+  var lista = visiveis.length ? visiveis : todos;
+  if(!isNaN(idx) && lista[idx]){ slideshowParar(); abrirViewer(lista[idx]); }
+});
+function main(){
+  if(!evento || !/^[A-Za-z0-9_-]+$/.test(evento)){
+    erro("Link inválido — faltou o código do evento.");
+    return;
+  }
+  buscarDados().then(function(res){
+    aplicarResultado(res);
+    $("search").style.display = "";
+    $("liveNote").style.display = "";
+    render("");
+    listaChave = chaveLista(todos);
+    /* Atualização automática a cada 5 segundos + ao voltar para a aba. */
+    setInterval(atualizarGaleria, 5000);
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) atualizarGaleria(); });
+  }).catch(function(){
+    erro("Sem internet ou erro ao buscar os vídeos. Verifique a internet e atualize a página.");
+  });
+}
+$("search").addEventListener("input", function(){ render(this.value); });
+main();
+})();
+</script>
+</body>
+</html>

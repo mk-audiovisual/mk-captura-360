@@ -1,5 +1,5 @@
 /* MK Captura 360 — Service Worker
-   Versão final: mk-captura-360-v11 (validação offline, 2026-12-10)
+   Versão final: mk-captura-360-v12 (validação offline, 2026-12-10)
    SUBIR A VERSÃO DO CACHE (v11 -> v12, v13...) toda vez que o index.html
    mudar, senão o celular continua abrindo a versão velha em cache.
    Ao publicar: renomear este arquivo para sw.js (substituir o v10).
@@ -17,10 +17,8 @@
    Lista FILES: se o novo layout ou o Spotify trouxerem arquivo LOCAL novo
    (ex.: spotify.js, css novo, ícone novo), ACRESCENTAR o nome aqui e subir
    a versão do cache. SDK do Spotify via CDN NÃO entra aqui (precisa de
-   internet mesmo; o app avisa quando estiver offline). O JSZip via CDN
-   NÃO entra aqui — e será removido do index.html por outro trabalhador.
-*/
-var CACHE = "mk-captura-360-v11";
+   internet mesmo; o app avisa quando estiver offline).*/
+var CACHE = "mk-captura-360-v12";
 var FILES = [
   "./",
   "index.html",
@@ -29,7 +27,8 @@ var FILES = [
   "icon-192.png",
   "icon-512.png",
   "icon-maskable-512.png",
-  "icon-180.png"
+  "icon-180.png",
+  "./galeria.html"
 ];
 
 self.addEventListener("install", function (e) {
