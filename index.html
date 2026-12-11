@@ -683,7 +683,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v45";
+window.MK360_VERSION = "v46";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -1397,7 +1397,7 @@ function hasFx(n){ return fxList.indexOf(n) >= 0; }
    quadro a cada 80ms com o video pausado (congelava entre buscas) e a
    ordem de quadros repetia o quadro da fronteira entre trechos. */
 var FX_ORDEM = ["reverse", "boomerang", "slow", "fast", "rampa"];
-var FX_NOME = {reverse:"Reverso (volta todo o loop)", boomerang:"Boomerang", slow:"Câmera lenta", fast:"Acelerar", rampa:"Rampa de velocidade"};
+var FX_NOME = {reverse:"Reverso (vai e volta ~3s)", boomerang:"Boomerang", slow:"Câmera lenta", fast:"Acelerar", rampa:"Rampa de velocidade"};
 function fxSelecionados(lista){
   var l = lista || fxList;
   return FX_ORDEM.filter(function(n){ return l.indexOf(n) >= 0; });
@@ -1411,6 +1411,14 @@ function fxTetoSegundos(){
   return Math.max(3, teto);
 }
 function fxTimeline(dur, lista, teto){
+  /* v46 (evento ao vivo): velocidade NORMAL de verdade como base, do
+     jeito que gravou. Efeito so num trecho curto e volta ao normal:
+     lenta 1-2s em 0,5x, acelerar 1-2s em 2x, reverso vai e volta em
+     ~3s, boomerang curto, normal entre efeitos e no comeco/final.
+     SEM compressao global: a v44 comprimia a sequencia pra caber em
+     15s e o video inteiro ficava rapido. A duracao final pode passar
+     um pouco dos 15s — o importante e o normal ser normal.
+     O parametro teto e ignorado (compatibilidade). */
   dur = Math.max(0.1, dur || 0);
   var fx = fxSelecionados(lista), segs = [];
   function add(kind, a, b, rate){
@@ -1422,56 +1430,54 @@ function fxTimeline(dur, lista, teto){
   if(!fx.length){
     add("normal", 0, dur, 1);
   } else {
-    var muitos = fx.length >= 3;
-    /* Primeiro giro normal. Com reverso, o giro normal vai ate o fim:
-       assim o reverso entra colado, voltando o loop inteiro sem corte
-       nem pause. Sem reverso, o comeco normal e so o primeiro trecho. */
-    var intro = fx.indexOf("reverse") >= 0 ? dur : dur * (muitos ? 0.25 : 0.28);
-    var ponte = dur * (muitos ? 0.06 : 0.08);      /* normal entre efeitos */
-    add("normal", 0, intro, 1);
-    var pos = intro;
+    var intro = Math.min(dur * 0.30, Math.max(1.2, dur * 0.18)); /* primeiro giro normal */
+    if(fx.indexOf("reverse") >= 0) intro = Math.max(intro, Math.min(1.6, dur * 0.35));
+    var outro = Math.min(dur * 0.25, Math.max(0.8, dur * 0.15));  /* final normal */
+    /* Trecho de cada efeito (segundos de gravacao que ele ocupa).
+       Reverso/boomerang sao replay: nao consomem gravacao nova. */
+    var trecho = {
+      slow:  Math.min(0.85, Math.max(0.5, dur * 0.06)),  /* 0,5x -> 1 a 1,7s na tela */
+      fast:  Math.min(3.0,  Math.max(1.2, dur * 0.20)),  /* 2x   -> 0,6 a 1,5s na tela */
+      rampa: Math.min(1.8,  Math.max(0.8, dur * 0.12))
+    };
+    var gap = 0.7; /* normal entre um efeito e outro */
+    var consome = gap * Math.max(0, fx.length - 1);
+    fx.forEach(function(n){ if(trecho[n]) consome += trecho[n]; });
+    var disponivel = Math.max(0.2, dur - intro - outro);
+    if(consome > disponivel){
+      /* Video curto com muito efeito: encolhe so os trechos/intervalos,
+         NUNCA a velocidade normal (rates ficam os mesmos). */
+      var escala = disponivel / consome;
+      gap *= escala;
+      Object.keys(trecho).forEach(function(k){ trecho[k] *= escala; });
+      consome = disponivel;
+    }
+    var pos = intro + Math.max(0, (disponivel - consome) / 2); /* efeitos no meio */
+    add("normal", 0, pos, 1);
     fx.forEach(function(nome, i){
-      if(i > 0){ var fimPonte = Math.min(dur, pos + ponte); add("normal", pos, fimPonte, 1); pos = fimPonte; if(pos >= dur - 0.02 * dur) pos = 0.05 * dur; }
+      if(i > 0){ add("normal", pos, pos + gap, 1); pos += gap; }
       if(nome === "reverse"){
-        add("reverse", dur, 0, -1);               /* volta todo o loop */
-        pos = 0;
+        var wr = Math.min(1.5, dur * 0.30);        /* volta 1,5s e retorna: ~3s */
+        add("reverse", pos, pos - wr, -1);
+        add("reverse", pos - wr, pos, 1);
       } else if(nome === "boomerang"){
-        var lb = dur * (muitos ? 0.20 : 0.30), ib = Math.min(pos, dur - lb);
-        add("boomerang", ib, ib + lb, 1); add("boomerang", ib + lb, ib, -1);
-        pos = ib;
+        var wb = Math.min(0.8, dur * 0.16);        /* vai e volta curto: ~1,6s */
+        add("boomerang", pos, pos - wb, -1);
+        add("boomerang", pos - wb, pos, 1);
       } else if(nome === "slow"){
-        var ls = dur * (muitos ? 0.14 : 0.20), is2 = Math.min(pos, dur - ls);
-        add("slow", is2, is2 + ls, 0.5);           /* um pouquinho lento */
-        pos = is2 + ls;
+        add("slow", pos, pos + trecho.slow, 0.5); pos += trecho.slow;
       } else if(nome === "fast"){
-        var lf = dur * (muitos ? 0.18 : (fx.length === 2 ? 0.24 : 0.30)), if2 = Math.min(pos, dur - lf);
-        add("fast", if2, if2 + lf, 2);             /* um pouquinho rapido */
-        pos = if2 + lf;
+        add("fast", pos, pos + trecho.fast, 2); pos += trecho.fast;
       } else if(nome === "rampa"){
-        var lr = dur * (muitos ? 0.18 : 0.24), ir = Math.min(pos, dur - lr), N = 16;
-        for(var k = 0; k < N; k++){ var u = (k + 0.5) / N; add("rampa", ir + lr * k / N, ir + lr * (k + 1) / N, 0.5 + 0.5 * Math.sin(Math.PI * u)); }
-        pos = ir + lr;
+        var lr = trecho.rampa, N = 16;
+        for(var k = 0; k < N; k++){ var u = (k + 0.5) / N; add("rampa", pos + lr * k / N, pos + lr * (k + 1) / N, 0.5 + 0.5 * Math.sin(Math.PI * u)); }
+        pos += lr;
       }
     });
-    /* Final sempre normal: com reverso/boomerang fecha num trecho normal;
-       so com velocidade, segue normal ate o fim da gravacao. */
-    var repete = fx.indexOf("reverse") >= 0 || fx.indexOf("boomerang") >= 0;
-    var fimFinal = repete ? Math.min(dur, pos + dur * 0.35) : dur;
-    add("normal", pos, fimFinal, 1);
-    if(!segs.length || segs[segs.length - 1].kind !== "normal") add("normal", Math.max(0, dur * 0.8), dur, 1);
+    add("normal", pos, dur, 1); /* final sempre normal, ate o fim da gravacao */
   }
   var total = 0;
   segs.forEach(function(sg){ total += sg.out; });
-  /* Teto: com tudo selecionado (ou reverso em video de 15s) a sequencia
-     comprime proporcionalmente pra caber no teto — cada trecho encolhe
-     igual, o reverso continua voltando o loop inteiro (so mais rapido
-     no trecho dele) e ninguem estica alem de 15s. */
-  var limite = (teto && teto > 0) ? teto : fxTetoSegundos();
-  if(total > limite){
-    var escala = limite / total;
-    segs.forEach(function(sg){ sg.out *= escala; sg.rate = (sg.b - sg.a) / sg.out; });
-    total = limite;
-  }
   return {segs:segs, total:total, dur:dur, fx:fx};
 }
 function fxTimelineAt(el, dur, lista, teto){
@@ -1731,7 +1737,10 @@ var _frameStaticCache={key:"",canvas:null};
 function drawFrame(ctx, W, H, elapsed){
   /* v41: brilhozinhos valem mesmo sem moldura (antes o retorno acima
      matava o efeito quando a moldura estava desligada). */
-  if(!$("chkFrame").checked){ drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280))); return; }
+  /* v46: arte do projeto (customFrameImg) SEMPRE entra no video final,
+     mesmo se o interruptor da moldura do tema estiver desligado — a
+     previa mostrava a arte e o arquivo do cliente ia sem moldura. */
+  if(!$("chkFrame").checked && !customFrameImg){ drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280))); return; }
   var key=W+"x"+H+"|"+arteAjusteChave()+"|"+(customFrameImg?("png"+customFrameImg.naturalWidth+"x"+customFrameImg.naturalHeight+"|"+customFrameImg.src.length+"|"+customFrameImg.src.slice(-48)):$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
   if(_frameStaticCache.key!==key || !_frameStaticCache.canvas){
     var c=document.createElement("canvas"); c.width=W; c.height=H;
@@ -2280,7 +2289,7 @@ function showRawPreview(){
     v.preload = "auto"; v.playbackRate = 1;
   }
   startPreviewFrame();
-  setPreviewBubbles(true); /* v35: compartilhar/AirDrop/WhatsApp liberados ja com o video cru, sem esperar o final */
+  setPreviewBubbles(false); /* v46: bolinhas so com o final COM MOLDURA pronto — antes liberava com o cru e o WhatsApp ia sem moldura */
   syncPreviewFrameBox();
   if(window.requestAnimationFrame){ requestAnimationFrame(function(){ syncPreviewFrameBox(); }); }
   var bd = $("processingBadge");
@@ -3668,11 +3677,12 @@ function buildEffectOrder(imgs, fxArr, scope, fps){
   if(!n) return [];
   var lista = (fxArr || []).filter(function(x){ return x !== "gif"; });
   if(!fxSelecionados(lista).length) return imgs.slice();
-  var tl = fxTimeline(n, lista, fxTetoSegundos() * (fps || 12)); /* teto de 15s em quadros */
-  var totalFrames = Math.max(1, Math.round(tl.total)), out = [];
+  var _fps = fps || 12, _durS = n / _fps; /* v46: linha do tempo em segundos */
+  var tl = fxTimeline(_durS, lista);
+  var totalFrames = Math.max(1, Math.round(tl.total * _fps)), out = [];
   for(var i = 0; i < totalFrames; i++){
-    var info = fxTimelineAt(Math.min(i, tl.total - 0.001), n, lista, fxTetoSegundos() * (fps || 12));
-    var idx = Math.max(0, Math.min(n - 1, Math.floor(info.src)));
+    var info = fxTimelineAt(Math.min(i / _fps, tl.total - 0.001), _durS, lista);
+    var idx = Math.max(0, Math.min(n - 1, Math.floor(info.src * _fps)));
     out.push(imgs[idx]);
   }
   return out;
@@ -7029,13 +7039,15 @@ function tick(){
   var temCru = !!(typeof origBlob !== "undefined" && origBlob);
   if(!on || (!pronto() && !temCru)){ bar.style.display = "none"; return; }
   if(!pronto()){
-    /* v35: gerando o final — bolinhas livres com o cru, barrinha mostra o render */
-    ["btnSharePrev","btnWhatsPrev","btnQRPrev"].forEach(function(id){ var b = $(id); if(b && b.disabled) b.disabled = false; });
+    /* v46: gerando o final — WhatsApp/AirDrop TRAVADOS ate o final com
+       moldura ficar pronto (nunca mandar o cru sem moldura). */
+    ["btnSharePrev","btnWhatsPrev"].forEach(function(id){ var b = $(id); if(b) b.disabled = true; });
+    var bq = $("btnQRPrev"); if(bq) bq.disabled = false;
     var q0 = $("btnQRPrev"); if(q0){ q0.classList.add("mk33-wait"); q0.classList.remove("mk33-ready"); var t0 = q0.querySelector(".b-txt"); if(t0 && t0.textContent !== "QR gerando…") t0.textContent = "QR gerando…"; }
     var pb = $("progBar"), pctR = pb ? (parseInt(pb.style.width, 10) || 0) : 0;
     var txtR = $("mk33Txt"), fillR = $("mk33Fill");
     bar.style.display = "block"; bar.classList.remove("done");
-    var msgR = "🎬 Gerando o vídeo final… " + pctR + "% (compartilhar já está liberado)";
+    var msgR = "🎬 Gerando o vídeo final com moldura… " + pctR + "% — o envio libera quando ficar pronto";
     if(txtR.textContent !== msgR) txtR.textContent = msgR;
     if(fillR.style.width !== pctR + "%") fillR.style.width = pctR + "%";
     return;
@@ -7082,8 +7094,14 @@ window.addEventListener("offline", tick);
 /* Compartilhar o ARQUIVO do aparelho, direto no toque (sem await antes do
    navigator.share, para nao perder o gesto no iPhone/Android). */
 function compartilharArquivo(){
-  var blobEnvio = pronto() ? finalBlob : ((typeof origBlob !== "undefined" && origBlob) ? origBlob : null); /* v35: sem final ainda, vai o cru do aparelho */
-  if(!blobEnvio) return;
+  /* v46: o arquivo do cliente e SEMPRE o final (moldura, musica e
+     efeitos). Sem final pronto, avisa e nao manda nada — o cru sem
+     moldura nunca sai daqui. */
+  if(!pronto()){
+    alert("O vídeo final com a moldura ainda está gerando. Espera ficar pronto pra enviar — assim não vai sem moldura.");
+    return;
+  }
+  var blobEnvio = finalBlob;
   try{ if(typeof markPreviewShared === "function") markPreviewShared(); }catch(e){}
   var gif = blobEnvio.type === "image/gif";
   var foto = typeof isPhotoBlob === "function" && isPhotoBlob(blobEnvio) && !gif;
@@ -7113,8 +7131,8 @@ function mostrarQrPreview(){
   if(!subiu()){
     title.textContent = offline() ? "QR em espera (sem internet)" : "QR subindo…";
     note.textContent = offline()
-      ? "Sem internet agora: o vídeo está guardado no aparelho e o envio está em espera. Quando a internet voltar, ele sobe sozinho em segundo plano e esta bolinha acende. Enquanto isso, manda pelo AirDrop ou WhatsApp — já está liberado."
-      : "O vídeo ainda está subindo para o servidor. Assim que terminar, esta bolinha acende e o QR aparece aqui. Enquanto isso, AirDrop e WhatsApp já estão liberados.";
+      ? "Sem internet agora: o vídeo está guardado no aparelho e o envio está em espera. Quando a internet voltar, ele sobe sozinho em segundo plano e esta bolinha acende. Assim que o vídeo final com moldura ficar pronto, o envio libera."
+      : "O vídeo ainda está subindo para o servidor. Assim que terminar, esta bolinha acende e o QR aparece aqui. Assim que o vídeo final com moldura ficar pronto, o envio libera.";
     qr.classList.add("open");
     return;
   }
