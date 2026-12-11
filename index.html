@@ -785,7 +785,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <b>🎵 Música de fundo (prévia de 30 segundos)</b>
 <div class="music-tabs">
 <button class="music-tab on" id="btnMusicTabSp" type="button">🎵 Spotify</button>
-<button class="music-tab" id="btnMusicTabIt" type="button">🔥 Músicas do momento</button>
+<button class="music-tab" id="btnMusicTabIt" type="button">🔥 Tops do TikTok / do momento</button>
 </div>
 <div id="musicPaneSp">
 <p class="mut" id="spStatus">Para usar o Spotify, cole o Client ID nas Configurações.</p>
@@ -807,7 +807,27 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <p class="mut">Também é só a prévia de 30 segundos — não dá para gravar a música inteira. A busca precisa de internet; a música já escolhida continua entrando no vídeo final sem internet.</p>
 </div>
 <div id="spChosen" style="margin-top:8px"></div>
-<p class="mut">O Spotify e as Músicas do momento só deixam gravar o trechinho de 30 segundos da prévia da música. Se o vídeo for mais longo que 30 segundos, a música termina e o vídeo continua sem ela. Não dá para gravar a música inteira nem escolher um trecho qualquer da música.</p>
+<div id="musicStartBox" style="display:none;margin-top:10px;border:1px solid #d4af37;border-radius:12px;padding:10px">
+<b>🎯 Onde a música começa</b>
+<p class="mut" id="musicStartLabel">Começa em 0:00 — arraste até o refrão.</p>
+<input type="range" id="musicStartRange" min="0" max="29" step="1" value="0" style="width:100%">
+<div style="display:flex;gap:8px;margin-top:6px">
+<button class="btn sec" id="btnMusicStartMenos" type="button">−5s</button>
+<button class="btn sec" id="btnMusicStartPlay" type="button">▶ Ouvir desse ponto</button>
+<button class="btn sec" id="btnMusicStartMais" type="button">+5s</button>
+<button class="btn sec" id="btnMusicStartZero" type="button">↺ Do começo</button>
+</div>
+<p class="mut">O vídeo final usa a música a partir desse ponto. Na prévia de 30 segundos dá para escolher dentro desses 30s; mandando o arquivo da música inteira do aparelho, dá para puxar até qualquer ponto, tipo o refrão.</p>
+</div>
+<div style="margin-top:10px">
+<b>🔎 Ouvir no YouTube / TikTok</b>
+<p class="mut">Abre a busca lá fora só para você ouvir e escolher a música. O aplicativo não baixa o áudio do YouTube nem do TikTok — para a música entrar no vídeo, escolha ela aqui na busca acima ou mande o arquivo da música do aparelho.</p>
+<div style="display:flex;gap:8px">
+<button class="btn sec" id="btnMusicYouTube" type="button">▶ Buscar no YouTube</button>
+<button class="btn sec" id="btnMusicTikTok" type="button">🎵 Buscar no TikTok</button>
+</div>
+</div>
+<p class="mut">O Spotify e as Músicas do momento só deixam gravar o trechinho de 30 segundos da prévia da música. Se o vídeo for mais longo que 30 segundos, a música termina e o vídeo continua sem ela. Não dá para gravar a música inteira, mas dá para escolher onde ela começa dentro da prévia (arraste até o refrão no controle abaixo). Com o arquivo da música inteira do aparelho, dá para começar em qualquer ponto.</p>
 </div>
 </div>
 </div>
@@ -1927,10 +1947,10 @@ function startPreviewMusic(){
   if(!previewVisivel()) return; /* fora da previa, musica nao comeca */
   setMusicAudivel(true);
   try{
-    musicEl.loop = true; /* a prévia de 30 s repete junto com o vídeo */
+    musicEl.loop = false; /* v42: repete voltando pro ponto de inicio, nao pro zero */
     try{ musicEl.volume = 1; }catch(e){} /* volume normal (o aquecimento usa volume 0) */
     musicUnlockAudio();
-    if(musicEl.paused){ try{ musicEl.currentTime = 0; }catch(e){} }
+    if(musicEl.paused){ try{ musicEl.currentTime = musicStartSec || 0; }catch(e){} }
     var p = musicEl.play();
     if(p && p.catch) p.catch(function(){});
     previewMusicOn = true;
@@ -2110,12 +2130,14 @@ function setMusicFile(f){
   clearMusicTrack(false);
   if(!f){ musicBlob = null; musicURL = null; musicEl = null; $("musicInfo").textContent = "Nenhuma música escolhida."; $("musicNameCap").textContent = "Sem música — o vídeo final sai sem áudio de fundo."; var _ms=$("musicNameSheet"); if(_ms) _ms.textContent = "Sem música — o vídeo final sai sem áudio de fundo."; return; }
   musicBlob = f;
+  musicStartSec = 0; /* v42: arquivo novo comeca do zero; arraste ate o refrao */
   if(musicURL) URL.revokeObjectURL(musicURL);
   musicURL = URL.createObjectURL(f);
-  musicEl = new Audio(musicURL); musicEl.loop = true; musicEl.preload = "auto";
+  musicEl = new Audio(musicURL); musicEl.loop = false; musicEl.preload = "auto"; /* v42: loop volta pro ponto de inicio */
   musicUnlockAudio(); /* gesto (escolha do arquivo): destrava o AudioContext para o render */
   $("musicInfo").textContent = "Música escolhida: " + f.name + ". Ela será misturada no vídeo final quando o navegador permitir.";
   $("musicNameCap").textContent = "🎵 Música: " + f.name + " — vai entrar no vídeo final."; var _ms2=$("musicNameSheet"); if(_ms2) _ms2.textContent = "🎵 Música: " + f.name + " — vai entrar no vídeo final.";
+  try{ musicStartUI(); }catch(e){} /* v42 */
 }
 $("musicFileCap").addEventListener("change", function(){ setMusicFile(this.files && this.files[0]); });
 $("btnMusicCap").addEventListener("click", function(){ $("musicFileCap").click(); });
@@ -2150,6 +2172,7 @@ var SPOTIFY_CLIENT_KEY = "mk360_spotify_client_id";
    artist, cover, preview_url}. O nome antigo da variável era spotifyTrack;
    virou chosenTrack porque agora vale para as duas fontes. */
 var chosenTrack = null;
+var musicStartSec = 0; /* v42: ponto de inicio da musica (refrao), salvo no projeto */
 /* Último motivo de falha do token, para a mensagem certa na tela:
    "sem-token" (nunca entrou), "expirado" (o login expirou e o refresh
    falhou), "client-id-invalido" (o Client ID está errado). */
@@ -2455,7 +2478,8 @@ function setMusicTrack(track, opts){
     alert("Essa música não tem prévia para gravar, escolha outra.");
     return;
   }
-  chosenTrack = {source: track.source || "spotify", id: track.id, name: track.name, artist: track.artist, cover: track.cover || "", preview_url: track.preview_url};
+  chosenTrack = {source: track.source || "spotify", id: track.id, name: track.name, artist: track.artist, cover: track.cover || "", preview_url: track.preview_url, startAt: Math.max(0, parseFloat(track.startAt) || 0)};
+  musicStartSec = chosenTrack.startAt; /* v42 */
   if(musicURL){ try{ URL.revokeObjectURL(musicURL); }catch(e){} }
   musicBlob = null; musicURL = null;
   if(musicBlobURL){ try{ URL.revokeObjectURL(musicBlobURL); }catch(e){} }
@@ -2474,6 +2498,7 @@ function setMusicTrack(track, opts){
      em silêncio: musicFetchFailed avisa em português na tela. */
   musicBlobPending = musicFetchTrackBlob(chosenTrack.preview_url, ++musicFetchSeq);
   spUpdateChosenUI();
+  try{ musicStartUI(); }catch(e){} /* v42 */
   musicUnlockAudio(); /* gesto (toque na música): cria/retoma o AudioContext aqui, não só no render */
   if(!opts.skipSave) spSaveTrackToEvent();
 }
@@ -2531,7 +2556,7 @@ function musicWarmupInGesture(){
     var v0 = musicEl.volume;
     musicEl.volume = 0;
     var p = musicEl.play();
-    var done = function(){ try{ musicEl.pause(); musicEl.currentTime = 0; musicEl.volume = v0; }catch(e){} };
+    var done = function(){ try{ musicEl.pause(); musicEl.currentTime = musicStartSec || 0; musicEl.volume = v0; }catch(e){} };
     if(p && p.then){ p.then(done, function(){ try{ musicEl.volume = v0; }catch(e){} }); }
     else { done(); }
   }catch(e){}
@@ -2560,7 +2585,7 @@ async function ensureMusicPlaying(){
   for(var attempt = 0; attempt < 2; attempt++){
     try{
       musicUnlockAudio();
-      try{ musicEl.pause(); musicEl.loop=false; musicEl.currentTime = 0; }catch(e){} await musicEl.play();
+      try{ musicEl.pause(); musicEl.loop=false; musicEl.currentTime = musicStartSec || 0; }catch(e){} await musicEl.play(); /* v42 */
       await new Promise(function(r){ setTimeout(r, 150); });
       if(!musicEl.paused && (!musicAC || musicAC.state === "running")){ musicOkForRender = true; return {ok:true}; }
       if(musicAC && musicAC.state === "suspended"){
@@ -2571,7 +2596,7 @@ async function ensureMusicPlaying(){
     }catch(e){ /* play() bloqueado (iPhone fora de gesto): tenta de novo */ }
     if(attempt === 0){
       await new Promise(function(r){ setTimeout(r, 400); });
-      try{ if(musicEl.paused){ musicEl.currentTime = 0; } }catch(e){}
+      try{ if(musicEl.paused){ musicEl.currentTime = musicStartSec || 0; } }catch(e){}
     }
   }
   musicOkForRender = false;
@@ -2608,7 +2633,7 @@ function spTogglePreview(){
   try{
     if(musicEl.paused){
       setMusicAudivel(true); /* ouvir a previa da musica e escolha da pessoa */
-      musicEl.currentTime = 0;
+      musicEl.currentTime = musicStartSec || 0; /* v42: ouve do ponto escolhido */
       var p = musicEl.play();
       if(p && p.catch) p.catch(function(){});
       if(btn) btn.textContent = "⏸ Parar prévia";
@@ -2631,6 +2656,7 @@ function clearMusicTrack(skipSave){
     var ms = $("musicNameSheet"); if(ms) ms.textContent = "Sem música — o vídeo final sai sem áudio de fundo.";
   }
   var c = $("spChosen"); if(c) c.innerHTML = "";
+  if(hadTrack){ musicStartSec = 0; try{ musicStartUI(); }catch(e){} } /* v42 */
   if(!skipSave) spSaveTrackToEvent();
 }
 async function spSaveTrackToEvent(){
@@ -2641,9 +2667,13 @@ async function spSaveTrackToEvent(){
     if(!ev) return;
     /* Campo novo (comum às duas fontes) + campo antigo por compatibilidade
        com eventos já criados e outras cópias do aplicativo. */
+    if(chosenTrack) chosenTrack.startAt = musicStartSec || 0; /* v42 */
     ev.music = chosenTrack || null;
     ev.spotifyTrack = chosenTrack || null;
+    ev.cfg = Object.assign({}, ev.cfg || {}, {musicStart: musicStartSec || 0}); /* v42 */
+    ev.atualizadoEm = Date.now();
     await idbPut("events", ev);
+    try{ agendarSyncGaleria(); }catch(e){} /* v42: ponto de inicio vai pro outro aparelho */
   }catch(e){}
 }
 function spRestoreFromEvent(ev){
@@ -3144,10 +3174,10 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
     try{
       if(musicEl && musicOkForRender){
         var _md = (musicEl.duration && isFinite(musicEl.duration)) ? musicEl.duration*1000 : 30000;
-        musicEl.loop = durationMs > _md;
+        musicEl.loop = false; /* v42: repete voltando pro ponto de inicio (tick abaixo) */
         musicEl.volume = 1;
         setMusicAudivel(previewVisivel()); /* v39: render em segundo plano grava a musica no arquivo, sem tocar no alto-falante */
-        musicEl.pause(); musicEl.currentTime = 0;
+        musicEl.pause(); musicEl.currentTime = Math.min(musicStartSec || 0, Math.max(0, _md/1000 - 0.5)); /* v42: comeca no refrao */
         var _mp = musicEl.play(); if(_mp && _mp.catch) _mp.catch(function(){});
       }
     }catch(e){}
@@ -3158,6 +3188,8 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
       if(el-_lastProg>=250){ _lastProg=el; setProg(Math.min(100, el/durationMs*100), "Gerando vídeo final... " + Math.round(el/durationMs*100) + "%"); }
       /* v33: fade da musica nos ultimos 0,8s, terminando junto com o video */
       try{ if(musicEl && musicOkForRender && durationMs > 2000){ var _resta = durationMs - el; musicEl.volume = _resta >= 800 ? 1 : Math.max(0, _resta/800); } }catch(e){}
+      /* v42: musica acabou antes do video (previa curta / comecou no refrao): volta pro ponto e continua */
+      try{ if(musicEl && musicOkForRender && el < durationMs - 300 && (musicEl.ended || (musicEl.paused && el > 500))){ musicEl.currentTime = musicStartSec || 0; var _rp = musicEl.play(); if(_rp && _rp.catch) _rp.catch(function(){}); } }catch(e){}
       if(onFrame && el-_lastDraw>=(aparelhoFraco()?41:33)){ _lastDraw=el; onFrame(el); } /* v35 */
       if(el < durationMs){ requestAnimationFrame(tick); }
       else { try{ mr.stop(); }catch(e){} try{ if(mrLight) mrLight.stop(); }catch(e){} }
@@ -7181,6 +7213,124 @@ function agendarSalvarConfig(){
     updateCustomFrameUI = function(){ _origUI(); if(!window._mk38Aplicando){ _mk38FrameMexeu = true; agendarSalvarConfig(); } };
   }
 })();
+</script>
+
+<script>
+/* ================= v42: ponto de inicio da musica (refrao) + busca externa =================
+   O usuario escolhe onde a musica comeca arrastando o controle (ex.: puxar
+   ate o refrao). Vale pra previa escolhida (Spotify/Musicas do momento,
+   dentro dos 30s) e pro arquivo do aparelho (musica inteira, qualquer
+   ponto). Salva no projeto (ev.music.startAt + ev.cfg.musicStart, indice
+   do grupo) e o video final usa a musica a partir desse ponto.
+   HONESTIDADE: nao da pra baixar o audio do YouTube nem do TikTok num
+   site/PWA (as plataformas bloqueiam). Os botoes de la so abrem a busca
+   pra ouvir e escolher; pra entrar no video, a musica vem da busca
+   daqui (previa) ou do arquivo do aparelho. */
+function musicFmtTempo(seg){
+  seg = Math.max(0, Math.round(seg || 0));
+  var m = Math.floor(seg/60), s = seg % 60;
+  return m + ":" + (s < 10 ? "0" : "") + s;
+}
+function musicStartUI(){
+  var box = document.getElementById("musicStartBox");
+  var range = document.getElementById("musicStartRange");
+  var label = document.getElementById("musicStartLabel");
+  if(!box || !range || !label) return;
+  var tem = !!(chosenTrack || musicBlob);
+  box.style.display = tem ? "" : "none";
+  if(!tem) return;
+  var dur = (musicEl && musicEl.duration && isFinite(musicEl.duration)) ? musicEl.duration : 30;
+  range.max = String(Math.max(0, Math.floor(dur - 1)));
+  if(document.activeElement !== range) range.value = String(Math.round(musicStartSec || 0));
+  label.textContent = "Começa em " + musicFmtTempo(musicStartSec) + " de " + musicFmtTempo(dur) +
+    ((musicStartSec || 0) > 0 ? " — o vídeo já entra nesse ponto (refrão)." : " — arraste até o refrão.");
+}
+var _musicStartSalvarTimer = null;
+function musicStartDefinir(seg, ouvir){
+  var dur = (musicEl && musicEl.duration && isFinite(musicEl.duration)) ? musicEl.duration : 30;
+  musicStartSec = Math.min(Math.max(0, seg || 0), Math.max(0, dur - 1));
+  if(chosenTrack) chosenTrack.startAt = musicStartSec;
+  musicStartUI();
+  if(ouvir && musicEl){
+    try{
+      musicUnlockAudio(); setMusicAudivel(true);
+      musicEl.currentTime = musicStartSec;
+      var p = musicEl.play(); if(p && p.catch) p.catch(function(){});
+      var b = document.getElementById("btnMusicStartPlay"); if(b) b.textContent = "⏸ Parar";
+    }catch(e){}
+  }
+  if(_musicStartSalvarTimer) clearTimeout(_musicStartSalvarTimer);
+  _musicStartSalvarTimer = setTimeout(function(){
+    try{ spSaveTrackToEvent(); }catch(e){}
+    try{ agendarSalvarConfig(); }catch(e){} /* cfg.musicStart no projeto */
+  }, 400);
+}
+/* Repetir a musica na previa voltando pro ponto de inicio (nao pro zero). */
+document.addEventListener("ended", function(e){
+  if(e.target !== musicEl) return;
+  var b = document.getElementById("btnMusicStartPlay"); if(b) b.textContent = "▶ Ouvir desse ponto";
+  var bp = document.getElementById("btnSpPreview"); if(bp) bp.textContent = "▶ Ouvir prévia";
+  if(typeof previewMusicOn !== "undefined" && previewMusicOn && previewVisivel()){
+    try{ musicEl.currentTime = musicStartSec || 0; var p = musicEl.play(); if(p && p.catch) p.catch(function(){}); }catch(err){}
+  }
+}, true);
+(function(){
+  var range = document.getElementById("musicStartRange");
+  if(range){
+    range.addEventListener("input", function(){ musicStartDefinir(parseFloat(range.value) || 0, false); });
+    range.addEventListener("change", function(){ musicStartDefinir(parseFloat(range.value) || 0, true); });
+  }
+  var menos = document.getElementById("btnMusicStartMenos");
+  if(menos) menos.addEventListener("click", function(){ musicStartDefinir((musicStartSec || 0) - 5, true); });
+  var mais = document.getElementById("btnMusicStartMais");
+  if(mais) mais.addEventListener("click", function(){ musicStartDefinir((musicStartSec || 0) + 5, true); });
+  var zero = document.getElementById("btnMusicStartZero");
+  if(zero) zero.addEventListener("click", function(){ musicStartDefinir(0, true); });
+  var play = document.getElementById("btnMusicStartPlay");
+  if(play) play.addEventListener("click", function(){
+    if(!musicEl) return;
+    if(musicEl.paused) musicStartDefinir(musicStartSec || 0, true);
+    else { try{ musicEl.pause(); }catch(e){} play.textContent = "▶ Ouvir desse ponto"; }
+  });
+  function termoBusca(){
+    var a = document.getElementById("itQuery"), b = document.getElementById("spQuery");
+    var q = ((a && a.value) || (b && b.value) || "").trim();
+    if(!q && chosenTrack) q = (chosenTrack.name || "") + " " + (chosenTrack.artist || "");
+    return q.trim();
+  }
+  var yt = document.getElementById("btnMusicYouTube");
+  if(yt) yt.addEventListener("click", function(){
+    var q = termoBusca();
+    window.open("https://www.youtube.com/results?search_query=" + encodeURIComponent(q || "musicas em alta"), "_blank");
+  });
+  var tk = document.getElementById("btnMusicTikTok");
+  if(tk) tk.addEventListener("click", function(){
+    var q = termoBusca();
+    window.open("https://www.tiktok.com/search?q=" + encodeURIComponent(q || "musicas em alta"), "_blank");
+  });
+  /* Duracao conhecida -> controle ajusta o tamanho da barra. */
+  setInterval(function(){ if(chosenTrack || musicBlob) musicStartUI(); }, 3000);
+  musicStartUI();
+  /* Abre ja nas Tops do TikTok / do momento (sem login), como ele pediu. */
+  try{ switchMusicTab("itunes"); }catch(e){}
+})();
+/* cfg do projeto leva o ponto de inicio (arquivo do aparelho tambem). */
+if(typeof coletarConfigCabine === "function"){
+  var _coletar42 = coletarConfigCabine;
+  coletarConfigCabine = function(){ var c = _coletar42(); c.musicStart = musicStartSec || 0; return c; };
+}
+if(typeof applyEventConfig === "function"){
+  var _apply42 = applyEventConfig;
+  applyEventConfig = function(ev){
+    _apply42(ev);
+    try{
+      var ini = null;
+      if(ev && ev.music && ev.music.startAt != null) ini = parseFloat(ev.music.startAt);
+      else if(ev && ev.cfg && ev.cfg.musicStart != null) ini = parseFloat(ev.cfg.musicStart);
+      if(ini != null && isFinite(ini)){ musicStartSec = Math.max(0, ini); if(chosenTrack) chosenTrack.startAt = musicStartSec; musicStartUI(); }
+    }catch(e){}
+  };
+}
 </script>
 </body>
 </html>
