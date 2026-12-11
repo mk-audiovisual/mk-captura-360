@@ -365,7 +365,7 @@ function entrar(){
   }).then(function(res){
     btn.disabled = false; btn.textContent = "Entrar";
     if(res && res.ok){
-      lsSet(SES_KEY, { nome: res.nome, exp: Date.now() + SES_HORAS * 3600 * 1000 });
+      lsSet(SES_KEY, { nome: res.nome, login: login, exp: Date.now() + SES_HORAS * 3600 * 1000 });
       liberar();
     } else {
       var m = registrarFalha();
@@ -688,7 +688,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <p class="mut" id="shareReady">Gere o vídeo final primeiro.</p>
 <div class="send-client" id="sendClientCard">
 <h3>📩 Enviar para o cliente</h3>
-<p class="mut">Digite o nome e o número do cliente (com DDD) e toque em Enviar — o vídeo vai direto para ele no WhatsApp, sem você precisar salvar o número no celular.</p>
+<p class="mut">Digite o nome e o número do cliente (com DDD) e toque em Enviar — o WhatsApp abre com a mensagem pronta e o link direto do vídeo dele, sem você precisar salvar o número no celular. Se o vídeo ainda não subiu para o servidor, ele vai como anexo e você envia de novo com o link depois que subir.</p>
 <label for="guestName">Nome do cliente</label>
 <input id="guestName" placeholder="Ex.: Maria Silva">
 <label for="whatsNumber">Número do WhatsApp do cliente (com DDD)</label>
@@ -699,14 +699,14 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <label for="whatsNumber">Número do WhatsApp do cliente (com DDD)</label>
 <input id="whatsNumber" inputmode="tel" placeholder="Ex.: 11999998888">
 </div>
-<p class="mut" id="shareHowto">O vídeo vai como anexo, do jeito que é: ao tocar em WhatsApp, o celular abre a tela de compartilhar com o vídeo já anexado — é só escolher o WhatsApp e a pessoa. Se você digitou o número do cliente acima, depois de compartilhar abre também a conversa com ele no WhatsApp, direto. Se o celular não permitir anexar direto, o vídeo é baixado no aparelho e abre a conversa com o número acima para você enviar o anexo. Os vídeos ficam salvos no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai.</p>
+<p class="mut" id="shareHowto">Se o vídeo já subiu para o servidor, ao tocar em WhatsApp (ou em Enviar, com o número digitado acima) o WhatsApp abre com a mensagem pronta e o link direto do vídeo do cliente — é só tocar em enviar uma vez e ele baixa só o vídeo dele. Se o vídeo ainda não subiu, o vídeo vai como anexo pelo compartilhar do celular: é só escolher o WhatsApp e a pessoa. Se o celular não permitir anexar direto, o vídeo é baixado no aparelho e abre a conversa com o número acima para você enviar o anexo. Os vídeos ficam salvos no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai.</p>
 <div class="share-bubbles">
 <button class="bubble bubble-wa" id="btnWhats" disabled><span class="b-ico">💬</span><span class="b-txt">WhatsApp</span></button>
 <button class="bubble bubble-share" id="btnShare" disabled><span class="b-ico">📤</span><span class="b-txt">AirDrop / Compartilhar</span></button>
 <button class="bubble bubble-qr" id="btnQR" disabled><span class="b-ico">🔳</span><span class="b-txt">QR Code</span></button>
 </div>
 <p class="mut" id="shareOfflineNote" style="display:none"></p>
-<p class="mut" id="airdropNote" style="text-align:center">No iPhone, o menu mostra o AirDrop — funciona até sem internet. No Android, mostra WhatsApp, Drive e os outros aplicativos.</p>
+<p class="mut" id="airdropNote" style="text-align:center">No iPhone, o menu mostra o AirDrop — funciona até sem internet. No Android, mostra WhatsApp, e-mail e os outros aplicativos.</p>
 <div class="drivebox" id="nearbyCard">
 <b>📡 Transferir por aproximação (iPhone → iPhone)</b>
 <p class="mut">Aproxime os dois iPhones — o AirDrop aparece sozinho e manda o vídeo direto, sem internet. Encoste a parte de cima de um celular na do outro (iOS 17 ou mais novo).</p>
@@ -718,17 +718,10 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <p class="mut">A autorização fica registrada junto com o vídeo na galeria do evento.</p>
 <button class="btn big sharebtn" id="btnDownload" disabled>⬇ Baixar vídeo</button>
 <button class="btn big sec sharebtn" id="btnEmail" disabled>✉ Enviar link por e-mail</button>
-<label for="hostedLink">Link do vídeo hospedado (opcional — usado no QR Code só se o vídeo não estiver no servidor nem no Drive)</label>
-<input id="hostedLink" placeholder="Ex.: https://drive.google.com/...">
+<label for="hostedLink">Link do vídeo hospedado (opcional — usado no QR Code só se o vídeo não estiver no servidor)</label>
+<input id="hostedLink" placeholder="Ex.: https://seusite.com/video.mp4">
 <div id="qrBox" style="margin-top:10px"></div>
 <p class="mut" id="qrNote"></p>
-<div class="drivebox" id="shareDriveBox" style="display:none">
-<b>📁 Pasta do evento no Drive</b>
-<p class="mut" id="shareDriveText">Os vídeos deste evento vão para a pasta do evento dentro de "Plataforma 360" no Google Drive.</p>
-<p><a id="shareDriveLink" href="#" target="_blank"></a></p>
-<div id="shareDriveQR"></div>
-<p class="mut" id="shareDriveNote"></p>
-</div>
 <div class="drivebox" id="sbBox" style="display:none">
 <b>☁ Servidor MK — link por 5 dias</b>
 <p class="mut">O vídeo ou a foto vai sozinho para o servidor da MK assim que fica pronto — não precisa tocar em nada. O link fica válido por 5 dias — depois o servidor apaga sozinho. O vídeo ou a foto continua salvo neste aparelho, com qualidade total. Sem internet na hora, o vídeo entra na fila e envia sozinho quando a internet voltar.</p>
@@ -763,15 +756,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <button class="btn sec" id="btnQREvent">🔳 QR do evento</button>
 <button class="btn sec" id="btnDownloadAll">⬇ Baixar todos</button>
 <button class="btn sec" id="btnGallery">▶ Ver em tela cheia</button>
-<button class="btn sec" id="btnDriveUpload">☁ Enviar pro Drive</button>
-<button class="btn sec" id="btnCreateDriveFolder">📁 Criar pasta no Drive</button>
 <button class="btn sec" id="btnCloseEvent">Fechar evento</button>
-<div class="drivebox" id="evDriveBox" style="display:none">
-<b>📁 Pasta do evento no Drive</b>
-<p><a id="evDriveLink" href="#" target="_blank"></a></p>
-<div id="evDriveQR"></div>
-<p class="mut" id="evDriveNote"></p>
-</div>
 <div class="drivebox" id="evGalleryBox" style="display:none">
 <b>📂 Galeria do evento — link único para o cliente</b>
 <p class="mut">Um só link com todos os vídeos e fotos deste evento que já foram enviados para o servidor. O cliente abre e baixa tudo, sem login.</p>
@@ -896,19 +881,6 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 </div>
 
 <div class="setcard">
-<h3>Google Drive</h3>
-<p class="mut">Conecte uma vez por aparelho. Ao criar um evento, o aplicativo cria a pasta do evento dentro da pasta "Plataforma 360" no Drive — e todos os vídeos do evento vão para lá. Se o Drive ainda não estiver conectado quando o evento for criado, a pasta fica na fila e é criada sozinha assim que você conectar.</p>
-<label for="driveClientId">Client ID do Google</label>
-<input id="driveClientId" value="1024156301037-5s6c7nho55rtoh72rv5g4378vj8dl5j8.apps.googleusercontent.com">
-<button class="btn" id="btnDriveConnect">Conectar ao Google Drive</button>
-<p class="mut" id="driveStatus">Não conectado.</p>
-<div id="driveOut" style="display:none">
-<p><b>Link da pasta no Drive:</b><br><a id="driveLink" href="#" target="_blank" style="color:#f0b429;word-break:break-all"></a></p>
-<div id="driveQRBox"></div>
-</div>
-</div>
-
-<div class="setcard">
 <h3>☁ Vídeos no servidor (5 dias)</h3>
 <p class="mut">Os vídeos e as fotos vão sozinhos para o servidor da MK assim que ficam prontos, e ficam com link e QR Code por 5 dias. Ao abrir o aplicativo, os vídeos com mais de 5 dias são apagados do servidor sozinhos — <b>a limpeza só roda quando o aplicativo é aberto</b>, porque sem um servidor próprio não dá para agendar a exclusão. O vídeo continua salvo neste aparelho. Se faltar 1 dia, avise o cliente para baixar logo.</p>
 <label for="sbQualSel">Qualidade do envio para o servidor</label>
@@ -918,6 +890,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 </select>
 <p class="mut" id="sbQualInfo">Versão leve: o vídeo que vai para o servidor é um pouco mais leve que o do aparelho (6 Mbps em vez de 12 Mbps, mesmo tamanho 720×1280), mas continua com qualidade ótima no celular. Um vídeo de 30 s fica com ~22 MB — no plano gratuito do servidor (1 GB) cabem uns 45 vídeos de 30 s por vez. O vídeo original, com qualidade total, continua guardado neste aparelho.</p>
 <button class="btn sec" id="btnSbCleanup">🧹 Verificar e apagar expirados agora</button>
+<button class="btn sec" id="btnSbExcluirTodos" style="border-color:#b3232a;color:#ff8a8a">🗑 Excluir todos os vídeos deste evento</button>
 <p class="mut" id="sbCleanupStatus"></p>
 <div id="sbList" style="margin-top:10px"></div>
 </div>
@@ -934,13 +907,11 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <li>Grava com a <b>câmera do celular</b>. Não controla a plataforma 360: a plataforma é que gira o aparelho ao redor da pessoa.</li>
 <li>O vídeo final sai em <b>MP4 quando o navegador permite</b> (senão WebM), e geralmente <b>sem áudio</b> no modo com efeito. O vídeo original fica com áudio.</li>
 <li>Câmera lenta e reverso são processados no navegador e <b>podem demorar</b>. Grave vídeos curtos (5 a 15 segundos).</li>
-<li>O QR Code aponta primeiro para a <b>galeria do evento no servidor MK</b> (um só link com todos os vídeos do evento, válido por 5 dias). Abaixo dele fica o QR só do vídeo, com <b>link de download direto</b>. Se o vídeo ainda não foi enviado para o servidor, o QR aponta para a <b>pasta do evento no Drive</b> (dentro de "Plataforma 360"). Sem servidor nem Drive, o QR usa o link hospedado colado na tela de Compartilhar. O envio para o servidor é <b>automático</b>: o vídeo sobe sozinho quando fica pronto; sem internet, entra na fila e envia sozinho quando a internet voltar.</li>
+<li>O QR Code aponta primeiro para a <b>galeria do evento no servidor MK</b> (um só link com todos os vídeos do evento, válido por 5 dias). Abaixo dele fica o QR só do vídeo, com <b>link de download direto</b>. Se o vídeo ainda não foi enviado para o servidor, o QR usa o link hospedado colado na tela de Compartilhar. O envio para o servidor é <b>automático</b>: o vídeo sobe sozinho quando fica pronto; sem internet, entra na fila e envia sozinho quando a internet voltar.</li>
 <li>Compartilhar o arquivo direto só funciona se o celular e o navegador permitirem. Se não permitir, use o WhatsApp ou baixe e envie manualmente.</li>
-<li>Os vídeos ficam salvos <b>neste aparelho</b>, dentro do evento, até você enviar para o Drive ou baixar. Se apagar os dados do navegador, os vídeos somem.</li>
-<li>A pasta "Plataforma 360" é procurada e criada pelo próprio aplicativo; uma pasta com o mesmo nome criada fora dele não é encontrada (limite da permissão do Google).</li>
-<li>O envio para o Drive precisa <b>autorizar o Google uma vez por aparelho</b>. O envio pode demorar com internet móvel: cada vídeo sobe um por vez.</li>
+<li>Os vídeos ficam salvos <b>neste aparelho</b>, dentro do evento, até você enviar para o servidor ou baixar. Se apagar os dados do navegador, os vídeos somem.</li>
 <li>O envio para o <b>servidor MK</b> deixa o vídeo com link e QR por <b>5 dias</b> — depois o servidor apaga sozinho. O vídeo continua salvo neste aparelho. O plano grátis do servidor tem 1 GB: o vídeo que vai para o servidor é uma <b>versão leve (6 Mbps, ~22 MB por 30 s)</b>, então cabem uns 45 vídeos de 30 s por vez; a original com qualidade total (12 Mbps) continua guardada neste aparelho. Dá para trocar para a versão máxima nas Configurações. A limpeza dos vídeos expirados <b>só roda quando o aplicativo é aberto</b> — sem servidor próprio não dá para agendar.</li>
-<li>O <b>AirDrop só aparece no iPhone</b>, na tela de compartilhar do sistema. No Android aparecem WhatsApp, Drive, e-mail e os outros aplicativos.</li>
+<li>O <b>AirDrop só aparece no iPhone</b>, na tela de compartilhar do sistema. No Android aparecem WhatsApp, e-mail e os outros aplicativos.</li>
 <li>O <b>GIF</b> sai em 360×640, até 3 segundos, sem som.</li>
 <li>A <b>moldura PNG da Mayara</b> fica salva neste aparelho; para usar em outro celular, escolha o arquivo PNG de novo.</li>
 <li>O <b>efeito em parte do vídeo</b> (começo/meio/fim) vale para câmera lenta, reverso e boomerang juntos; no GIF, o trecho escolhido também vale.</li>
@@ -951,7 +922,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <li>As <b>Músicas do momento</b> (iTunes) também só deixam gravar a prévia de 30 segundos — não a música inteira. A busca precisa de internet; a música já escolhida continua entrando no vídeo final sem internet.</li>
 <li>O <b>início por movimento</b> pode disparar se a luz mudar ou alguém passar atrás.</li>
 <li>Não há gravação em <b>240 quadros por segundo</b>: o celular grava no máximo o que a câmera do navegador permite, geralmente 30.</li>
-<li>Sem internet, câmera, gravação, moldura e QR Code funcionam — o gerador de QR já vem dentro do aplicativo. Só o envio (servidor, Drive, WhatsApp) e a busca de música precisam de internet.</li>
+<li>Sem internet, câmera, gravação, moldura e QR Code funcionam — o gerador de QR já vem dentro do aplicativo. Só o envio (servidor, WhatsApp) e a busca de música precisam de internet.</li>
 <li><b>Novidades estilo LumaBooth nesta cópia:</b> contagem regressiva configurável (sem contagem, 3 ou 5 s), rampa de velocidade (lento no começo e no fim), filtros Quente, Frio, Vintage e Cinema, abertura com o nome do evento e fechamento "Obrigado!", apresentação automática da galeria, envio do link por e-mail e autorização de divulgação do convidado.</li>
 <li><b>O que o LumaBooth tem e não dá para trazer:</b> impressão de foto (precisa de impressora DNP/Citizen/HiTi ligada por USB e de aplicativo nativo); envio por SMS (precisa de servidor e de conta de SMS — o LumaBooth usa o servidor dele); 120/240 quadros por segundo (o navegador do celular grava no máximo 30); remoção de fundo por IA e retratos de IA (precisam de modelo de IA e de servidor); controle de câmera DSLR/Canon/Nikon/Sony (o navegador só vê a câmera do celular); fita de LED e estação de compartilhamento separada (precisam de hardware e de outro aparelho); pagamento e assinatura (precisam de gateway e servidor).</li>
 <li><b>Modo foto (Totem):</b> tira 1, 2, 3 ou 4 fotos e monta uma arte só (720×1280) com a moldura por cima: foto única, lado a lado, tira vertical ou grade 2×2. Entre uma foto e outra aparece uma frase divertida na tela. Na tela "Montar a arte" dá para trocar a ordem das fotos tocando nelas ou com as setas, e refazer só uma foto. A arte vai para a galeria do evento como "Arte Totem" e para o servidor, igual ao vídeo.</li>
@@ -982,7 +953,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
    semInternet() diz se o aparelho está sem internet. Tudo que é local
    (câmera, gravação, moldura, efeitos, galeria, prévia, salvar) NÃO usa
    isso e funciona no modo avião. Só o que precisa de rede (WhatsApp via
-   wa.me, Drive, servidor Supabase, Spotify) avisa em português. */
+   wa.me, servidor Supabase, Spotify) avisa em português. */
 function semInternet(){ return (typeof navigator !== "undefined" && navigator.onLine === false); }
 var $ = function(id){ return document.getElementById(id); };
 /* fetchTimeout global — a trava de login define uma cópia só dentro dela,
@@ -2492,7 +2463,7 @@ function showFinal(blob, label){
     /* Guarda a versão leve (6 Mbps) na memória, só até o envio terminar —
        o vídeo final (12 Mbps) continua guardado na galeria do aparelho. */
     if(rec && finalBlobLight && finalBlob && finalBlob.type !== "image/gif") lightBlobs[rec.id] = finalBlobLight;
-    updateShareDriveBox(); updateSbBox();
+    updateSbBox();
     if(rec) sbAutoEnviar(rec); /* envio automático para o servidor, sem travar a tela */
   });
 }
@@ -2757,7 +2728,23 @@ function normalizeWhatsNumber(raw){
   if(d.length === 10 || d.length === 11) return "55" + d;
   return d;
 }
-async function sendVideoWhatsApp(blob, name){
+/* Mensagem do WhatsApp COM O LINK direto do vídeo do cliente (só o vídeo
+   dele, não a galeria do evento): o cliente toca no link e baixa só o
+   vídeo dele. */
+function msgWhatsComLink(link, foto){
+  return foto ? "Sua foto do Totem — MK Audiovisual! 📸 Baixe aqui a sua foto: " + link
+              : "Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 Baixe aqui o seu vídeo: " + link;
+}
+/* Link direto de download do vídeo que está na tela (o último salvo do
+   evento, se já subiu para o servidor). Vazio se ainda não subiu. */
+async function linkDiretoVideoAtual(){
+  try{
+    var v = await sbTargetVideo();
+    if(v && v.sbLink && v.sbPath) return sbDownloadUrl(v.sbPath, v.name);
+  }catch(e){}
+  return "";
+}
+async function sendVideoWhatsApp(blob, name, linkDireto){
   /* Sem internet, o WhatsApp nao abre nem envia: avisar em portugues em vez
      de falhar em silencio. O video continua salvo no aparelho; o caminho sem
      internet e o AirDrop (iPhone) ou Compartilhar. */
@@ -2768,20 +2755,39 @@ async function sendVideoWhatsApp(blob, name){
   var titulo = foto ? "Foto — MK Audiovisual" : "Vídeo 360 — MK Audiovisual";
   var texto = foto ? "Sua foto do Totem — MK Audiovisual" : "Seu vídeo da Plataforma 360 — MK Audiovisual";
   var msg = foto ? "Sua foto do Totem — MK Audiovisual! 📸 Baixei a foto no celular, estou te enviando o anexo por aqui." : "Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 Baixei o vídeo no celular, estou te enviando o anexo por aqui.";
-  var file = new File([blob], name, {type: blob.type || "video/webm"});
   var waNum = normalizeWhatsNumber($("whatsNumber") ? $("whatsNumber").value : "");
+  /* COM LINK (vídeo já no servidor): abre a conversa com a mensagem pronta
+     e o link direto do vídeo do cliente — sem anexar arquivo, sem salvar o
+     número. É só tocar em enviar uma vez no WhatsApp. Se quem chamou passou
+     o link (3º argumento), ele vale (é o link daquele vídeo); senão, usa o
+     link do vídeo que está na tela. */
+  var link = "";
+  if(arguments.length > 2){ link = linkDireto || ""; }
+  else { link = await linkDiretoVideoAtual(); }
+  if(link){
+    window.open(waNum ? "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msgWhatsComLink(link, foto)) : "https://wa.me/?text=" + encodeURIComponent(msgWhatsComLink(link, foto)), "_blank");
+    return;
+  }
+  /* SEM LINK AINDA (vídeo na fila, ainda subindo): caminho atual — anexo
+     pelo compartilhar do sistema. Avisa que a mensagem foi sem o link e
+     que, assim que o vídeo subir, é só tocar em Enviar de novo que a
+     mensagem já vai com o link. Nunca manda link quebrado ou sem link. */
+  var file = new File([blob], name, {type: blob.type || "video/webm"});
   if(navigator.canShare && navigator.canShare({files:[file]})){
     await navigator.share({files:[file], title:titulo, text:texto});
     /* Compartilhou o arquivo: se o numero do cliente foi digitado, abre
        tambem a conversa com ele no WhatsApp (wa.me), direto, sem precisar
        salvar o numero no celular. Sem numero, fica so o compartilhar. */
-    if(waNum){ window.open("https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg), "_blank"); }
+    if(waNum){
+      window.open("https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg), "_blank");
+      alert("O vídeo ainda não subiu para o servidor, então a mensagem foi sem o link. Assim que o vídeo subir, toque em Enviar de novo que a mensagem já vai com o link direto do vídeo.");
+    }
     return;
   }
   if(semInternet()){ alert("Sem internet — o WhatsApp precisa de internet para abrir a conversa. O vídeo continua salvo no aparelho; toque em Baixar e envie quando a internet voltar."); return; }
   downloadBlob(blob, name);
   window.open(waNum ? "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg) : "https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
-  alert(foto ? "Este celular não permite anexar a foto direto. A foto foi baixada no aparelho: na conversa do WhatsApp, toque no anexo e envie a foto que acabou de baixar." : "Este celular não permite anexar o vídeo direto. O vídeo foi baixado no aparelho: na conversa do WhatsApp, toque no anexo e envie o vídeo que acabou de baixar.");
+  alert((foto ? "Este celular não permite anexar a foto direto. A foto foi baixada no aparelho: na conversa do WhatsApp, toque no anexo e envie a foto que acabou de baixar." : "Este celular não permite anexar o vídeo direto. O vídeo foi baixado no aparelho: na conversa do WhatsApp, toque no anexo e envie o vídeo que acabou de baixar.") + " O vídeo ainda não subiu para o servidor — quando subir, toque em Enviar de novo que a mensagem já vai com o link direto.");
 }
 $("btnWhats").addEventListener("click", function(){
   if(!finalBlob) return;
@@ -2792,8 +2798,10 @@ $("btnWhats").addEventListener("click", function(){
    avisa em português; sem vídeo final pronto, avisa e não faz nada. Com
    tudo certo, chama o MESMO caminho do botão WhatsApp (sendVideoWhatsApp
    com o finalBlob local) — sem passos extras e sem duplicar a lógica de
-   envio. O botão só ativa quando o vídeo final está pronto (showFinal /
-   showPhotoPreview), igual aos outros botões. */
+   envio. Se o vídeo já subiu para o servidor, a mensagem já vai com o link
+   direto do vídeo do cliente; se ainda não subiu, vai como anexo e avisa
+   para enviar de novo depois. O botão só ativa quando o vídeo final está
+   pronto (showFinal / showPhotoPreview), igual aos outros botões. */
 $("btnSendClient").addEventListener("click", function(){
   var numEl = $("whatsNumber");
   var num = normalizeWhatsNumber(numEl ? numEl.value : "");
@@ -2810,7 +2818,7 @@ $("btnSendClient").addEventListener("click", function(){
 });
 /* Enviar por e-mail (LumaBooth também oferece e-mail): abre o aplicativo de e-mail
    do celular com o link de download do vídeo já no texto. O arquivo em si não vai
-   anexado — o e-mail leva o link (servidor MK, Drive ou desta página). */
+   anexado — o e-mail leva o link (servidor MK ou desta página). */
 $("btnEmail").addEventListener("click", function(){
   if(!finalBlob) return;
   var link = (lastSavedVideo && lastSavedVideo.sbLink) || "";
@@ -2830,7 +2838,7 @@ $("btnEmail").addEventListener("click", function(){
 async function mostrarQRCompartilhar(){
   /* Primeiro o vídeo no servidor (se já foi enviado): o QR aponta para o
      link de DOWNLOAD DIRETO — a câmera do cliente baixa o vídeo na hora.
-     Antes o QR só apontava para a pasta do Drive (ou nem existia sem Drive),
+     Antes o QR só apontava para o link hospedado (ou nem existia),
      e o cliente não conseguia baixar o vídeo. */
   var v0 = await sbTargetVideo();
   if(v0 && v0.sbLink){
@@ -2868,13 +2876,12 @@ async function mostrarQRCompartilhar(){
     return;
   }
   var link = ($("hostedLink").value || "").trim();
-  var ev = currentEventId ? await idbGet("events", currentEventId) : null;
-  var target = (ev && ev.driveLink) || link;
+  var target = link;
   if(!target){
     if(semInternet()){
       alert("Sem internet — o QR só vai funcionar depois que o vídeo subir para o banco. O vídeo está guardado neste aparelho, nada se perde. O vídeo entrou na fila e envia sozinho quando a internet voltar; aí o QR já funciona.\n\nSem internet, manda pelo AirDrop (iPhone) ou Compartilhar — funciona sem internet.");
     } else {
-      alert("Este vídeo ainda não foi enviado para o servidor nem está no Drive, então o QR não tem para onde apontar.\n\nToque em \"Enviar para o servidor\" (abaixo) para gerar o link e o QR de download direto, ou conecte o Google Drive nas Configurações e toque em \"Enviar pro Drive\" na Galeria.");
+      alert("Este vídeo ainda não foi enviado para o servidor, então o QR não tem para onde apontar.\n\nToque em \"Enviar para o servidor\" (abaixo) para gerar o link e o QR de download direto, ou cole o link do vídeo hospedado no campo acima.");
     }
     return;
   }
@@ -2884,7 +2891,7 @@ async function mostrarQRCompartilhar(){
     var div = document.createElement("div"); div.className = "qr"; box.appendChild(div);
     new QRCode(div, {text: target, width: 180, height: 180});
     var p = document.createElement("p"); p.className = "mut";
-    p.textContent = (ev && ev.driveLink) ? "QR Code da pasta do evento no Drive (dentro de \"Plataforma 360\"). O cliente aponta a câmera e baixa todos os vídeos." : "QR Code do link do vídeo hospedado. Aponte a câmera do celular para abrir.";
+    p.textContent = "QR Code do link do vídeo hospedado. Aponte a câmera do celular para abrir.";
     box.appendChild(p);
     $("qrNote").textContent = "Link do QR: " + target;
   } else {
@@ -2935,6 +2942,12 @@ function idbGet(store, key){
     req.onsuccess = function(){ res(req.result); }; req.onerror = function(){ rej(req.error); };
   }); });
 }
+function idbDel(store, key){
+  return openDB().then(function(db){ return new Promise(function(res, rej){
+    var tx = db.transaction(store, "readwrite"); tx.objectStore(store).delete(key);
+    tx.oncomplete = function(){ res(); }; tx.onerror = function(){ rej(tx.error); };
+  }); });
+}
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function downloadBlob(blob, name){
   var url = URL.createObjectURL(blob);
@@ -2965,41 +2978,6 @@ function showQR(box, text, note){
     }
   });
 }
-async function updateShareDriveBox(){
-  var box = $("shareDriveBox"); if(!box) return;
-  if(!currentEventId){ box.style.display = "none"; return; }
-  var ev = await idbGet("events", currentEventId); if(!ev){ box.style.display = "none"; return; }
-  if(ev.driveLink){
-    box.style.display = "block";
-    var l = $("shareDriveLink"); l.href = ev.driveLink; l.textContent = ev.driveLink;
-    $("shareDriveText").textContent = "Pasta do evento \"" + ev.name + "\" dentro de \"Plataforma 360\" no Drive — todos os vídeos do evento ficam aqui.";
-    showQR($("shareDriveQR"), ev.driveLink, "QR Code da pasta do evento. O cliente aponta a câmera e baixa todos os vídeos.");
-    $("shareDriveNote").textContent = "O QR Code desta tela aponta para esta pasta.";
-  } else if(ev.driveFolderPending){
-    box.style.display = "block";
-    $("shareDriveLink").href = "#"; $("shareDriveLink").textContent = "";
-    $("shareDriveQR").innerHTML = "";
-    $("shareDriveText").textContent = "A pasta do evento ainda não foi criada no Drive.";
-    $("shareDriveNote").textContent = "Conecte o Google Drive nas Configurações: a pasta é criada sozinha dentro de \"Plataforma 360\" e o QR passa a apontar para ela.";
-  } else { box.style.display = "none"; }
-}
-function updateEventDriveBox(ev){
-  var box = $("evDriveBox"); if(!box) return;
-  var linkEl = $("evDriveLink"), qrEl = $("evDriveQR"), noteEl = $("evDriveNote");
-  if(ev.driveLink){
-    box.style.display = "block";
-    linkEl.href = ev.driveLink; linkEl.textContent = ev.driveLink;
-    noteEl.textContent = "Pasta do evento dentro de \"Plataforma 360\" no Drive. O cliente abre o link (ou o QR) e baixa todos os vídeos.";
-    showQR(qrEl, ev.driveLink, "QR Code da pasta do evento. Aponte a câmera do celular.");
-  } else if(ev.driveFolderPending){
-    box.style.display = "block";
-    linkEl.href = "#"; linkEl.textContent = "";
-    qrEl.innerHTML = "";
-    noteEl.textContent = "Pasta no Drive ainda não criada: conecte o Google Drive nas Configurações e a pasta do evento será criada sozinha dentro de \"Plataforma 360\".";
-  } else {
-    box.style.display = "none";
-  }
-}
 async function loadEvents(){
   try{
     var evs = await idbAll("events");
@@ -3010,8 +2988,6 @@ async function loadEvents(){
       var d = document.createElement("div"); d.className = "ev-item";
       var dt = ev.date ? " • " + ev.date.split("-").reverse().join("/") : "";
       d.innerHTML = "<b>" + esc(ev.name) + "</b>" + (ev.client ? " — " + esc(ev.client) : "") + dt +
-        (ev.driveLink ? ' <span class="tag">☁ No Drive</span>' : "") +
-        (ev.driveFolderPending && !ev.driveLink ? ' <span class="tag">Pasta na fila</span>' : "") +
         (ev.id === currentEventId ? ' <span class="tag">Aberto</span>' : "") +
         '<div class="vid-actions"><button class="btn sec" data-open="' + ev.id + '">Abrir evento</button></div>';
       list.appendChild(d);
@@ -3026,10 +3002,9 @@ async function openEvent(id){
   currentEventId = id;
   $("eventOpen").style.display = "block";
   $("evOpenTitle").textContent = "📁 " + ev.name;
-  $("evOpenMeta").textContent = (ev.client ? "Cliente: " + ev.client + " • " : "") + (ev.date ? "Data: " + ev.date.split("-").reverse().join("/") : "") + (ev.driveLink ? " • Pasta no Drive já criada." : "");
+  $("evOpenMeta").textContent = (ev.client ? "Cliente: " + ev.client + " • " : "") + (ev.date ? "Data: " + ev.date.split("-").reverse().join("/") : "");
   $("evQRBox").innerHTML = ""; $("evShareNote").textContent = "";
   spRestoreFromEvent(ev);
-  updateEventDriveBox(ev);
   updateEventGalleryBox();
   await renderVideos(); await loadEvents();
   document.getElementById("eventOpen").scrollIntoView({behavior:"smooth"});
@@ -3065,7 +3040,7 @@ async function renderVideos(){
     var consentTag = v.consent === true ? ' <span class="tag">✓ Pode divulgar</span>' : (v.consent === false ? ' <span class="tag">✕ Não autorizou divulgar</span>' : '');
     d.innerHTML = media +
       '<p style="margin:8px 0 2px"><b>' + esc(v.name) + '</b>' + (v.guest ? ' <span class="tag">👤 ' + esc(v.guest) + '</span>' : '') + ' <span class="tag">' + esc(v.fxLabel || "Normal") + '</span>' + consentTag + ' <span class="tag">' + (v.blob.size/1048576).toFixed(1) + ' MB</span></p>' +
-      '<p class="mut" style="margin:0">' + when + (v.driveLink ? ' • <a href="' + esc(v.driveLink) + '" target="_blank" style="color:#f0b429">Ver no Drive</a>' : "") + (sbLine ? ' • ' + sbLine : "") + '</p>' +
+      '<p class="mut" style="margin:0">' + when + (sbLine ? ' • ' + sbLine : "") + '</p>' +
       '<div class="vid-actions">' +
       '<button class="btn sec" data-act="dl" data-vid="' + v.id + '">⬇ Baixar</button>' +
       '<button class="btn sec" data-act="share" data-vid="' + v.id + '">' + shareBtnLabel() + '</button>' +
@@ -3075,6 +3050,7 @@ async function renderVideos(){
         ? '<button class="btn sec" data-act="sbcopy" data-vid="' + v.id + '">🔗 Copiar link</button>' +
           '<button class="btn sec" data-act="sbqr" data-vid="' + v.id + '">🔳 QR servidor</button>'
         : '<button class="btn sec" data-act="sbupload" data-vid="' + v.id + '">☁ Enviar p/ servidor</button>') +
+      '<button class="btn sec" data-act="excluir" data-vid="' + v.id + '" style="border-color:#b3232a;color:#ff8a8a">🗑 Excluir</button>' +
       '</div><div class="vid-qr" style="margin-top:8px"></div><div class="vid-sbqr" style="margin-top:8px"></div>';
     list.appendChild(d);
   });
@@ -3091,7 +3067,7 @@ async function videoAction(act, vid, btn){
     catch(e){ alert("Compartilhamento cancelado ou não permitido. Use Baixar."); }
   }
   else if(act === "whats"){
-    try{ await sendVideoWhatsApp(v.blob, name); }
+    try{ await sendVideoWhatsApp(v.blob, name, v.sbLink && v.sbPath ? sbDownloadUrl(v.sbPath, v.name) : ""); }
     catch(e){ alert("Compartilhamento cancelado. Tente de novo quando quiser."); }
   }
   else if(act === "qr"){
@@ -3100,13 +3076,13 @@ async function videoAction(act, vid, btn){
       showQR(box, sbDownloadUrl(v.sbPath, v.name), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
       return;
     }
-    var target = v.driveLink || v.hostedLink;
+    var target = v.hostedLink;
     if(!target){
       if(semInternet()){ alert("Sem internet — o QR só vai funcionar depois que o vídeo subir para o banco. O vídeo está guardado neste aparelho, nada se perde. Toque em \"☁ Enviar p/ servidor\" para entrar na fila: ele envia sozinho quando a internet voltar. Sem internet, manda pelo AirDrop (iPhone) ou Compartilhar — funciona sem internet."); }
-      else { alert("Este arquivo ainda não foi enviado para o servidor nem está no Drive. Toque em \"☁ Enviar p/ servidor\" para gerar o QR de download direto."); }
+      else { alert("Este arquivo ainda não foi enviado para o servidor. Toque em \"☁ Enviar p/ servidor\" para gerar o QR de download direto."); }
       return;
     }
-    showQR(box, target, v.driveLink ? "QR Code do vídeo no Drive. Aponte a câmera do celular." : "QR Code do link do vídeo hospedado. Aponte a câmera do celular.");
+    showQR(box, target, "QR Code do link do vídeo hospedado. Aponte a câmera do celular.");
   }
   else if(act === "sbupload"){ sbEnviarVideo(v, btn); }
   else if(act === "sbcopy"){ copiarTexto(v.sbLink); }
@@ -3119,12 +3095,23 @@ async function videoAction(act, vid, btn){
     }
     showQR(box2, sbDownloadUrl(v.sbPath, v.name), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
   }
+  else if(act === "excluir"){
+    /* Excluir um vídeo só: aviso antes, com o nome do vídeo e do evento.
+       Só apaga se confirmar — e registra quem excluiu na Central. */
+    var evDel = await idbGet("events", v.eventId);
+    var nomeEvDel = evDel && evDel.name ? evDel.name : "";
+    var okDel = await confirmarExclusao("Excluir o vídeo \"" + name + "\" do evento \"" + nomeEvDel + "\"? O vídeo sai do servidor e da galeria e não dá para desfazer. Tem certeza?");
+    if(!okDel) return;
+    btn.disabled = true; btn.textContent = "Excluindo...";
+    await excluirVideo360(v, nomeEvDel);
+    await renderVideos(); renderSbList(); updateEventGalleryBox();
+    alert("Vídeo excluído.");
+  }
 }
 async function ensureEvent(){
   if(currentEventId) return currentEventId;
-  var ev = {id: uid(), name: "Evento sem nome", date: new Date().toISOString().slice(0,10), client: "", createdAt: Date.now(), driveLink: "", driveFolderId: "", driveFolderPending: true, music: chosenTrack || null, spotifyTrack: chosenTrack || null};
+  var ev = {id: uid(), name: "Evento sem nome", date: new Date().toISOString().slice(0,10), client: "", createdAt: Date.now(), music: chosenTrack || null, spotifyTrack: chosenTrack || null};
   await idbPut("events", ev); currentEventId = ev.id;
-  if(driveToken){ try{ await ensureEventFolder(ev); }catch(e){} }
   await loadEvents(); await openEvent(ev.id);
   return ev.id;
 }
@@ -3139,7 +3126,7 @@ async function saveFinalVideo(){
     var guest = ($("guestName").value || "").trim().replace(/[^a-zA-Z0-9À-ÿ]+/g, "-").replace(/^-+|-+$/g, "");
     var ext = extForBlob(finalBlob);
     var name = "video-360-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ext;
-    var rec = {id: uid(), eventId: evId, name: name, blob: finalBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), consent: !!($("chkConsent") && $("chkConsent").checked), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), driveLink: "", sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
+    var rec = {id: uid(), eventId: evId, name: name, blob: finalBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), consent: !!($("chkConsent") && $("chkConsent").checked), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
     await idbPut("videos", rec);
     $("finalInfo").textContent += " Salvo na pasta do evento \"" + ev.name + "\".";
     await renderVideos();
@@ -3149,25 +3136,10 @@ async function saveFinalVideo(){
 $("btnCreateEvent").addEventListener("click", async function(){
   var name = ($("evName").value || "").trim();
   if(!name){ alert("Digite o nome do evento."); return; }
-  var ev = {id: uid(), name: name, date: $("evDate").value || "", client: ($("evClient").value || "").trim(), createdAt: Date.now(), driveLink: "", driveFolderId: "", driveFolderPending: !driveToken, music: chosenTrack || null, spotifyTrack: chosenTrack || null};
+  var ev = {id: uid(), name: name, date: $("evDate").value || "", client: ($("evClient").value || "").trim(), createdAt: Date.now(), music: chosenTrack || null, spotifyTrack: chosenTrack || null};
   await idbPut("events", ev);
-  if(driveToken){
-    try{ await ensureEventFolder(ev); }
-    catch(e){ ev.driveFolderPending = true; await idbPut("events", ev); }
-  }
   $("evName").value = ""; $("evClient").value = "";
   await loadEvents(); await openEvent(ev.id);
-});
-$("btnCreateDriveFolder").addEventListener("click", async function(){
-  if(!currentEventId){ alert("Abra um evento primeiro."); return; }
-  if(!driveToken){ alert("Conecte o Google Drive primeiro, nas Configurações."); showScreen("screen-settings"); return; }
-  var ev = await idbGet("events", currentEventId);
-  try{
-    $("evDriveNote").textContent = "Criando a pasta do evento no Drive...";
-    await ensureEventFolder(ev);
-    await openEvent(ev.id);
-    alert("Pasta do evento criada no Drive, dentro de \"Plataforma 360\".");
-  }catch(e){ alert("Não consegui criar a pasta no Drive: " + e.message); }
 });
 $("btnCloseEvent").addEventListener("click", function(){
   currentEventId = null; $("eventOpen").style.display = "none"; loadEvents();
@@ -3189,9 +3161,10 @@ $("btnShareEvent").addEventListener("click", async function(){
   if(ev.client) lines.push("Cliente: " + ev.client);
   if(ev.date) lines.push("Data: " + ev.date.split("-").reverse().join("/"));
   lines.push("");
-  if(ev.driveLink) lines.push("Pasta com todos os vídeos: " + ev.driveLink);
-  vids.forEach(function(v, i){ lines.push((i+1) + ". " + v.name + (v.driveLink ? " — " + v.driveLink : v.hostedLink ? " — " + v.hostedLink : " (salvo no aparelho, baixe e envie)")); });
-  if(!ev.driveLink) lines.push("", "Os vídeos ainda não estão no Drive. Toque em \"Enviar vídeos do evento pro Drive\" para gerar o link da pasta.");
+  lines.push("Galeria com todos os vídeos: " + galeriaUrl(currentEventId));
+  vids.forEach(function(v, i){ lines.push((i+1) + ". " + v.name + (v.sbLink ? " — " + v.sbLink : v.hostedLink ? " — " + v.hostedLink : " (salvo no aparelho, baixe e envie)")); });
+  var nenhumEnviado = !vids.some(function(v){ return !!v.sbLink; });
+  if(nenhumEnviado) lines.push("", "Os vídeos ainda não foram enviados para o servidor. Toque em \"Enviar para o servidor\" para gerar o link da galeria.");
   var text = lines.join("\n");
   $("evShareNote").textContent = "Texto do evento pronto. Use o compartilhamento do celular (no iPhone aparece o AirDrop) ou copie o texto.";
   try{
@@ -3202,144 +3175,13 @@ $("btnShareEvent").addEventListener("click", async function(){
 });
 $("btnQREvent").addEventListener("click", async function(){
   if(!currentEventId) return;
-  var ev = await idbGet("events", currentEventId);
-  if(!ev.driveLink){ alert("A pasta do evento ainda não foi criada no Drive, então o QR não tem para onde apontar.\n\nConecte o Google Drive nas Configurações e toque em \"Enviar pro Drive\": a pasta do evento é criada dentro de \"Plataforma 360\" e o QR passa a apontar para ela."); return; }
-  showQR($("evQRBox"), ev.driveLink, "QR Code da pasta do evento no Drive. O cliente aponta a câmera e baixa todos os vídeos.");
-});
-
-/* ================= Google Drive ================= */
-var driveToken = null;
-function loadGIS(){
-  return new Promise(function(res){
-    if(window.google && window.google.accounts){ res(true); return; }
-    var s = document.createElement("script");
-    s.src = "https://accounts.google.com/gsi/client";
-    s.onload = function(){ res(true); }; s.onerror = function(){ res(false); };
-    document.head.appendChild(s);
-  });
-}
-$("btnDriveConnect").addEventListener("click", async function(){
-  var cid = ($("driveClientId").value || "").trim();
-  if(!cid || cid.indexOf(".apps.googleusercontent.com") < 0){ alert("Cole o Client ID do Google no campo acima."); return; }
-  var ok = await loadGIS();
-  if(!ok){ alert("Sem internet para carregar o login do Google. Tente com internet."); return; }
-  try{
-    var client = google.accounts.oauth2.initTokenClient({
-      client_id: cid,
-      scope: "https://www.googleapis.com/auth/drive.file",
-      callback: function(resp){
-        if(resp && resp.access_token){
-          driveToken = resp.access_token;
-          $("driveStatus").textContent = "Conectado ao Google Drive. Criando as pastas dos eventos dentro de \"Plataforma 360\"…";
-          processPendingFolders().then(function(){
-            $("driveStatus").textContent = "Conectado ao Google Drive. As pastas dos eventos ficam dentro de \"Plataforma 360\". Agora você pode enviar os vídeos do evento.";
-          });
-        } else { $("driveStatus").textContent = "Não consegui conectar. Tente de novo."; }
-      }
-    });
-    client.requestAccessToken({prompt:""});
-  }catch(e){ alert("Erro ao conectar o Drive: " + e.message); }
-});
-async function driveApi(path, method, body, isUpload){
-  var headers = {Authorization: "Bearer " + driveToken};
-  var opts = {method: method || "GET", headers: headers};
-  if(body){
-    if(isUpload){ opts.body = body; }
-    else { headers["Content-Type"] = "application/json"; opts.body = JSON.stringify(body); }
-  }
-  var r = await fetch("https://www.googleapis.com" + path, opts);
-  if(!r.ok){ var txt = await r.text(); throw new Error("Drive respondeu " + r.status + ": " + txt.slice(0,200)); }
-  var ct = r.headers.get("content-type") || "";
-  return ct.indexOf("json") >= 0 ? r.json() : r.text();
-}
-var ROOT_FOLDER_NAME = "Plataforma 360";
-var rootFolderId = null;
-try{ rootFolderId = localStorage.getItem("mk360RootFolderId") || null; }catch(e){}
-async function findFolderByName(name, parentId){
-  var q = "name='" + name.replace(/'/g, "\\'") + "' and mimeType='application/vnd.google-apps.folder' and trashed=false";
-  if(parentId) q += " and '" + parentId + "' in parents";
-  var res = await driveApi("/drive/v3/files?q=" + encodeURIComponent(q) + "&fields=files(id,name)&spaces=drive&pageSize=10", "GET");
-  return (res && res.files && res.files.length) ? res.files[0] : null;
-}
-async function ensureRootFolder(){
-  if(rootFolderId) return rootFolderId;
-  var found = await findFolderByName(ROOT_FOLDER_NAME, null);
-  if(found){ rootFolderId = found.id; }
-  else {
-    var created = await driveApi("/drive/v3/files", "POST", {name: ROOT_FOLDER_NAME, mimeType: "application/vnd.google-apps.folder"});
-    rootFolderId = created.id;
-  }
-  try{ localStorage.setItem("mk360RootFolderId", rootFolderId); }catch(e){}
-  return rootFolderId;
-}
-async function ensureEventFolder(ev){
-  if(ev.driveFolderId) return ev.driveFolderId;
-  if(!driveToken) throw new Error("Drive não conectado");
-  var rootId = await ensureRootFolder();
-  var folderName = ev.name + (ev.date ? " — " + ev.date : "");
-  var existing = await findFolderByName(folderName, rootId);
-  var folderId;
-  if(existing){ folderId = existing.id; }
-  else {
-    var folder = await driveApi("/drive/v3/files", "POST", {name: folderName, mimeType: "application/vnd.google-apps.folder", parents: [rootId]});
-    folderId = folder.id;
-  }
-  try{ await driveApi("/drive/v3/files/" + folderId + "/permissions", "POST", {role:"reader", type:"anyone"}); }catch(e){}
-  ev.driveFolderId = folderId;
-  ev.driveLink = "https://drive.google.com/drive/folders/" + folderId;
-  ev.driveFolderPending = false;
-  await idbPut("events", ev);
-  return folderId;
-}
-async function processPendingFolders(){
-  if(!driveToken) return;
-  try{
-    var evs = await idbAll("events");
-    var pending = evs.filter(function(e){ return e.driveFolderPending && !e.driveFolderId; });
-    for(var i=0;i<pending.length;i++){
-      try{ await ensureEventFolder(pending[i]); }catch(e){}
-    }
-    if(pending.length){ await loadEvents(); if(currentEventId) await openEvent(currentEventId); }
-  }catch(e){}
-}
-$("btnDriveUpload").addEventListener("click", async function(){
-  if(semInternet()){ alert("Sem internet — o envio para o Drive precisa de internet. Os vídeos continuam salvos no aparelho; tente de novo quando a internet voltar."); return; }
-  if(!currentEventId){ alert("Abra um evento primeiro."); return; }
-  if(!driveToken){ alert("Conecte o Google Drive primeiro, no botão acima."); return; }
-  var ev = await idbGet("events", currentEventId);
-  var all = await idbAll("videos");
-  var vids = all.filter(function(v){ return v.eventId === currentEventId; });
-  if(!vids.length){ alert("Este evento ainda não tem vídeos."); return; }
-  $("driveStatus").textContent = "Enviando " + vids.length + " vídeo(s) para o Drive... não feche o aplicativo.";
-  try{
-    var folderId = await ensureEventFolder(ev);
-    for(var i=0;i<vids.length;i++){
-      var v = vids[i];
-      if(v.driveFileId) continue;
-      $("driveStatus").textContent = "Enviando vídeo " + (i+1) + " de " + vids.length + ": " + v.name + "...";
-      var meta = {name: v.name, parents: [folderId]};
-      var form = new FormData();
-      form.append("metadata", new Blob([JSON.stringify(meta)], {type:"application/json"}));
-      form.append("file", v.blob);
-      var up = await driveApi("/upload/drive/v3/files?uploadType=multipart", "POST", form, true);
-      v.driveFileId = up.id;
-      v.driveLink = "https://drive.google.com/file/d/" + up.id + "/view";
-      await idbPut("videos", v);
-    }
-    await loadEvents(); await openEvent(ev.id);
-    var link = $("driveLink"); link.href = ev.driveLink; link.textContent = ev.driveLink;
-    $("driveOut").style.display = "block";
-    showQR($("driveQRBox"), ev.driveLink, "QR Code da pasta do evento no Drive. O cliente aponta a câmera e baixa todos os vídeos.");
-    $("driveStatus").textContent = "Pronto! " + vids.length + " vídeo(s) no Drive, na pasta \"" + ev.name + "\". Use o botão Compartilhar evento ou o QR Code para enviar ao cliente.";
-  }catch(e){
-    $("driveStatus").textContent = "Erro ao enviar para o Drive: " + e.message;
-    alert("Não consegui enviar para o Drive: " + e.message + "\nVerifique a internet e se a conta do Google autorizou o acesso.");
-  }
+  var upsQ = await sbEventEnviados(currentEventId);
+  if(!upsQ.length){ alert("Nenhum vídeo enviado para o servidor ainda, então o QR não tem para onde apontar.\n\nToque em \"Enviar para o servidor\" para gerar o link e o QR da galeria."); return; }
+  showQR($("evQRBox"), galeriaUrl(currentEventId), "QR Code da galeria do evento — o cliente aponta a câmera e baixa todos os vídeos.");
 });
 
 /* ================= Servidor Supabase — vídeos 360 (5 dias) =================
-   Caminho a mais, não substitui o Google Drive. O vídeo fica no celular,
-   sobe para o bucket público "videos-360" no Supabase (projeto central-uso-mk),
+   O vídeo fica no celular, sobe para o bucket público "videos-360" no Supabase (projeto central-uso-mk),
    gera link público + QR Code para o cliente baixar e é apagado do servidor
    depois de 5 dias. Não cria tabela nova: o prazo usa a data de criação que
    a API de listagem do Storage devolve (created_at) e a data do envio
@@ -3704,6 +3546,120 @@ function sbApagarArquivo(path){
     headers: {apikey: key, Authorization: "Bearer " + key}
   }, 15000).then(function(r){ if(!r.ok && r.status !== 404) throw new Error("Servidor respondeu " + r.status); });
 }
+/* ============ EXCLUSÃO DE VÍDEOS (com confirmação e registro na Central) ============
+   Excluir um vídeo só (na lista do evento ou na lista do servidor) ou todos
+   os vídeos do evento de uma vez. Tudo passa pelo aviso de confirmação
+   (confirmarExclusao) — nada é apagado sem a pessoa confirmar — e cada
+   exclusão é registrada na tabela exp_exclusoes do Supabase, a mesma que a
+   aba EXCLUSÕES da Central de Uso MK lê, com sistema="mk-360" e o nome e o
+   login de quem excluiu (sessão da trava de login): é a prova de quem
+   apagou o quê. Sem internet, o registro fica numa fila no aparelho e
+   envia sozinho quando a internet voltar. A limpeza automática de 5 dias
+   também registra aqui, como "Sistema (limpeza automática)".
+   A página pública da galeria (galeria.html) NÃO tem botão de excluir de
+   propósito: ela é aberta pelo cliente, sem login, e não daria para saber
+   quem excluiu — e qualquer pessoa com o link poderia apagar os vídeos do
+   cliente. Excluir é só aqui dentro do aplicativo, com login. */
+var EXC_OUTBOX_KEY = "mk360-exclusoes-outbox-v1";
+function sessao360(){
+  try{
+    var s = JSON.parse(localStorage.getItem("mk-sessao-mk-360") || "null");
+    if(s && s.nome && s.exp && Date.now() < s.exp) return s;
+  }catch(e){}
+  return null;
+}
+function excId(){ return "exc-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); }
+function excOutboxLer(){
+  try{ var o = JSON.parse(localStorage.getItem(EXC_OUTBOX_KEY) || "[]"); return Array.isArray(o) ? o : []; }catch(e){ return []; }
+}
+function excOutboxSalvar(o){ try{ localStorage.setItem(EXC_OUTBOX_KEY, JSON.stringify(o)); }catch(e){} }
+/* Grava a exclusão na Central (tabela exp_exclusoes). "quem" é opcional:
+   sem ele, usa a sessão atual; a limpeza automática passa
+   {nome:"Sistema (limpeza automática)", login:"sistema"}. Nunca quebra o
+   aplicativo: se falhar ou estiver sem internet, a linha fica na fila e
+   envia sozinha depois. */
+function registrarExclusao360(tipo, resumo, itemId, quem){
+  var s = quem || null;
+  if(!s){
+    var ses = sessao360();
+    s = ses ? { nome: ses.nome || "—", login: ses.login || "sem login" } : { nome: "—", login: "sem login" };
+  }
+  var row = { id: excId(), sistema: "mk-360", tipo: tipo, resumo: resumo || "", item_id: itemId || "",
+    por_nome: s.nome || "—", por_login: s.login || "sem login", criado_em: new Date().toISOString() };
+  var out = excOutboxLer(); out.push(row); excOutboxSalvar(out);
+  enviarExclusoesPendentes();
+  return row;
+}
+/* Envia as exclusões que ficaram na fila (sem internet na hora). Uma por
+   vez; se uma falhar, para e tenta de novo na próxima vez. */
+function enviarExclusoesPendentes(){
+  var out = excOutboxLer();
+  if(!out.length) return Promise.resolve(true);
+  if(typeof navigator !== "undefined" && navigator.onLine === false) return Promise.resolve(false);
+  var key = sb360Key();
+  if(!key) return Promise.resolve(false);
+  var chain = Promise.resolve(true);
+  out.forEach(function(row){
+    chain = chain.then(function(ok){
+      if(!ok) return false;
+      return fetch(SB360_URL + "/rest/v1/exp_exclusoes", { method: "POST",
+          headers: { apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json", Prefer: "return=minimal" },
+          body: JSON.stringify(row) })
+        .then(function(r){ return !!r.ok; }, function(){ return false; })
+        .then(function(ok2){
+          if(ok2){ excOutboxSalvar(excOutboxLer().filter(function(x){ return x.id !== row.id; })); }
+          return ok2;
+        });
+    });
+  });
+  return chain;
+}
+/* Aviso de confirmação em português, no estilo do aplicativo (dourado
+   sobre preto). Devolve true só se a pessoa tocar em "Sim, excluir". */
+function confirmarExclusao(texto){
+  return new Promise(function(resolve){
+    var m = $("excModal");
+    if(!m){ resolve(window.confirm(texto)); return; }
+    $("excModalTxt").textContent = texto;
+    m.style.display = "flex";
+    var sim = $("excModalSim"), nao = $("excModalNao");
+    function fechar(v){ m.style.display = "none"; sim.onclick = null; nao.onclick = null; resolve(v); }
+    sim.onclick = function(){ fechar(true); };
+    nao.onclick = function(){ fechar(false); };
+  });
+}
+/* Apaga UM vídeo de verdade: tira do bucket (se foi enviado), tira da fila
+   de envio, tira da lista do aparelho e refaz o galeria.json do evento
+   (sem o vídeo; se não sobrou nenhum, o galeria.json é apagado). Depois
+   registra a exclusão na Central. Quem chama já pediu a confirmação. */
+async function excluirVideo360(v, evNome){
+  var nome = (v && v.name) || "vídeo";
+  var ev = evNome || "";
+  if(v.sbPath){ try{ await sbApagarArquivo(v.sbPath); }catch(e){} }
+  try{ sbFilaRemove(v.id); }catch(e){}
+  try{ await idbDel("videos", v.id); }catch(e){}
+  try{ await sbAtualizarGaleriaJson(v.eventId); }catch(e){}
+  registrarExclusao360("video",
+    "Vídeo \"" + nome + "\" do evento \"" + ev + "\" excluído" + (v.sbPath ? " (apagado do servidor e da galeria)" : " (só estava no aparelho)"),
+    v.sbPath || v.id);
+}
+/* Apaga TODOS os vídeos do evento de uma vez (lote). Registra UMA linha na
+   Central, com a quantidade de vídeos. Quem chama já pediu a confirmação. */
+async function excluirTodosVideosEvento(evId, evNome){
+  var all = await idbAll("videos");
+  var vids = all.filter(function(v){ return v.eventId === evId; });
+  var apagados = 0;
+  for(var i = 0; i < vids.length; i++){
+    try{ if(vids[i].sbPath) await sbApagarArquivo(vids[i].sbPath); }catch(e){}
+    try{ sbFilaRemove(vids[i].id); }catch(e){}
+    try{ await idbDel("videos", vids[i].id); apagados++; }catch(e){}
+  }
+  try{ await sbAtualizarGaleriaJson(evId); }catch(e){}
+  registrarExclusao360("evento",
+    "Todos os vídeos do evento \"" + (evNome || "") + "\" excluídos (" + apagados + " vídeo(s))",
+    evId);
+  return apagados;
+}
 async function sbEnviarVideo(v, btn, opts){
   opts = opts || {};
   var auto = !!opts.auto;
@@ -3891,6 +3847,22 @@ $("btnSbCleanup").addEventListener("click", async function(){
   if(el) el.textContent = n > 0 ? ("Pronto! " + n + " vídeo(s) expirado(s) apagado(s) do servidor.") : "Nenhum vídeo expirado no servidor. Tudo certo.";
   await renderSbList();
 });
+/* Excluir TODOS os vídeos do evento aberto de uma vez (lote): aviso antes,
+   com a quantidade de vídeos e o nome do evento. Só apaga se confirmar —
+   e registra UMA linha na Central, com a quantidade. */
+$("btnSbExcluirTodos").addEventListener("click", async function(){
+  if(!currentEventId){ alert("Abra um evento primeiro."); return; }
+  var all = await idbAll("videos");
+  var vids = all.filter(function(v){ return v.eventId === currentEventId; });
+  if(!vids.length){ alert("Nenhum vídeo neste evento para excluir."); return; }
+  var ev3 = await idbGet("events", currentEventId);
+  var nomeEv3 = ev3 && ev3.name ? ev3.name : "";
+  var ok3 = await confirmarExclusao("Excluir TODOS os " + vids.length + " vídeo(s) do evento \"" + nomeEv3 + "\"? Todos saem do servidor e da galeria de uma vez e não dá para desfazer. Tem certeza?");
+  if(!ok3) return;
+  var apagados = await excluirTodosVideosEvento(currentEventId, nomeEv3);
+  await renderVideos(); renderSbList(); updateEventGalleryBox();
+  alert(apagados + " vídeo(s) excluído(s) do evento \"" + nomeEv3 + "\".");
+});
 async function renderSbList(){
   var list = $("sbList"); if(!list) return;
   try{
@@ -3911,7 +3883,7 @@ async function renderSbList(){
         : ' <span class="tag">restam ' + dias + ' dia(s)</span>';
       d.innerHTML = "<b>" + esc(v.name) + "</b>" + (ev ? " — " + esc(ev.name) : "") + warn +
         '<p class="mut" style="margin:4px 0">Enviado em ' + new Date(v.sbUploadedAt).toLocaleString("pt-BR") + ' • <a href="' + esc(v.sbLink) + '" target="_blank" style="color:#f0b429">Abrir link</a></p>' +
-        '<div><button class="btn sec" data-sbcopy="' + v.id + '">🔗 Copiar link</button> <button class="btn sec" data-sbqr="' + v.id + '">🔳 Ver QR</button></div><div class="sb-qr" style="margin-top:8px"></div>';
+        '<div><button class="btn sec" data-sbcopy="' + v.id + '">🔗 Copiar link</button> <button class="btn sec" data-sbqr="' + v.id + '">🔳 Ver QR</button> <button class="btn sec" data-sbdel="' + v.id + '" style="border-color:#b3232a;color:#ff8a8a">🗑 Excluir</button></div><div class="sb-qr" style="margin-top:8px"></div>';
       list.appendChild(d);
     });
     list.querySelectorAll("[data-sbcopy]").forEach(function(b){
@@ -3922,6 +3894,18 @@ async function renderSbList(){
         var v = await idbGet("videos", b.getAttribute("data-sbqr")); if(!v || !v.sbLink) return;
         var box = b.closest(".ev-item").querySelector(".sb-qr");
         showQR(box, sbDownloadUrl(v.sbPath, v.name), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
+      });
+    });
+    list.querySelectorAll("[data-sbdel]").forEach(function(b){
+      b.addEventListener("click", async function(){
+        var v = await idbGet("videos", b.getAttribute("data-sbdel")); if(!v) return;
+        var ev2 = await idbGet("events", v.eventId);
+        var nomeEv2 = ev2 && ev2.name ? ev2.name : "";
+        var ok2 = await confirmarExclusao("Excluir o vídeo \"" + (v.name || "") + "\" do evento \"" + nomeEv2 + "\"? O vídeo sai do servidor e da galeria e não dá para desfazer. Tem certeza?");
+        if(!ok2) return;
+        await excluirVideo360(v, nomeEv2);
+        await renderVideos(); renderSbList(); updateEventGalleryBox();
+        alert("Vídeo excluído.");
       });
     });
   }catch(e){ list.innerHTML = '<p class="mut">Não consegui listar os vídeos enviados.</p>'; }
@@ -3955,7 +3939,12 @@ async function limparVideosExpirados(){
           if(all[k].sbPath === path && f.created_at && all[k].sbCreatedAt !== f.created_at){ all[k].sbCreatedAt = f.created_at; await idbPut("videos", all[k]); }
         }
         if(created && Date.now() - created > SB360_MS){
-          try{ await sbApagarArquivo(path); apagados++; evsAfetados[evs[i].id] = true; }catch(e){ continue; }
+          var nomeApagado = "";
+          for(var n2 = 0; n2 < all.length; n2++){ if(all[n2].sbPath === path){ nomeApagado = all[n2].name || ""; break; } }
+          try{
+            await sbApagarArquivo(path); apagados++; evsAfetados[evs[i].id] = true;
+            try{ registrarExclusao360("video", "Vídeo \"" + (nomeApagado || f.name) + "\" do evento \"" + (evs[i].name || "") + "\" apagado automaticamente (expirou após 5 dias)", path, { nome: "Sistema (limpeza automática)", login: "sistema" }); }catch(e2){}
+          }catch(e){ continue; }
           for(var m=0;m<all.length;m++){
             if(all[m].sbPath === path){ all[m].sbPath = ""; all[m].sbLink = ""; all[m].sbUploadedAt = 0; all[m].sbCreatedAt = ""; await idbPut("videos", all[m]); }
           }
@@ -3977,9 +3966,9 @@ setTimeout(function(){ limparVideosExpirados().catch(function(){}); }, 5000);
 /* Fila offline: quando a internet voltar, envia sozinho o que ficou na fila;
    ao abrir o aplicativo, confere a fila também. O aviso de QR offline é
    atualizado junto (online/offline). */
-window.addEventListener("online", function(){ atualizarAvisosOffline(); sbProcessarFila(); });
+window.addEventListener("online", function(){ atualizarAvisosOffline(); sbProcessarFila(); try{ enviarExclusoesPendentes(); }catch(e){} });
 window.addEventListener("offline", function(){ atualizarAvisosOffline(); });
-setTimeout(function(){ atualizarAvisosOffline(); sbProcessarFila().catch(function(){}); }, 8000);
+setTimeout(function(){ atualizarAvisosOffline(); sbProcessarFila().catch(function(){}); try{ enviarExclusoesPendentes(); }catch(e){} }, 8000);
 
 
 /* ============ Instalação do Captura 360 ============ */
@@ -4042,7 +4031,7 @@ if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catc
    720x1280 (PNG da Mayara ou tema), mesmo filtro, mesma contagem 3-2-1,
    mesmas bolinhas de envio (WhatsApp / Compartilhar / QR com download
    direto), mesma galeria do evento (IndexedDB), mesmo envio ao servidor
-   Supabase (bucket videos-360, link por 5 dias) e ao Drive. A foto e
+   Supabase (bucket videos-360, link por 5 dias). A foto é
    composta no mesmo canvas 720x1280 com drawVideoCover + drawFrame, que
    e a mesma composicao que o video final usa. O fluxo de video nao muda. */
 var captureMode = "360";
@@ -4149,7 +4138,7 @@ function showPhotoPreview(blob, art){
   setPreviewBubbles(true); /* bolinhas da prévia valem para a foto do Totem também */
   /* Salva na galeria do evento e vira o alvo do envio ao servidor / QR,
      igual ao video final (lastSavedVideo). */
-  saveFinalPhoto(art).then(function(rec){ lastSavedVideo = rec || null; updateShareDriveBox(); updateSbBox(); if(rec) sbAutoEnviar(rec); /* envio automático para o servidor, sem travar a tela */ });
+  saveFinalPhoto(art).then(function(rec){ lastSavedVideo = rec || null; updateSbBox(); if(rec) sbAutoEnviar(rec); /* envio automático para o servidor, sem travar a tela */ });
   showScreen("screen-preview");
 }
 async function saveFinalPhoto(art){
@@ -4161,7 +4150,7 @@ async function saveFinalPhoto(art){
     var guest = ($("guestName").value || "").trim().replace(/[^a-zA-Z0-9À-ÿ]+/g, "-").replace(/^-+|-+$/g, "");
     var name = art ? ("arte-totem-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ".jpg") : ("foto-totem-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ".jpg");
     var fxLabel = art ? ("Arte Totem • " + art.count + " fotos • " + art.layoutName + (filterSel && filterSel !== "normal" ? " • filtro " + filterSel : "")) : ("Foto Totem" + (filterSel && filterSel !== "normal" ? " • filtro " + filterSel : ""));
-    var rec = {id: uid(), eventId: evId, name: name, blob: photoBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), driveLink: "", sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
+    var rec = {id: uid(), eventId: evId, name: name, blob: photoBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
     await idbPut("videos", rec);
     $("finalInfo").textContent += " Salva na pasta do evento \"" + ev.name + "\".";
     await renderVideos();
@@ -4488,7 +4477,7 @@ function showScreen(id){
   else { stopFrameOverlay(); }
   window.scrollTo(0, 0);
   if(id === "screen-gallery"){ renderVideos(); }
-  if(id === "screen-share"){ updateShareDriveBox(); updateSbBox(); }
+  if(id === "screen-share"){ updateSbBox(); }
   if(id === "screen-settings"){ renderSbList(); }
   if(id === "screen-welcome"){ updateWelcome(); }
 }
@@ -4599,5 +4588,18 @@ setCaptureMode(captureMode);
   else { window.addEventListener("load", function(){ log("abriu"); }); }
 })();
 </script>
+<!-- Aviso de confirmação antes de excluir (nada é apagado sem a pessoa
+     confirmar). O texto é preenchido na hora, com o nome do vídeo ou a
+     quantidade de vídeos do evento. -->
+<div id="excModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:200;align-items:center;justify-content:center;padding:20px">
+  <div style="background:#141414;border:2px solid #d4af37;border-radius:14px;max-width:430px;width:100%;padding:20px">
+    <h3 style="color:#f0b429;margin:0 0 10px;font-size:18px">⚠ Excluir?</h3>
+    <p id="excModalTxt" style="margin:0 0 18px;line-height:1.6;font-size:15px"></p>
+    <div style="display:flex;gap:10px">
+      <button class="btn" id="excModalSim" style="flex:1;background:#b3232a;border-color:#b3232a;color:#fff">Sim, excluir</button>
+      <button class="btn sec" id="excModalNao" style="flex:1">Cancelar</button>
+    </div>
+  </div>
+</div>
 </body>
 </html>

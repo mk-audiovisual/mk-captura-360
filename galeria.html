@@ -81,6 +81,7 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
   <div class="v-actions">
     <a class="btn" id="viewerWhats" target="_blank" rel="noopener">💬 WhatsApp</a>
     <a class="btn sec" id="viewerDl" download>⬇ Baixar</a>
+    <button class="btn sec" id="viewerCopy" type="button">🔗 Copiar link</button>
   </div>
 </div>
 <!-- Desenvolvido por Claudinho Maceió -->
@@ -143,6 +144,7 @@ function render(filtro){
       '<p style="margin:0 0 4px">' + tagDias + (v.convidado ? '<span class="tag">👤 ' + esc(v.convidado) + '</span>' : "") + '</p>' +
       '<a class="btn" href="' + esc(v.download) + '">⬇ Baixar ' + (isFoto ? "foto" : "vídeo") + '</a>' +
       '<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent("Seu " + (isFoto ? "foto" : "vídeo") + " da Plataforma 360 — MK Audiovisual: " + v.download) + '">💬 WhatsApp</a>' +
+      '<button class="btn sec" type="button" data-copy="' + vis.indexOf(v) + '">🔗 Copiar link</button>' +
       '</div>';
   });
   html += '</div>';
@@ -269,9 +271,11 @@ function atualizarGaleria(){
    automática roda todos os vídeos em sequência em tela cheia (ao terminar
    um, passa para o próximo; repete em loop) até tocar em Parar. */
 var slideshowOn = false, slideTimer = null, slideIdx = 0;
+var viewerAtual = null; /* vídeo/foto aberto no visualizador (para o Copiar link) */
 function ehFoto(v){ return (v.tipo || "").indexOf("image/") === 0 || /\.jpe?g$|\.png$/i.test(v.nome || ""); }
 function abrirViewer(v){
   if(!v) return;
+  viewerAtual = v;
   var foto = ehFoto(v);
   $("viewerName").textContent = v.nome || "";
   var vv = $("viewerVideo"), vi = $("viewerImg");
@@ -290,6 +294,7 @@ function abrirViewer(v){
 }
 function fecharViewer(){
   slideshowParar();
+  viewerAtual = null;
   var vv = $("viewerVideo");
   try{ vv.pause(); }catch(e){}
   vv.removeAttribute("src"); vv.style.display = "none";
@@ -319,6 +324,36 @@ function slideshowParar(){
   slideshowOn = false;
   $("btnSlide").textContent = "▶ Apresentação automática";
 }
+/* Copia o link direto de download (o mesmo do botão Baixar): o cliente cola
+   no WhatsApp e baixa só aquele vídeo/foto, sem a galeria inteira. */
+function copiarLink(txt, botao){
+  var feito = function(){
+    if(!botao) return;
+    var t = botao.textContent; botao.textContent = "✓ Link copiado!";
+    setTimeout(function(){ botao.textContent = t; }, 2000);
+  };
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(feito, function(){ copiarLinkFallback(txt, feito); });
+  } else copiarLinkFallback(txt, feito);
+}
+function copiarLinkFallback(txt, feito){
+  var ta = document.createElement("textarea");
+  ta.value = txt; ta.style.position = "fixed"; ta.style.opacity = "0";
+  document.body.appendChild(ta); ta.select();
+  try{ document.execCommand("copy"); feito(); }
+  catch(e){ alert("Copie o link: " + txt); }
+  document.body.removeChild(ta);
+}
+$("list").addEventListener("click", function(e){
+  var b = e.target.closest("[data-copy]");
+  if(!b) return;
+  var idx = parseInt(b.getAttribute("data-copy"), 10);
+  var lista = visiveis.length ? visiveis : todos;
+  if(!isNaN(idx) && lista[idx]) copiarLink(lista[idx].download, b);
+});
+$("viewerCopy").addEventListener("click", function(){
+  if(viewerAtual) copiarLink(viewerAtual.download, $("viewerCopy"));
+});
 $("viewerClose").addEventListener("click", fecharViewer);
 $("viewerVideo").addEventListener("ended", function(){ if(slideshowOn) slideMostrar(slideIdx + 1); });
 $("btnSlide").addEventListener("click", function(){
