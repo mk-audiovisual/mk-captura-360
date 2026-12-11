@@ -1,9 +1,9 @@
-/* MK Captura 360 — Service Worker v24
+/* MK Captura 360 — Service Worker v28
    v24: navegação/index.html REDE-PRIMEIRO (com fallback para cache offline).
    Causa do bug: cache-first servia versão velha para sempre no aparelho
    instalado — o outro celular nunca recebia a sincronização do grupo.
    Assets (ícones, qrcode) continuam cache-first. */
-var CACHE = "mk-captura-360-v27";
+var CACHE = "mk-captura-360-v28";
 var FILES = ["./","index.html","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","./galeria.html"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
