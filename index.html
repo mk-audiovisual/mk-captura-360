@@ -1247,10 +1247,51 @@ var THEMES = {
 };
 function fmt(s){ s=Math.floor(s); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
 function setProg(p, txt){ $("progBar").style.width = Math.max(0, Math.min(100, p)) + "%"; if(txt) $("progText").textContent = txt; }
+/* Moldura com centro PRETO OPACO (ex.: arte enviada em JPG, sem
+   transparência) cobria o vídeo no render final: a arte aparecia e o
+   espaço vazio ficava preto, sem a pessoa. Correção: ao usar a moldura,
+   o fundo escuro ligado ao centro vira transparente (preenchimento a
+   partir do centro, sem tocar nas bordas/desenho da arte). Moldura que
+   já vem transparente não muda. Resultado guardado em cache. */
+var _frameProcCache = {src:null, canvas:null};
+function molduraComCentroTransparente(img){
+  try{
+    if(_frameProcCache.src === img.src && _frameProcCache.canvas) return _frameProcCache.canvas;
+    var W = 720, H = 1280;
+    var c = document.createElement("canvas"); c.width = W; c.height = H;
+    var x = c.getContext("2d", {willReadFrequently:true});
+    x.drawImage(img, 0, 0, W, H);
+    var id = x.getImageData(0, 0, W, H), d = id.data;
+    var cx = W>>1, cy = H>>1, ci = (cy*W+cx)*4;
+    if(d[ci+3] > 20){ /* centro opaco: abre o espaço vazio */
+      var cr = d[ci], cg = d[ci+1], cb = d[ci+2];
+      var visto = new Uint8Array(W*H), pilha = [cy*W+cx];
+      function ehFundo(p){
+        var i = p*4;
+        if(d[i+3] < 20) return true;
+        var dr = d[i]-cr, dg = d[i+1]-cg, db = d[i+2]-cb;
+        return (dr*dr+dg*dg+db*db) < 3600 || (d[i] < 55 && d[i+1] < 55 && d[i+2] < 80);
+      }
+      while(pilha.length){
+        var p = pilha.pop();
+        if(visto[p] || !ehFundo(p)) continue;
+        visto[p] = 1; d[p*4+3] = 0;
+        var px = p % W, py = (p/W)|0;
+        if(px > 0) pilha.push(p-1);
+        if(px < W-1) pilha.push(p+1);
+        if(py > 0) pilha.push(p-W);
+        if(py < H-1) pilha.push(p+W);
+      }
+      x.putImageData(id, 0, 0);
+    }
+    _frameProcCache = {src: img.src, canvas: c};
+    return c;
+  }catch(e){ return img; }
+}
 function drawFrame(ctx, W, H, elapsed){
   if(!$("chkFrame").checked) return;
   if(customFrameImg){
-    try{ ctx.drawImage(customFrameImg, 0, 0, W, H); }catch(e){}
+    try{ ctx.drawImage(molduraComCentroTransparente(customFrameImg), 0, 0, W, H); }catch(e){}
     drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280)));
     return;
   }
@@ -3055,6 +3096,14 @@ async function renderFinalVideo(){
     var src = document.createElement("video");
     src.src = origURL; src.muted = true; src.playsInline = true; src.preload = "auto";
     await new Promise(function(res, rej){ src.onloadedmetadata = res; src.onerror = rej; });
+    /* Espera o primeiro quadro de verdade (canplay + seek p/ 0): sem isso
+       o render podia desenhar vídeo vazio/preto atrás da moldura. */
+    await new Promise(function(res){
+      var done = false; function fim(){ if(!done){ done = true; res(); } }
+      src.oncanplay = fim; setTimeout(fim, 1500);
+      try{ src.currentTime = 0; }catch(e){}
+      if(src.readyState >= 3) fim();
+    });
     var dur = src.duration && isFinite(src.duration) ? src.duration : 5;
     var canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
     var ctx = canvas.getContext("2d");
@@ -3126,7 +3175,9 @@ async function renderFinalVideo(){
             return;
           }
           if(!videoStarted){ videoStarted = true; src.play().catch(function(){}); }
-          if(src.paused || src.ended) return;
+          /* Mesmo se o play() atrasar/pausar, desenha o quadro atual:
+             retornar aqui deixava o canvas preto no espaço da moldura. */
+          if(src.readyState < 2) return;
           var r = liveRateAt(src.currentTime || 0, dur);
           if(r !== lastRate){ lastRate = r; try{ src.playbackRate = r; }catch(e){} }
           ctx.clearRect(0,0,720,1280); drawVideoCover(ctx, src, 720, 1280); drawFrame(ctx, 720, 1280, el || 0);
