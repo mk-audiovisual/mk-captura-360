@@ -942,6 +942,8 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <div class="sheet-sec" id="secCamera">
 <h3>📷 Configurações da câmera</h3>
 <p class="mut" id="camDeviceInfo">Câmera: aguardando abrir…</p>
+<label for="camDeviceSel">Tipo de câmera (ultra wide afasta e mostra mais)</label>
+<select id="camDeviceSel"><option value="">Automática (traseira)</option></select>
 <div class="cam-ctl"><div class="row"><label for="camZoom">Zoom</label><output id="camZoomVal">1.0×</output></div>
 <input type="range" id="camZoom" min="1" max="1" step="0.1" value="1" disabled></div>
 <div class="cam-ctl"><div class="row"><label for="camTemp">Balanço — temperatura</label><output id="camTempVal">automático</output></div>
@@ -1019,11 +1021,11 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <input id="guestName" placeholder="Ex.: Maria Silva">
 <label for="whatsNumber">Número do WhatsApp do cliente (com DDD)</label>
 <input id="whatsNumber" inputmode="tel" placeholder="Ex.: 11999998888">
+<div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:15px">
+<label><input type="radio" name="waMode" value="auto" checked style="width:auto"> Automático</label>
+<label><input type="radio" name="waMode" value="link" style="width:auto"> Enviar LINK</label>
+<label><input type="radio" name="waMode" value="mp4" style="width:auto"> Enviar MP4 direto</label></div>
 <button class="btn big" id="btnSendClient" disabled style="margin-top:12px">📩 Enviar pelo WhatsApp</button>
-<label for="guestName">Nome do cliente</label>
-<input id="guestName" placeholder="Ex.: Maria Silva">
-<label for="whatsNumber">Número do WhatsApp do cliente (com DDD)</label>
-<input id="whatsNumber" inputmode="tel" placeholder="Ex.: 11999998888">
 </div>
 <p class="mut" id="shareHowto">Se o vídeo já subiu para o servidor, ao tocar em WhatsApp (ou em Enviar, com o número digitado acima) o WhatsApp abre com a mensagem pronta e o link direto do vídeo do cliente — é só tocar em enviar uma vez e ele baixa só o vídeo dele. Se o vídeo ainda não subiu, o vídeo vai como anexo pelo compartilhar do celular: é só escolher o WhatsApp e a pessoa. Se o celular não permitir anexar direto, o vídeo é baixado no aparelho e abre a conversa com o número acima para você enviar o anexo. Os vídeos ficam salvos no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai.</p>
 <div class="share-bubbles">
@@ -1051,7 +1053,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <div class="drivebox" id="sbBox" style="display:none">
 <b>☁ Servidor MK — link por 5 dias</b>
 <p class="mut">O vídeo ou a foto vai sozinho para o servidor da MK assim que fica pronto — não precisa tocar em nada. O link fica válido por 5 dias — depois o servidor apaga sozinho. O vídeo ou a foto continua salvo neste aparelho, com qualidade total. Sem internet na hora, o vídeo entra na fila e envia sozinho quando a internet voltar.</p>
-<button class="btn" id="btnSbUpload">☁ Enviar para o servidor</button>
+<button class="btn" id="btnSbUpload" style="display:none">☁ Enviar para o servidor</button>
 <button class="btn sec" id="btnSbCopy" style="display:none">🔗 Copiar link</button>
 <div class="progress"><i id="sbProgBar" style="width:0%"></i></div>
 <p class="mut" id="sbStatus">Gere o vídeo final primeiro.</p>
@@ -1353,7 +1355,7 @@ var _frameProcCache = {src:null, canvas:null};
 function molduraComCentroTransparente(img){
   try{
     if(_frameProcCache.src === img.src && _frameProcCache.canvas) return _frameProcCache.canvas;
-    var W = 720, H = 1280;
+    var W = 540, H = 960;
     var c = document.createElement("canvas"); c.width = W; c.height = H;
     var x = c.getContext("2d", {willReadFrequently:true});
     x.drawImage(img, 0, 0, W, H);
@@ -1538,7 +1540,7 @@ async function openCamera(force){
        Agora pede Full HD (1920x1080) e 30 quadros por segundo; o navegador
        entrega o máximo que o celular suporta. O vídeo final continua
        720x1280 (formato da moldura), mas desenhado a partir da fonte Full HD. */
-    var _fraco=aparelhoFraco(); stream = await navigator.mediaDevices.getUserMedia({video:{facingMode:facing, width:{ideal:_fraco?1280:1920}, height:{ideal:_fraco?720:1080}, frameRate:{ideal:30,max:30}}, audio:true});
+    var _cid=""; try{_cid=localStorage.getItem('mk360CamId')||'';}catch(e){} var _vc=_cid?{deviceId:{exact:_cid}}:{facingMode:facing}; stream = await navigator.mediaDevices.getUserMedia({video:Object.assign(_vc,{ width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30,max:30}}), audio:true});
     var v = $("cam"); v.srcObject = stream; await v.play();
     $("camStatus").textContent = captureMode === "totem" ? "Câmera aberta. Posicione a pessoa na frente do totem." : "Câmera aberta. Posicione o celular na plataforma 360.";
     $("btnRec").disabled = false; $("btnPhoto").disabled = false; $("btnFlip").disabled = false;
@@ -1581,7 +1583,8 @@ function frameOverlayTick(ts){
       if(!ts || ts - frameOverlayLast >= 100){
         frameOverlayLast = ts || 0;
         var v = $("cam");
-        if(v && v.readyState >= 2){
+        var _k=(customFrameImg?customFrameImg.src:$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
+        if(v && v.readyState >= 2 && _k!==window._ovKey){ window._ovKey=_k;
           var fctx = cv.getContext("2d");
           fctx.clearRect(0, 0, 360, 640);
           drawFrame(fctx, 360, 640, Date.now() % 100000);
@@ -1664,10 +1667,10 @@ function motionTick(){
    (H.264, que o WhatsApp reproduz) quando o navegador suportar; se não
    suportar, cai para WebM VP9. O tipo do arquivo final segue o formato
    gravado (extForBlob), nunca fixo em ".webm". */
-var REC_BITS = 12000000; /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
+var REC_BITS = 7000000; /* v29 fluido */ /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
    O vídeo CRU (gravação original) NÃO fica guardado: depois de renderizar o
    vídeo final ele é excluído da memória (discardRawVideo) — ver showFinal. */
-var REC_BITS_LIGHT = 3000000; /* v21: exibição/servidor leve e fluida (720x1280, 3 Mbps);
+var REC_BITS_LIGHT = 2500000; /* v21: exibição/servidor leve e fluida (720x1280, 3 Mbps);
    o arquivo do cliente/download/compartilhar continua o final de 12 Mbps. */
 function aparelhoFraco(){ try{ return (navigator.hardwareConcurrency||8)<=4 || (navigator.deviceMemory||8)<=4; }catch(e){ return false; } }
 var previewURL = null; /* URL só de exibição (leve); download usa finalURL (total) */ /* 6 Mbps — versão leve que vai para o servidor (720x1280).
@@ -1856,7 +1859,7 @@ function startRecording(){
   resetPreviewState();
   chunks = [];
   var mime = pickMime();
-  var _rb=aparelhoFraco()?8000000:REC_BITS; try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:_rb} : {videoBitsPerSecond:_rb}); }
+  var _rb=6000000; try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:_rb} : {videoBitsPerSecond:_rb}); }
   catch(e){ alert("Este navegador não permite gravar vídeo: " + e.message); return; }
   rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = function(){
@@ -2891,7 +2894,7 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
        o vídeo final depois (reencodificarLeve), sem quebrar nada. */
     finalBlobLight = null;
     var lightChunks = [], mrLight = null, stopped = 0;
-    if(sbQualidadeEnvio() === "leve"){
+    if(false){ /* v29: um gravador só, sem travar */
       try{
         mrLight = new MediaRecorder(cs, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS_LIGHT} : {videoBitsPerSecond:REC_BITS_LIGHT});
         mrLight.ondataavailable = function(e){ if(e.data && e.data.size) lightChunks.push(e.data); };
@@ -2942,7 +2945,7 @@ async function extractFrames(src, dur, fps){
     octx.clearRect(0,0,720,1280); drawVideoCover(octx, src, 720, 1280);
     if(centroPreto()) pretos++;
     drawFrame(octx, 720, 1280, idx*1000/fps);
-    var _fb = await new Promise(function(res){ off.toBlob(res, "image/jpeg", 0.85); });
+    var _fb = await new Promise(function(res){ off.toBlob(res, "image/jpeg", 0.8); });
     frames.push(_fb ? URL.createObjectURL(_fb) : off.toDataURL("image/jpeg", 0.92));
     setProg(10 + (frames.length/total)*40, "Extraindo quadros " + frames.length + " de " + total + "...");
   }
@@ -3123,7 +3126,7 @@ function showFinal(blob, label){
   if($("btnEmail")) $("btnEmail").disabled = false;
   setPreviewBubbles(true); /* bolinhas da prévia em tela cheia já podem enviar */
   var bg = $("btnPreviewGallery"); if(bg) bg.style.display = currentEventId ? "" : "none"; /* "Ver todos os vídeos do evento" (Rodada 6) */
-  saveFinalVideo().then(function(rec){
+  lastSavedVideo=null; saveFinalVideo().then(function(rec){
     lastSavedVideo = rec || null;
     /* Guarda a versão leve (6 Mbps) na memória, só até o envio terminar —
        o vídeo final (12 Mbps) continua guardado na galeria do aparelho. */
@@ -3291,7 +3294,7 @@ async function renderFinalVideo(){
       var needsFrames = hasFx("reverse") || hasFx("boomerang");
       if(needsFrames){
         setProg(10, "Extraindo os quadros... isso pode demorar um pouco.");
-        var fr = await extractFrames(src, dur, 10);
+        var fr = await extractFrames(src, dur, 8);
         var order = buildEffectOrder(fr.imgs, fxList, fxScope);
         if(introCardOn || outroCardOn){
           var evName = ($("camEventName") ? $("camEventName").textContent : "") || "MK AUDIOVISUAL";
@@ -3462,6 +3465,9 @@ async function sendVideoWhatsApp(blob, name, linkDireto){
   var link = "";
   if(arguments.length > 2){ link = linkDireto || ""; }
   else { link = await linkDiretoVideoAtual(); }
+  var _wm=(document.querySelector('input[name=waMode]:checked')||{}).value||"auto";
+  if(_wm==="mp4") link="";
+  if(_wm==="link" && !link){ alert("O vídeo ainda está subindo sozinho para o servidor. O link libera assim que terminar — ou escolha MP4 direto para enviar já."); return; }
   if(link){
     window.open(waNum ? "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msgWhatsComLink(link, foto)) : "https://wa.me/?text=" + encodeURIComponent(msgWhatsComLink(link, foto)), "_blank");
     return;
@@ -3582,7 +3588,7 @@ async function mostrarQRCompartilhar(){
     if(semInternet()){
       alert("Sem internet — o QR só vai funcionar depois que o vídeo subir para o banco. O vídeo está guardado neste aparelho, nada se perde. O vídeo entrou na fila e envia sozinho quando a internet voltar; aí o QR já funciona.\n\nSem internet, manda pelo AirDrop (iPhone) ou Compartilhar — funciona sem internet.");
     } else {
-      alert("Este vídeo ainda não foi enviado para o servidor, então o QR não tem para onde apontar.\n\nToque em \"Enviar para o servidor\" (abaixo) para gerar o link e o QR de download direto, ou cole o link do vídeo hospedado no campo acima.");
+      alert("O vídeo está subindo sozinho para o servidor. O QR Code libera assim que terminar de subir — não precisa tocar em nada.");
     }
     return;
   }
@@ -6122,6 +6128,58 @@ if($("btnFinalSend")) $("btnFinalSend").addEventListener("click",function(){
 document.querySelectorAll("#fxRow input[type=checkbox]").forEach(function(c){ c.addEventListener("change",modeLabel); });
 modeLabel(); galThumb(); camControls(); finalCard();
 setInterval(function(){ modeLabel(); galThumb(); camControls(); finalCard(); },1000);
+})();
+</script>
+
+<style id="mk-v29">
+#frameOverlay{object-fit:fill!important}
+#screen-preview.fullscreen video#finalVideo{object-fit:cover!important}
+#previewFrame{object-fit:fill!important}
+.bubble:disabled{opacity:.35}
+</style>
+<script>
+/* v29: seletor de câmera real + QR só depois de subir + compartilhar já liberado */
+(function(){
+function $(id){return document.getElementById(id);}
+async function listarCams(){
+  var sel=$("camDeviceSel"); if(!sel||!navigator.mediaDevices||!navigator.mediaDevices.enumerateDevices) return;
+  try{
+    var devs=(await navigator.mediaDevices.enumerateDevices()).filter(function(d){return d.kind==="videoinput";});
+    var salvo=""; try{salvo=localStorage.getItem("mk360CamId")||"";}catch(e){}
+    var atual=sel.value;
+    sel.innerHTML='<option value="">Automática (traseira)</option>';
+    devs.forEach(function(d,i){
+      var l=(d.label||"").toLowerCase(), nome;
+      if(/ultra|0\.5|wide/.test(l)) nome="Ultra wide (mais afastada)";
+      else if(/front|frontal|user|selfie/.test(l)) nome="Frontal";
+      else if(/back|traseira|rear|environment/.test(l)) nome="Traseira";
+      else nome="Câmera "+(i+1);
+      var o=document.createElement("option"); o.value=d.deviceId;
+      o.textContent=nome+(d.label?" — "+d.label:""); sel.appendChild(o);
+    });
+    sel.value=salvo||atual||"";
+    if(sel.value!==salvo) sel.value="";
+  }catch(e){}
+}
+var sel=$("camDeviceSel");
+if(sel) sel.addEventListener("change",function(){
+  try{ if(sel.value) localStorage.setItem("mk360CamId",sel.value); else localStorage.removeItem("mk360CamId"); }catch(e){}
+  if(typeof openCamera==="function") openCamera(true);
+});
+listarCams(); setInterval(listarCams,4000);
+if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener("devicechange",listarCams);
+/* QR só libera depois que o vídeo subir; compartilhar/WhatsApp já liberados */
+function qrGate(){
+  var pronto=!!(typeof lastSavedVideo!=="undefined"&&lastSavedVideo&&lastSavedVideo.sbLink);
+  ["btnQR","btnQRPrev"].forEach(function(id){var b=$(id); if(!b)return;
+    if(b.disabled&&!pronto) return;
+    b.disabled=!pronto;
+    var t=b.querySelector(".b-txt"); if(t) t.textContent=pronto?"QR Code":"QR subindo…";
+  });
+  var sub=$("finalCardSub");
+  if(sub) sub.textContent=pronto?"Aponte a câmera para o QR Code e baixe o vídeo — ou toque em Enviar.":"Compartilhar e WhatsApp já estão liberados. O QR aparece sozinho quando o vídeo terminar de subir.";
+}
+setInterval(qrGate,800); qrGate();
 })();
 </script>
 </body>
