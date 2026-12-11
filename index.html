@@ -195,6 +195,16 @@ body.totem .only-totem{display:block}
 #screen-preview.fullscreen{position:fixed;inset:0;z-index:70;background:#000;display:flex;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
 #screen-preview.fullscreen h2,#screen-preview.fullscreen #origInfo,#screen-preview.fullscreen #finalInfo{display:none}
 #screen-preview.fullscreen #origVideo{display:none!important}
+/* Vídeo gravado aparece na prévia ENQUANTO o final processa (Rodada 3):
+   enquanto a tela está em "rendering", o vídeo cru fica visível e tocando
+   em tela cheia, com o selo "Processando o vídeo final… aguarde" e a barra
+   de progresso. Quando o final fica pronto, showFinal() tira a classe
+   "rendering" e descarta o cru (discardRawVideo) — a regra acima volta a
+   esconder o vídeo cru. O cru só aparece aqui, na prévia, durante o
+   processamento: nunca vai para a galeria, o servidor ou o compartilhamento. */
+#screen-preview.fullscreen.rendering #origVideo{display:block!important;flex:1;min-height:0;max-height:none;width:100%;object-fit:contain;border-radius:0}
+#processingBadge{display:none;text-align:center;font-size:16px;font-weight:700;color:#f0b429;margin:8px 0 0}
+#screen-preview.fullscreen.rendering #processingBadge{display:block}
 #screen-preview.fullscreen video#finalVideo,#screen-preview.fullscreen img#gifPreview,#screen-preview.fullscreen img#photoPreview{flex:1;min-height:0;max-height:none;width:100%;object-fit:contain;border-radius:0}
 #screen-preview.fullscreen .progress{display:none}
 #screen-preview.fullscreen.rendering .progress{display:block}
@@ -633,6 +643,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <h2>Prévia</h2>
 <video id="origVideo" playsinline controls style="display:none"></video>
 <p class="mut" id="origInfo">Nenhum vídeo gravado ainda.</p>
+<p id="processingBadge">⏳ Processando o vídeo final… aguarde</p>
 <button class="btn big" id="btnProcess" disabled>✨ Gerar vídeo final</button>
 <div class="progress"><i id="progBar"></i></div>
 <p class="mut" id="progText">Grave um vídeo primeiro.</p>
@@ -677,7 +688,12 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <p class="mut" id="shareReady">Gere o vídeo final primeiro.</p>
 <div class="send-client" id="sendClientCard">
 <h3>📩 Enviar para o cliente</h3>
-<p class="mut">Digite o nome e o número do cliente (com DDD) — o vídeo vai direto para ele, sem você precisar salvar o número no celular.</p>
+<p class="mut">Digite o nome e o número do cliente (com DDD) e toque em Enviar — o vídeo vai direto para ele no WhatsApp, sem você precisar salvar o número no celular.</p>
+<label for="guestName">Nome do cliente</label>
+<input id="guestName" placeholder="Ex.: Maria Silva">
+<label for="whatsNumber">Número do WhatsApp do cliente (com DDD)</label>
+<input id="whatsNumber" inputmode="tel" placeholder="Ex.: 11999998888">
+<button class="btn big" id="btnSendClient" disabled style="margin-top:12px">📩 Enviar pelo WhatsApp</button>
 <label for="guestName">Nome do cliente</label>
 <input id="guestName" placeholder="Ex.: Maria Silva">
 <label for="whatsNumber">Número do WhatsApp do cliente (com DDD)</label>
@@ -1336,8 +1352,27 @@ function resetPreviewState(){
   var fv = $("finalVideo"); if(fv){ fv.removeAttribute("src"); fv.style.display = "none"; }
   var gi = $("gifPreview"); if(gi){ gi.removeAttribute("src"); gi.style.display = "none"; }
   setPreviewBubbles(false);
-  ["btnDownload","btnShare","btnWhats","btnQR","btnConfirm"].forEach(function(id){ var b = $(id); if(b) b.disabled = true; });
+  ["btnDownload","btnShare","btnWhats","btnQR","btnConfirm","btnSendClient"].forEach(function(id){ var b = $(id); if(b) b.disabled = true; });
   var be = $("btnEmail"); if(be) be.disabled = true;
+}
+/* Mostra o vídeo gravado na prévia ENQUANTO o vídeo final processa
+   (Rodada 3): assim que a gravação termina, o cliente já vê o vídeo
+   tocando na tela, com o selo "Processando o vídeo final… aguarde" e a
+   barra de progresso — sem esperar o render terminar. O vídeo cru só
+   aparece aqui, na prévia, durante o processamento: quando o final fica
+   pronto, discardRawVideo() tira ele da tela e da memória (nunca vai para
+   a galeria, o servidor ou o compartilhamento). */
+function showRawPreview(){
+  if(!origBlob || !origURL) return;
+  var v = $("origVideo");
+  if(v){
+    v.src = origURL; v.style.display = "block";
+    v.muted = true; v.loop = true; v.playsInline = true;
+    try{ var pr = v.play(); if(pr && pr.catch) pr.catch(function(){}); }catch(e){}
+  }
+  var bd = $("processingBadge"); if(bd) bd.style.display = "block";
+  var oi = $("origInfo");
+  if(oi) oi.textContent = "Processando o vídeo final… aguarde — este é o vídeo gravado, ainda sem moldura.";
 }
 function startRecording(){
   if(!stream){ alert("Abra a câmera primeiro."); return; }
@@ -1352,18 +1387,21 @@ function startRecording(){
     chunks = []; /* os pedaços já viraram o origBlob; libera as referências */
     if(origURL) URL.revokeObjectURL(origURL);
     origURL = URL.createObjectURL(origBlob);
-    /* O usuário NUNCA vê o vídeo cru: a prévia só mostra o vídeo final,
-       depois de renderizado. O <video> do cru fica escondido (só existe
-       como fonte da renderização) e é descartado em showFinal. */
-    var v = $("origVideo"); v.removeAttribute("src"); v.style.display = "none";
-    $("origInfo").textContent = "Vídeo gravado (" + (origBlob.size/1048576).toFixed(1) + " MB). Renderizando o vídeo final… aguarde.";
+    /* O vídeo gravado aparece na prévia TOCANDO enquanto o final processa
+       (Rodada 3 — showRawPreview): o cliente já vê o vídeo na tela, com o
+       selo "Processando o vídeo final… aguarde". O cru só existe em memória
+       e é descartado em showFinal, quando o final fica pronto. */
+    showRawPreview();
     $("btnProcess").disabled = true; $("btnProcess").style.display = "none";
     $("btnRec").disabled = false; $("btnStopRec").disabled = true;
     var _rb2 = $("recBar"); if(_rb2) _rb2.classList.remove("recording");
     /* Renderização AUTOMÁTICA: depois do "Obrigado!", abre a prévia em tela
        cheia já renderizando — o botão manual só volta se a renderização
        automática falhar (fallback em renderFinalVideo). */
-    showThanks(); setTimeout(function(){ showScreen("screen-preview"); startAutoRender(); }, 2200);
+    /* Render começa NA HORA, em paralelo com o "Obrigado!": o overlay é
+       uma camada fixa por cima (some sozinho em 2 s) e a prévia já vai
+       renderizando por baixo — antes eram 2,2 s parados esperando. */
+    showThanks(); showScreen("screen-preview"); startAutoRender();
   };
   rec.start(250);
   var _rb = $("recBar"); if(_rb) _rb.classList.add("recording");
@@ -1379,6 +1417,7 @@ function startRecording(){
    botão "Gerar vídeo final" (renderFinalVideo). */
 function startAutoRender(){
   var sc = $("screen-preview"); if(sc) sc.classList.add("rendering");
+  showRawPreview(); /* garante o vídeo gravado na tela enquanto processa */
   setProg(5, "Renderizando o vídeo final… aguarde");
   renderFinalVideo();
 }
@@ -1391,10 +1430,11 @@ function stopRecording(){
 $("btnRec").addEventListener("click", function(){
   /* Tocar para iniciar: se a câmera ainda está fechada, o primeiro toque
      abre a câmera; com a câmera aberta, o toque inicia a contagem e grava. */
+  musicWarmupInGesture(); /* gesto: destrava o áudio da música para o render automático */
   if(!stream){ openCamera(); return; }
   countdownAndRecord();
 });
-$("btnStopRec").addEventListener("click", function(){ stopRecording(); });
+$("btnStopRec").addEventListener("click", function(){ musicWarmupInGesture(); /* último gesto antes do render automático: destrava o play() da música */ stopRecording(); });
 $("filterSel").addEventListener("change", function(){ filterSel = this.value; });
 function setMusicFile(f){
   /* Escolher um arquivo de música tira a música escolhida (Spotify ou Músicas do momento — só uma música de fundo por vez). */
@@ -1404,6 +1444,7 @@ function setMusicFile(f){
   if(musicURL) URL.revokeObjectURL(musicURL);
   musicURL = URL.createObjectURL(f);
   musicEl = new Audio(musicURL); musicEl.loop = true; musicEl.preload = "auto";
+  musicUnlockAudio(); /* gesto (escolha do arquivo): destrava o AudioContext para o render */
   $("musicInfo").textContent = "Música escolhida: " + f.name + ". Ela será misturada no vídeo final quando o navegador permitir.";
   $("musicNameCap").textContent = "🎵 Música: " + f.name + " — vai entrar no vídeo final.";
 }
@@ -1446,6 +1487,10 @@ var chosenTrack = null;
    falhou), "client-id-invalido" (o Client ID está errado). */
 var spTokenError = null;
 var musicAC = null, musicDest = null;
+/* Estado da prévia baixada como blob + verificação do render (correção do
+   bug da música que não entrava no vídeo final — ver setMusicTrack e
+   ensureMusicPlaying). */
+var musicBlobURL = null, musicBlobPending = null, musicFetchSeq = 0, musicFetchFailed = false, musicOkForRender = false;
 function spTokenGet(){ try{ var v = localStorage.getItem(SPOTIFY_TOKEN_KEY); return v ? JSON.parse(v) : null; }catch(e){ return null; } }
 function spTokenSet(tk){ try{ localStorage.setItem(SPOTIFY_TOKEN_KEY, JSON.stringify(tk)); }catch(e){} }
 function spClientId(){
@@ -1745,15 +1790,120 @@ function setMusicTrack(track, opts){
   chosenTrack = {source: track.source || "spotify", id: track.id, name: track.name, artist: track.artist, cover: track.cover || "", preview_url: track.preview_url};
   if(musicURL){ try{ URL.revokeObjectURL(musicURL); }catch(e){} }
   musicBlob = null; musicURL = null;
+  if(musicBlobURL){ try{ URL.revokeObjectURL(musicBlobURL); }catch(e){} }
+  musicBlobURL = null; musicBlobPending = null; musicFetchFailed = false; musicOkForRender = false;
   try{ if(musicEl){ musicEl.pause(); } }catch(e){}
   musicEl = new Audio();
   musicEl.crossOrigin = "anonymous";
   musicEl.preload = "auto";
   musicEl.loop = false; /* a prévia tem 30 s e não repete: se o vídeo for mais longo, a música termina e o vídeo continua */
-  musicEl.src = chosenTrack.preview_url;
+  musicEl.src = chosenTrack.preview_url; /* toca na hora para ouvir a prévia; o blob (abaixo) só troca a fonte no render */
   musicEl.onended = function(){ var b = $("btnSpPreview"); if(b) b.textContent = "▶ Ouvir prévia"; };
+  /* Baixa a prévia como blob em segundo plano: com o áudio em ObjectURL
+     (mesma origem) o Web Audio não depende do CORS do servidor da música.
+     iTunes e Spotify hoje devolvem Access-Control-Allow-Origin: *, então o
+     fetch passa — mas se um dia o servidor bloquear, o vídeo não sai mudo
+     em silêncio: musicFetchFailed avisa em português na tela. */
+  musicBlobPending = musicFetchTrackBlob(chosenTrack.preview_url, ++musicFetchSeq);
   spUpdateChosenUI();
+  musicUnlockAudio(); /* gesto (toque na música): cria/retoma o AudioContext aqui, não só no render */
   if(!opts.skipSave) spSaveTrackToEvent();
+}
+/* Baixa a prévia e devolve o ObjectURL (ou null quando falhar). O seq
+   evita que o download de uma música antiga sobrescreva a música atual,
+   quando o usuário troca de música rápido. */
+async function musicFetchTrackBlob(url, seq){
+  try{
+    var r = await fetch(url);
+    if(!r.ok) throw new Error("HTTP " + r.status);
+    var b = await r.blob();
+    if(!b || !b.size) throw new Error("prévia vazia");
+    if(seq !== musicFetchSeq) return null; /* o usuário já trocou de música */
+    if(musicBlobURL){ try{ URL.revokeObjectURL(musicBlobURL); }catch(e){} }
+    musicBlobURL = URL.createObjectURL(b);
+    if(seq === musicFetchSeq) musicBlobPending = null;
+    return musicBlobURL;
+  }catch(e){
+    if(seq === musicFetchSeq){
+      musicBlobPending = null;
+      musicFetchFailed = true;
+      musicWarn("Essa música não permite gravar a prévia — escolha outra música.");
+    }
+    return null;
+  }
+}
+/* Aviso de música em português, na tela (sem alert): aparece no painel de
+   música e na busca de Músicas do momento, quando existir. */
+function musicWarn(msg){
+  var mi = $("musicInfo"); if(mi) mi.textContent = msg;
+  var mc = $("musicNameCap"); if(mc) mc.textContent = "🎵 " + msg;
+  var it = $("itSearchStatus"); if(it) it.textContent = msg;
+}
+/* Cria o AudioContext da música e tenta deixá-lo rodando. Tem que ser
+   chamado DENTRO de um gesto do usuário (toque na música, em Gravar ou em
+   Parar): fora de gesto o iPhone deixa o contexto suspenso e o
+   MediaStreamDestination sai mudo. Fora de gesto não faz mal — só não destrava. */
+function musicUnlockAudio(){
+  try{
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if(!AC) return false;
+    if(!musicAC) musicAC = new AC();
+    if(musicAC.state === "suspended"){ var pr = musicAC.resume(); if(pr && pr.catch) pr.catch(function(){}); }
+    return musicAC.state === "running";
+  }catch(e){ return false; }
+}
+/* Aquecimento no gesto: toca a música muda por um instante e pausa, para o
+   iPhone liberar o play() programático depois (no render automático, que
+   acontece fora de gesto). Não faz barulho: volume 0 e pausa logo em seguida. */
+function musicWarmupInGesture(){
+  try{
+    musicUnlockAudio();
+    if(!musicEl || !musicEl.paused) return;
+    var v0 = musicEl.volume;
+    musicEl.volume = 0;
+    var p = musicEl.play();
+    var done = function(){ try{ musicEl.pause(); musicEl.currentTime = 0; musicEl.volume = v0; }catch(e){} };
+    if(p && p.then){ p.then(done, function(){ try{ musicEl.volume = v0; }catch(e){} }); }
+    else { done(); }
+  }catch(e){}
+}
+/* Troca a fonte da música para o blob baixado (mesma origem), quando ele
+   estiver pronto. Espera o download terminar por até ~4 s; se falhar, volta
+   com a URL direta e o render avisa que o vídeo pode sair sem música. */
+async function musicSwapToBlob(){
+  if(!musicBlobURL && musicBlobPending){
+    try{ await Promise.race([musicBlobPending, new Promise(function(r){ setTimeout(r, 4000); })]); }catch(e){}
+  }
+  if(musicBlobURL && musicEl){ try{ if(musicEl.src !== musicBlobURL){ musicEl.src = musicBlobURL; musicEl.load(); } }catch(e){} return true; }
+  return false;
+}
+/* Garante que a música está tocando de verdade antes de ligar o
+   MediaRecorder. Tenta tocar, espera um pouco e confere (não basta o
+   play() não dar erro: no iPhone ele pode resolver e mesmo assim o
+   AudioContext ficar suspenso e o vídeo sair mudo). Tenta 2 vezes; se
+   continuar falhando, devolve ok:false para avisar em português. */
+async function ensureMusicPlaying(){
+  if(!musicEl) return {ok:false, reason:"sem-musica"};
+  await musicSwapToBlob();
+  for(var attempt = 0; attempt < 2; attempt++){
+    try{
+      musicUnlockAudio();
+      if(musicEl.paused){ musicEl.currentTime = 0; await musicEl.play(); }
+      await new Promise(function(r){ setTimeout(r, 150); });
+      if(!musicEl.paused && (!musicAC || musicAC.state === "running")){ musicOkForRender = true; return {ok:true}; }
+      if(musicAC && musicAC.state === "suspended"){
+        try{ await musicAC.resume(); }catch(e){}
+        await new Promise(function(r){ setTimeout(r, 150); });
+        if(!musicEl.paused && musicAC.state === "running"){ musicOkForRender = true; return {ok:true}; }
+      }
+    }catch(e){ /* play() bloqueado (iPhone fora de gesto): tenta de novo */ }
+    if(attempt === 0){
+      await new Promise(function(r){ setTimeout(r, 400); });
+      try{ if(musicEl.paused){ musicEl.currentTime = 0; } }catch(e){}
+    }
+  }
+  musicOkForRender = false;
+  return {ok:false, reason:(musicAC && musicAC.state === "suspended") ? "contexto-suspenso" : (musicFetchFailed ? "previa-bloqueada" : "bloqueado")};
 }
 /* Nome da fonte da música escolhida, para mostrar na tela. */
 function musicSourceLabel(){
@@ -1780,6 +1930,7 @@ function spUpdateChosenUI(){
 }
 function spTogglePreview(){
   if(!musicEl) return;
+  musicUnlockAudio(); /* gesto: destrava o AudioContext da música */
   var btn = $("btnSpPreview");
   try{
     if(musicEl.paused){
@@ -1799,6 +1950,8 @@ function clearMusicTrack(skipSave){
   if(hadTrack){
     try{ if(musicEl){ musicEl.pause(); } }catch(e){}
     musicEl = null;
+    if(musicBlobURL){ try{ URL.revokeObjectURL(musicBlobURL); }catch(e){} }
+    musicBlobURL = null; musicBlobPending = null; musicFetchFailed = false; musicOkForRender = false;
     var mi = $("musicInfo"); if(mi) mi.textContent = "Nenhuma música escolhida.";
     var mc = $("musicNameCap"); if(mc) mc.textContent = "Sem música — o vídeo final sai sem áudio de fundo.";
   }
@@ -1840,6 +1993,7 @@ function musicLabel(){
 function spMusicTracks(){
   try{
     if(!musicEl) return [];
+    musicUnlockAudio(); /* tenta retomar o contexto (só destrava de verdade dentro de gesto) */
     if(!musicEl._musicSrc){
       var AC = window.AudioContext || window.webkitAudioContext;
       if(!AC) return [];
@@ -2202,7 +2356,11 @@ async function extractFrames(src, dur, fps){
     src.currentTime = Math.min(dur-0.05, i/fps);
     await new Promise(function(r){ src.onseeked = r; setTimeout(r, 300); });
     octx.clearRect(0,0,720,1280); drawVideoCover(octx, src, 720, 1280); drawFrame(octx, 720, 1280, i*1000/fps);
-    frames.push(off.toDataURL("image/jpeg", 0.92));
+    /* toBlob é assíncrono (o JPEG é codificado fora da thread principal) e
+       evita o base64 do toDataURL (~37% maior); a URL do blob alimenta o
+       <img> do mesmo jeito. As URLs são revogadas depois da gravação. */
+    var _fb = await new Promise(function(res){ off.toBlob(res, "image/jpeg", 0.92); });
+    frames.push(_fb ? URL.createObjectURL(_fb) : off.toDataURL("image/jpeg", 0.92));
     setProg(10 + (i/total)*40, "Extraindo quadros " + (i+1) + " de " + total + "...");
   }
   var imgs = frames.map(function(u){ var im = new Image(); im.src = u; return im; });
@@ -2301,6 +2459,7 @@ function discardRawVideo(){
   origBlob = null; chunks = [];
   var v = $("origVideo");
   if(v){ try{ v.pause(); }catch(e){} v.removeAttribute("src"); v.style.display = "none"; }
+  var bd = $("processingBadge"); if(bd) bd.style.display = "none";
   var oi = $("origInfo");
   if(oi) oi.textContent = "Vídeo original excluído — só o vídeo final fica guardado.";
 }
@@ -2319,12 +2478,13 @@ function showFinal(blob, label){
   var sr = $("shareReady");
   if(sr){
     var mold = !$("chkFrame").checked ? "sem moldura" : (customFrameImg ? "com a moldura PNG da Mayara" : "com a moldura do tema");
-    var mus = musicEl ? ("com música" + (musicLabel() ? " (" + musicLabel() + ")" : "")) : "sem música";
+    var mus = musicOkForRender ? ("com música" + (musicLabel() ? " (" + musicLabel() + ")" : "")) : "sem música";
     sr.textContent = "✅ Vídeo pronto " + mold + " e " + mus + " — já pode compartilhar com o cliente.";
   }
   setProg(100, "Pronto!");
   var sc = $("screen-preview"); if(sc) sc.classList.remove("rendering");
   $("btnDownload").disabled = false; $("btnShare").disabled = false; $("btnWhats").disabled = false; $("btnQR").disabled = false; $("btnConfirm").disabled = false;
+  if($("btnSendClient")) $("btnSendClient").disabled = false; /* botão Enviar do cartão "Enviar para o cliente" */
   if($("btnEmail")) $("btnEmail").disabled = false;
   setPreviewBubbles(true); /* bolinhas da prévia em tela cheia já podem enviar */
   saveFinalVideo().then(function(rec){
@@ -2385,6 +2545,48 @@ $("btnQRPrev").addEventListener("click", function(){ var b = $("btnQR"); if(b &&
    botão "Ver prévia" quando ainda não há vídeo final. O botão manual fica
    escondido e só reaparece como fallback se a renderização automática
    falhar. Retorna true quando o vídeo final ficou pronto. */
+/* ===== Efeitos de velocidade AO VIVO (sem extrair quadros) =====
+   slow e rampa são só mudança de velocidade: dá para fazer ao vivo
+   mudando o playbackRate do vídeo durante a gravação do canvas, sem
+   passar pelo extractFrames (que custava ~30 s num vídeo de 30 s).
+   A matemática é a MESMA do buildEffectOrder/estimateFinalSeconds:
+   slow = 0,5x no trecho; rampa = 0,5x no primeiro e no último terço do
+   trecho; o escopo (tudo/começo/meio/fim) limita o trecho afetado.
+   A taxa é lida do relógio do próprio vídeo (src.currentTime), então
+   ela se corrige sozinha se a troca de velocidade atrasar um quadro. */
+function liveFxSegment(){
+  if(fxScope === "start") return [0, 1/3];
+  if(fxScope === "middle") return [1/3, 2/3];
+  if(fxScope === "end") return [2/3, 1];
+  return [0, 1];
+}
+function liveRateAt(t, dur){
+  /* O escopo vale para TODOS os efeitos (o buildEffectOrder só aplica o
+     efeito dentro do trecho): fora do trecho a velocidade é sempre 1x. */
+  var seg = liveFxSegment(), a = seg[0]*dur, b = seg[1]*dur, rate = 1;
+  if(t >= a && t < b){
+    if(hasFx("slow")) rate *= 0.5;
+    if(hasFx("rampa")){
+      var th = (b-a)/3;
+      if(t < a+th || t >= b-th) rate *= 0.5;
+    }
+  }
+  return rate;
+}
+function liveOutDur(dur){
+  var seg = liveFxSegment(), a = seg[0]*dur, b = seg[1]*dur;
+  var pts = [a, b];
+  if(hasFx("rampa")){ var th = (b-a)/3; pts.push(a+th, b-th); }
+  var bounds = [0];
+  pts.forEach(function(p){ if(p > 0 && p < dur) bounds.push(p); });
+  bounds.push(dur);
+  bounds.sort(function(x, y){ return x-y; });
+  var total = 0;
+  for(var i = 0; i < bounds.length-1; i++){
+    total += (bounds[i+1]-bounds[i]) / liveRateAt((bounds[i]+bounds[i+1])/2, dur);
+  }
+  return total*1000;
+}
 var renderingFinal = false;
 async function renderFinalVideo(){
   if(renderingFinal) return false;
@@ -2405,8 +2607,26 @@ async function renderFinalVideo(){
       finalBlob = await makeGIF(src, dur, fxList, fxScope);
       showFinal(finalBlob, "GIF pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 360x640, sem som. Baixe ou compartilhe.");
     } else {
-      if(musicEl){ try{ musicEl.currentTime = 0; await musicEl.play(); }catch(e){} }
-      var needsFrames = hasFx("reverse") || hasFx("boomerang") || hasFx("rampa") || introCardOn || outroCardOn || fxList.length > 1 || fxScope !== "all";
+      if(musicEl){
+        /* A música tem que estar TOCANDO DE VERDADE antes do MediaRecorder
+           ligar: o play() aqui roda fora de gesto (render automático, 2,2 s
+           depois do "Obrigado!") e no iPhone ele é bloqueado em silêncio —
+           era o bug da música que não entrava no vídeo final. */
+        musicOkForRender = false;
+        var musicCheck = await ensureMusicPlaying();
+        if(!musicCheck.ok){
+          var warnTxt = musicCheck.reason === "previa-bloqueada"
+            ? "Essa música não permite gravar a prévia — o vídeo vai sair sem música. Escolha outra música e toque em “Gerar vídeo final” para tentar de novo."
+            : "Não consegui tocar a música para gravar (o celular bloqueou o som fora do toque). O vídeo vai sair sem música — toque em “Gerar vídeo final” para tentar de novo.";
+          setProg(10, warnTxt);
+          alert(warnTxt);
+        }
+      }
+      /* Só reverse/boomerang precisam de quadros (o vídeo tem que andar para
+         trás). slow/rampa vão ao vivo por playbackRate (liveRateAt) e os
+         cartões de abertura/fechamento entram ao vivo no caminho rápido —
+         antes qualquer um deles caía no extractFrames (~30 s a mais). */
+      var needsFrames = hasFx("reverse") || hasFx("boomerang");
       if(needsFrames){
         setProg(10, "Extraindo os quadros... isso pode demorar um pouco.");
         var fr = await extractFrames(src, dur, 10);
@@ -2422,19 +2642,43 @@ async function renderFinalVideo(){
           var im = order[idx]; if(!im) return;
           ctx.clearRect(0,0,720,1280); ctx.drawImage(im, 0, 0, 720, 1280);
         });
-        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicEl ? ", com música" : "") + ". Assista antes de compartilhar.");
+        /* Os JPEGs extraídos já foram gravados: libera as URLs dos blobs. */
+        if(fr && fr.frames){ fr.frames.forEach(function(u){ try{ URL.revokeObjectURL(u); }catch(e){} }); }
+        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicOkForRender ? ", com música" : (musicEl ? ", sem música" : "")) + ". Assista antes de compartilhar.");
       } else {
-        var rate = hasFx("slow") ? 0.5 : 1;
-        var outDur2 = dur * 1000 / rate;
-        src.playbackRate = rate; src.currentTime = 0;
-        await src.play();
+        /* Caminho ao vivo: slow/rampa por playbackRate (liveRateAt) e os
+           cartões de abertura/fechamento desenhados direto no canvas por
+           1,5 s cada — sem extrair os 300 quadros. A duração final é a
+           mesma de antes (liveOutDur usa a mesma conta do
+           estimateFinalSeconds). O vídeo só começa a tocar quando acaba
+           a abertura; no fechamento ele pausa e o cartão fica na tela. */
+        var introMs = introCardOn ? 1500 : 0, outroMs = outroCardOn ? 1500 : 0;
+        var introImg = null, outroImg = null;
+        if(introCardOn || outroCardOn){
+          var evName = ($("camEventName") ? $("camEventName").textContent : "") || "MK AUDIOVISUAL";
+          if(introCardOn) introImg = await makeTitleCard(evName, "Plataforma 360", introMode);
+          if(outroCardOn) outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual");
+        }
+        var videoMs = liveOutDur(dur);
+        var outDur2 = introMs + videoMs + outroMs;
+        src.playbackRate = liveRateAt(0, dur); src.currentTime = 0;
+        var lastRate = src.playbackRate, videoStarted = false, videoDone = false;
         var draw = function(el){
+          if(el < introMs){ if(introImg){ ctx.clearRect(0,0,720,1280); ctx.drawImage(introImg, 0, 0, 720, 1280); } return; }
+          if(el >= introMs + videoMs){
+            if(!videoDone){ videoDone = true; try{ src.pause(); }catch(e){} }
+            if(outroImg){ ctx.clearRect(0,0,720,1280); ctx.drawImage(outroImg, 0, 0, 720, 1280); }
+            return;
+          }
+          if(!videoStarted){ videoStarted = true; src.play().catch(function(){}); }
           if(src.paused || src.ended) return;
+          var r = liveRateAt(src.currentTime || 0, dur);
+          if(r !== lastRate){ lastRate = r; try{ src.playbackRate = r; }catch(e){} }
           ctx.clearRect(0,0,720,1280); drawVideoCover(ctx, src, 720, 1280); drawFrame(ctx, 720, 1280, el || 0);
         };
         finalBlob = await recordCanvas(canvas, src, outDur2, draw);
         try{ src.pause(); }catch(e){}
-        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicEl ? ", com música" : "") + ". Assista antes de compartilhar.");
+        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicOkForRender ? ", com música" : (musicEl ? ", sem música" : "")) + ". Assista antes de compartilhar.");
       }
       if(musicEl){ try{ musicEl.pause(); }catch(e){} }
     }
@@ -2444,6 +2688,7 @@ async function renderFinalVideo(){
        e avisa em português — o vídeo cru continua na memória para tentar
        de novo (só é descartado em showFinal, quando o final fica pronto). */
     var sc2 = $("screen-preview"); if(sc2) sc2.classList.remove("rendering");
+    var bd2 = $("processingBadge"); if(bd2) bd2.style.display = "none"; /* render falhou: tira o selo, o vídeo cru continua na tela para tentar de novo */
     var bp2 = $("btnProcess");
     if(bp2){ bp2.disabled = false; bp2.style.display = ""; }
     alert("Não consegui renderizar o vídeo final automaticamente: " + (e && e.message ? e.message : e) + " Toque em “Gerar vídeo final” para tentar de novo.");
@@ -2542,6 +2787,27 @@ $("btnWhats").addEventListener("click", function(){
   if(!finalBlob) return;
   sendVideoWhatsApp(finalBlob, "video-360-mk-audiovisual" + extForBlob(finalBlob)).catch(function(){ alert("Compartilhamento cancelado. Tente de novo quando quiser."); });
 });
+/* Botão "Enviar" do cartão "Enviar para o cliente" (Rodada 3): um toque só.
+   Valida o número com normalizeWhatsNumber(); sem número, foca o campo e
+   avisa em português; sem vídeo final pronto, avisa e não faz nada. Com
+   tudo certo, chama o MESMO caminho do botão WhatsApp (sendVideoWhatsApp
+   com o finalBlob local) — sem passos extras e sem duplicar a lógica de
+   envio. O botão só ativa quando o vídeo final está pronto (showFinal /
+   showPhotoPreview), igual aos outros botões. */
+$("btnSendClient").addEventListener("click", function(){
+  var numEl = $("whatsNumber");
+  var num = normalizeWhatsNumber(numEl ? numEl.value : "");
+  if(!num){
+    alert("Digite o número do WhatsApp do cliente");
+    if(numEl) numEl.focus();
+    return;
+  }
+  if(!finalBlob){
+    alert("O vídeo final ainda não está pronto. Aguarde terminar o processamento.");
+    return;
+  }
+  sendVideoWhatsApp(finalBlob, "video-360-mk-audiovisual" + extForBlob(finalBlob)).catch(function(){ alert("Compartilhamento cancelado. Tente de novo quando quiser."); });
+});
 /* Enviar por e-mail (LumaBooth também oferece e-mail): abre o aplicativo de e-mail
    do celular com o link de download do vídeo já no texto. O arquivo em si não vai
    anexado — o e-mail leva o link (servidor MK, Drive ou desta página). */
@@ -2557,7 +2823,11 @@ $("btnEmail").addEventListener("click", function(){
   var body = "Olá" + (guest ? " " + guest : "") + "! Aqui está " + (isTotem ? "a sua foto do Totem" : "o seu vídeo da Plataforma 360") + " — MK Audiovisual:\n\n" + link + "\n\n" + (isTotem ? "Baixe a foto pelo link. Obrigado!" : "Baixe o vídeo pelo link. Obrigado!");
   location.href = "mailto:?subject=" + encodeURIComponent(subj) + "&body=" + encodeURIComponent(body);
 });
-$("btnQR").addEventListener("click", async function(){
+/* Mostra o QR Code da galeria do evento na tela de Compartilhar (qrBox).
+   É o que o botão "QR Code" faz — e também o que roda SOZINHO quando o
+   upload automático termina com a tela de Compartilhar aberta (Rodada 3):
+   o QR aparece/atualiza sem precisar tocar em "QR Code" de novo. */
+async function mostrarQRCompartilhar(){
   /* Primeiro o vídeo no servidor (se já foi enviado): o QR aponta para o
      link de DOWNLOAD DIRETO — a câmera do cliente baixa o vídeo na hora.
      Antes o QR só apontava para a pasta do Drive (ou nem existia sem Drive),
@@ -2623,7 +2893,9 @@ $("btnQR").addEventListener("click", async function(){
     box.appendChild(p2);
     $("qrNote").textContent = target;
   }
-});
+}
+$("btnQR").addEventListener("click", function(){ mostrarQRCompartilhar(); });
+
 
 /* ================= Eventos + pasta de vídeos (IndexedDB) ================= */
 var DB_NAME = "mk360", dbPromise = null, currentEventId = null;
@@ -3199,6 +3471,11 @@ async function sbBlobParaEnvio(v){
   if(!v || !v.blob) return null;
   if(isPhotoBlob(v.blob) || v.blob.type === "image/gif") return {blob: v.blob, leve: false};
   if(sbQualidadeEnvio() === "maxima") return {blob: v.blob, leve: false};
+  /* Se é o vídeo que acabou de ser renderizado e o gravador paralelo gerou
+     a versão leve, usa ela direto da memória — sem esperar o salvamento
+     terminar e sem uma segunda passada em tempo real (reencodificarLeve).
+     Cobre a corrida entre o fim do render e o fim do saveFinalVideo. */
+  if(v.blob === finalBlob && finalBlobLight) return {blob: finalBlobLight, leve: true};
   if(lightBlobs[v.id]) return {blob: lightBlobs[v.id], leve: true};
   sbSetStatus("Gerando a versão leve para enviar… (só um instante)");
   var leve = await reencodificarLeve(v.blob);
@@ -3509,6 +3786,9 @@ async function sbTargetVideo(){
   var vids = all.filter(function(v){ return v.eventId === currentEventId; }).sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
   return vids.length ? vids[0] : null;
 }
+/* Quantos vídeos enviados o QR automático da tela de Compartilhar já
+   mostrou (Rodada 3): só reaparece/atualiza sozinho quando muda. */
+var _qrAutoCount = -1;
 async function updateSbBox(){
   var box = $("sbBox"); if(!box) return;
   if(!currentEventId){ box.style.display = "none"; return; }
@@ -3528,6 +3808,15 @@ async function updateSbBox(){
       var gn = $("sbGalleryNote");
       if(gn) gn.textContent = "Um só link com todos os " + ups.length + " vídeo(s) enviado(s) deste evento. " + ((diasG === null || diasG <= 0) ? "O link expirou — envie os vídeos de novo." : diasG <= 1 ? "Este link fica válido por mais 1 dia — avise o cliente para baixar logo." : "Este link fica válido por mais " + diasG + " dias.");
       showQR($("sbGalleryQR"), gurl, "QR Code da galeria do evento — o cliente aponta a câmera e baixa todos os vídeos.");
+      /* QR sozinho na tela de Compartilhar (Rodada 3): se ela estiver aberta
+         e a quantidade de vídeos enviados mudou (o upload automático acabou
+         de terminar), o QR da caixa principal aparece/atualiza sozinho, sem
+         precisar tocar em "QR Code" de novo. */
+      var _ss = $("screen-share");
+      if(_ss && _ss.classList.contains("on") && _qrAutoCount !== ups.length){
+        _qrAutoCount = ups.length;
+        mostrarQRCompartilhar();
+      }
     } else {
       galWrap.style.display = "none";
     }
@@ -3854,6 +4143,7 @@ function showPhotoPreview(blob, art){
   var sr = $("shareReady");
   if(sr) sr.textContent = isArt ? ("✅ Arte do Totem pronta " + mold + " — já pode compartilhar com o cliente.") : ("✅ Foto pronta " + mold + " — já pode compartilhar com o cliente.");
   $("btnDownload").disabled = false; $("btnShare").disabled = false; $("btnWhats").disabled = false; $("btnQR").disabled = false; $("btnConfirm").disabled = false;
+  if($("btnSendClient")) $("btnSendClient").disabled = false; /* botão Enviar do cartão "Enviar para o cliente" (vale para foto/arte também) */
   if($("btnEmail")) $("btnEmail").disabled = false; /* e-mail também vale para foto/arte */
   var dl = $("btnDownload"); if(dl) dl.textContent = isArt ? "⬇ Baixar arte" : "⬇ Baixar foto";
   setPreviewBubbles(true); /* bolinhas da prévia valem para a foto do Totem também */

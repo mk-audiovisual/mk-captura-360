@@ -1,6 +1,6 @@
 /* MK Captura 360 — Service Worker
-   Versão final: mk-captura-360-v12 (validação offline, 2026-12-10)
-   SUBIR A VERSÃO DO CACHE (v11 -> v12, v13...) toda vez que o index.html
+   Versão final: mk-captura-360-v13 (validação offline, 2026-12-10)
+   SUBIR A VERSÃO DO CACHE (v12 -> v13, v14...) toda vez que o index.html
    mudar, senão o celular continua abrindo a versão velha em cache.
    Ao publicar: renomear este arquivo para sw.js (substituir o v10).
 
@@ -18,7 +18,7 @@
    (ex.: spotify.js, css novo, ícone novo), ACRESCENTAR o nome aqui e subir
    a versão do cache. SDK do Spotify via CDN NÃO entra aqui (precisa de
    internet mesmo; o app avisa quando estiver offline).*/
-var CACHE = "mk-captura-360-v12";
+var CACHE = "mk-captura-360-v13";
 var FILES = [
   "./",
   "index.html",

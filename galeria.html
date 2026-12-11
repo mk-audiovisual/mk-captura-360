@@ -67,7 +67,7 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
   <div class="banner" id="daysBanner" style="display:none"></div>
   <input class="search" id="search" type="search" placeholder="🔍 Procurar vídeo pelo nome…" style="display:none">
   <button class="btn" id="btnSlide" style="display:none">▶ Apresentação automática</button>
-  <p class="mut" id="liveNote" style="text-align:center;display:none">🔄 Galeria ao vivo — atualiza sozinha a cada 5 segundos.</p>
+  <p class="mut" id="liveNote" style="text-align:center;display:none">🔄 Galeria ao vivo — atualiza sozinha a cada 3 segundos.</p>
   <div id="list"><div class="center"><div class="spin"></div><p class="mut">Buscando os vídeos do evento…</p></div></div>
   <p class="mut" style="text-align:center">Os vídeos ficam no ar por 5 dias a partir do envio. Baixe logo para não perder. Dúvidas? Fale com a MK Audiovisual.</p>
 </main>
@@ -117,7 +117,7 @@ function render(filtro){
   var f = (filtro || "").trim().toLowerCase();
   var vis = todos.filter(function(v){ return !f || (v.nome || "").toLowerCase().indexOf(f) !== -1 || (v.convidado || "").toLowerCase().indexOf(f) !== -1; });
   if(!todos.length){
-    list.innerHTML = '<div class="center"><p>Nenhum vídeo neste evento ainda.</p><p class="mut">Os vídeos aparecem aqui sozinhos assim que subirem para o servidor — esta página atualiza sozinha a cada 5 segundos, sem precisar recarregar.</p></div>';
+    list.innerHTML = '<div class="center"><p>Nenhum vídeo neste evento ainda.</p><p class="mut">Os vídeos aparecem aqui sozinhos assim que subirem para o servidor — esta página atualiza sozinha a cada 3 segundos, sem precisar recarregar.</p></div>';
     return;
   }
   if(!vis.length){
@@ -239,7 +239,7 @@ function aplicarResultado(res){
   return mudou; /* a chave só avança quando a grade é redesenhada (ver main/atualizarGaleria) */
 }
 /* ============ GALERIA AO VIVO (segundo dispositivo) ============
-   A página busca a lista de vídeos do banco a cada 5 segundos, sem
+   A página busca a lista de vídeos do banco a cada 3 segundos, sem
    recarregar: vídeo novo aparece sozinho na lista. Sem duplicar (a grade
    só é redesenhada quando a lista muda) e sem interromper um vídeo que
    esteja tocando, o visualizador em tela cheia ou a apresentação. */
@@ -259,8 +259,8 @@ function atualizarGaleria(){
       listaChave = chaveLista(todos);
     }
     var ln = $("liveNote");
-    if(ln){ ln.style.display = ""; ln.textContent = "🔄 Ao vivo — atualiza sozinha a cada 5 segundos • última atualização " + new Date().toLocaleTimeString("pt-BR"); }
-  }).catch(function(){ /* sem internet nesta volta: tenta de novo em 5 s */ })
+    if(ln){ ln.style.display = ""; ln.textContent = "🔄 Ao vivo — atualiza sozinha a cada 3 segundos • última atualização " + new Date().toLocaleTimeString("pt-BR"); }
+  }).catch(function(){ /* sem internet nesta volta: tenta de novo em 3 s */ })
   .then(function(){ atualizando = false; });
 }
 /* ============ VISUALIZADOR EM TELA CHEIA + APRESENTAÇÃO ============
@@ -349,8 +349,8 @@ function main(){
     $("liveNote").style.display = "";
     render("");
     listaChave = chaveLista(todos);
-    /* Atualização automática a cada 5 segundos + ao voltar para a aba. */
-    setInterval(atualizarGaleria, 5000);
+    /* Atualização automática a cada 3 segundos + ao voltar para a aba. */
+    setInterval(atualizarGaleria, 3000);
     document.addEventListener("visibilitychange", function(){ if(!document.hidden) atualizarGaleria(); });
   }).catch(function(){
     erro("Sem internet ou erro ao buscar os vídeos. Verifique a internet e atualize a página.");
