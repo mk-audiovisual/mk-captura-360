@@ -683,7 +683,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v49";
+window.MK360_VERSION = "v50";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -1038,6 +1038,7 @@ window.MK360_VERSION = "v49";
      Começam desativadas; só ativam quando o vídeo final/foto está pronto. -->
 <div id="previewBubbles" aria-label="Enviar para o cliente">
   <button class="bubble bubble-wa sm" id="btnWhatsPrev" disabled><span class="b-ico">💬</span><span class="b-txt">WhatsApp</span></button>
+  <button class="bubble bubble-wa sm" id="btnWhatsNumPrev" disabled><span class="b-ico">📩</span><span class="b-txt">Pro número</span></button>
 <!-- 3b. MONTAR A ARTE DO TOTEM -->
 <section class="screen" id="screen-totem-art">
 <div class="backrow"><button class="back" id="btnBackArtCam">← Voltar para a câmera</button></div>
@@ -1077,19 +1078,21 @@ window.MK360_VERSION = "v49";
 <button type="button" id="btnFinalSend" disabled>Enviar</button>
 </div>
 <div class="send-client" id="sendClientCard">
-<h3>📩 Enviar para o cliente</h3>
-<p class="mut">Digite o nome e o número do cliente (com DDD) e toque em Enviar — o WhatsApp abre com a mensagem pronta e o link direto do vídeo dele, sem você precisar salvar o número no celular. Se o vídeo ainda não subiu para o servidor, ele vai como anexo e você envia de novo com o link depois que subir.</p>
+<h3>📩 Opção 2 — Enviar pro número do cliente</h3>
+<p class="mut">Digite o nome e o número do cliente (com DDD) e toque em Enviar — o WhatsApp abre direto na conversa dele, com a mensagenzinha da MK Audiovisual pronta: agradecimento, o vídeo dele e os nossos contatos, sem você precisar salvar o número no celular. Se o vídeo ainda não subiu para o servidor, você escolhe: mandar o arquivo agora pelo compartilhar ou esperar o link subir. O nome e o número não ficam salvos depois do envio.</p>
 <label for="guestName">Nome do cliente</label>
 <input id="guestName" placeholder="Ex.: Maria Silva">
 <label for="whatsNumber">Número do WhatsApp do cliente (com DDD)</label>
-<input id="whatsNumber" inputmode="tel" placeholder="Ex.: 11999998888">
+<input id="whatsNumber" inputmode="tel" autocomplete="off" placeholder="Ex.: (11) 99999-8888">
 <div style="display:flex;gap:14px;flex-wrap:wrap;margin-top:10px;font-size:15px">
 <label><input type="radio" name="waMode" value="auto" checked style="width:auto"> Automático</label>
 <label><input type="radio" name="waMode" value="link" style="width:auto"> Enviar LINK</label>
 <label><input type="radio" name="waMode" value="mp4" style="width:auto"> Enviar MP4 direto</label></div>
-<button class="btn big" id="btnSendClient" disabled style="margin-top:12px">📩 Enviar pelo WhatsApp</button>
+<button class="btn big" id="btnSendClient" disabled style="margin-top:12px">📩 Enviar pro número do cliente</button>
 </div>
 <p class="mut" id="shareHowto">Se o vídeo já subiu para o servidor, ao tocar em WhatsApp (ou em Enviar, com o número digitado acima) o WhatsApp abre com a mensagem pronta e o link direto do vídeo do cliente — é só tocar em enviar uma vez e ele baixa só o vídeo dele. Se o vídeo ainda não subiu, o vídeo vai como anexo pelo compartilhar do celular: é só escolher o WhatsApp e a pessoa. Se o celular não permitir anexar direto, o vídeo é baixado no aparelho e abre a conversa com o número acima para você enviar o anexo. Os vídeos ficam salvos no aparelho, na pasta do evento, mesmo sem internet — é de lá que o envio sai.</p>
+<h3 style="margin:18px 0 0">💬 Opção 1 — Compartilhar pelo WhatsApp</h3>
+<p class="mut">Abre o compartilhar do celular com o arquivo já liberado aqui do aparelho, sem esperar subir: é só escolher o WhatsApp e a pessoa (ou o AirDrop, no iPhone).</p>
 <div class="share-bubbles">
 <button class="bubble bubble-wa" id="btnWhats" disabled><span class="b-ico">💬</span><span class="b-txt">WhatsApp</span></button>
 <button class="bubble bubble-share" id="btnShare" disabled><span class="b-ico">📤</span><span class="b-txt">AirDrop / Compartilhar</span></button>
@@ -1266,6 +1269,16 @@ window.MK360_VERSION = "v49";
 </ol>
 <p class="mut">É grátis e não precisa de senha nenhuma aqui: o login é feito na página do Spotify.</p>
 </details>
+</div>
+
+<div class="setcard">
+<h3>💬 Contatos da MK na mensagem</h3>
+<p class="mut">Estes contatos vão no final da mensagenzinha que o cliente recebe no WhatsApp, junto com o agradecimento e o vídeo dele. Ficam salvos neste aparelho — preenche uma vez só.</p>
+<label for="mkWhatsContato">WhatsApp da MK Audiovisual</label>
+<input id="mkWhatsContato" inputmode="tel" value="(11) 95938-7109" placeholder="Ex.: (11) 95938-7109">
+<label for="mkInstagram">Instagram da MK Audiovisual (com @)</label>
+<input id="mkInstagram" placeholder="Ex.: @nomedoinstagram — se deixar vazio, a mensagem sai sem o Instagram">
+<p class="mut" id="mkContatosInfo"></p>
 </div>
 
 <div class="setcard">
@@ -3765,7 +3778,7 @@ function buildEffectOrder(imgs, fxArr, scope, fps){
 /* Bolinhas da prévia: só chamam os botões da tela de Compartilhar — a
    lógica de envio (WhatsApp / AirDrop / QR) continua só lá, sem duplicar. */
 function setPreviewBubbles(on){
-  ["btnWhatsPrev","btnSharePrev","btnQRPrev"].forEach(function(id){ var b = $(id); if(b) b.disabled = !on; });
+  ["btnWhatsPrev","btnWhatsNumPrev","btnSharePrev","btnQRPrev"].forEach(function(id){ var b = $(id); if(b) b.disabled = !on; });
 }
 $("btnWhatsPrev").addEventListener("click", function(){ var b = $("btnWhats"); if(b && !b.disabled) b.click(); });
 $("btnSharePrev").addEventListener("click", function(){ var b = $("btnShare"); if(b && !b.disabled) b.click(); });
@@ -4015,12 +4028,75 @@ function normalizeWhatsNumber(raw){
   if(d.length === 10 || d.length === 11) return "55" + d;
   return d;
 }
+/* v50: contatos da MK que vao na mensagenzinha do WhatsApp. O WhatsApp
+   da MK ja vem preenchido; o Instagram ele preenche uma vez nas
+   Configuracoes e fica salvo neste aparelho (sem @ salvo, a linha do
+   Instagram simplesmente nao sai — nada de @ inventado). */
+var MK_CONTATOS_KEY = "mk360ContatosMK";
+function mkContatos(){
+  var c = {whats: "(11) 95938-7109", insta: ""};
+  try{
+    var salvo = JSON.parse(localStorage.getItem(MK_CONTATOS_KEY) || "null");
+    if(salvo && typeof salvo === "object"){
+      if(typeof salvo.whats === "string") c.whats = salvo.whats;
+      if(typeof salvo.insta === "string") c.insta = salvo.insta;
+    }
+  }catch(e){}
+  return c;
+}
+function mkContatosSalvar(){
+  var w = $("mkWhatsContato"), i = $("mkInstagram");
+  var c = {whats: w ? w.value.trim() : "", insta: i ? i.value.trim() : ""};
+  if(c.insta && c.insta.charAt(0) !== "@") c.insta = "@" + c.insta.replace(/^@+/, "");
+  try{ localStorage.setItem(MK_CONTATOS_KEY, JSON.stringify(c)); }catch(e){}
+  var info = $("mkContatosInfo");
+  if(info) info.textContent = "✓ Contatos salvos neste aparelho. É assim que eles vão na mensagem do cliente.";
+  return c;
+}
+/* Mensagenzinha da MK Audiovisual (v50): agradecimento com o nome do
+   cliente, o video/foto dele (link quando ja subiu; sem link, avisa que
+   o arquivo vai em anexo), o lembrete "no seu evento, lembre-se da
+   gente" e os contatos da MK. Funcao pura: recebe tudo por parametro. */
+function msgWhatsMK(o){
+  o = o || {};
+  var nome = String(o.nome || "").trim().split(/\s+/)[0] || "";
+  var linhas = [];
+  linhas.push("Olá" + (nome ? ", " + nome : "") + "! 🎉");
+  linhas.push(o.foto ? "Obrigado por passar no nosso Totem Fotográfico! 📸 Aqui está a sua foto:"
+                     : "Obrigado por girar na nossa Plataforma 360! 🎥 Aqui está o seu vídeo:");
+  if(o.link) linhas.push(o.link);
+  else linhas.push(o.foto ? "(a foto vai em anexo aqui na conversa)" : "(o vídeo vai em anexo aqui na conversa)");
+  linhas.push("");
+  linhas.push("No seu evento, lembre-se da gente! 🎊 Plataforma 360, Pista Paris, DJ, som e iluminação é com a MK Audiovisual.");
+  var whats = String(o.whats || "").trim(), insta = String(o.insta || "").trim();
+  if(whats) linhas.push("💬 WhatsApp da MK: " + whats);
+  if(insta) linhas.push("📸 Instagram: " + (insta.charAt(0) === "@" ? insta : "@" + insta));
+  linhas.push("— Equipe MK Audiovisual 💛");
+  return linhas.join("\n");
+}
+function msgWhatsAtual(link, foto){
+  var c = mkContatos();
+  return msgWhatsMK({nome: $("guestName") ? $("guestName").value : "", link: link || "", foto: !!foto, whats: c.whats, insta: c.insta});
+}
+/* Mascara simples do numero do cliente: (DD) 9XXXX-XXXX enquanto digita. */
+function mascaraWhats(raw){
+  var d = onlyDigits(raw);
+  if(d.indexOf("55") === 0 && d.length > 11) d = d.slice(2);
+  d = d.slice(0, 11);
+  if(d.length <= 2) return d ? "(" + d : "";
+  if(d.length <= 6) return "(" + d.slice(0, 2) + ") " + d.slice(2);
+  if(d.length <= 10) return "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6);
+  return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
+}
+/* Privacidade do cliente: nome e numero nao ficam salvos depois do envio. */
+function limparClienteWhats(){
+  if($("guestName")) $("guestName").value = "";
+  if($("whatsNumber")) $("whatsNumber").value = "";
+}
 /* Mensagem do WhatsApp COM O LINK direto do vídeo do cliente (só o vídeo
-   dele, não a galeria do evento): o cliente toca no link e baixa só o
-   vídeo dele. */
+   dele, não a galeria do evento): mensagenzinha da MK com o link. */
 function msgWhatsComLink(link, foto){
-  return foto ? "Sua foto do Totem — MK Audiovisual! 📸 Baixe aqui a sua foto: " + link
-              : "Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 Baixe aqui o seu vídeo: " + link;
+  return msgWhatsAtual(link, foto);
 }
 /* Link direto de download do vídeo que está na tela (o último salvo do
    evento, se já subiu para o servidor). Vazio se ainda não subiu. */
@@ -4043,7 +4119,7 @@ async function sendVideoWhatsApp(blob, name, linkDireto){
   var foto = isPhotoBlob(blob);
   var titulo = foto ? "Foto — MK Audiovisual" : "Vídeo 360 — MK Audiovisual";
   var texto = foto ? "Sua foto do Totem — MK Audiovisual" : "Seu vídeo da Plataforma 360 — MK Audiovisual";
-  var msg = foto ? "Sua foto do Totem — MK Audiovisual! 📸 Baixei a foto no celular, estou te enviando o anexo por aqui." : "Seu vídeo da Plataforma 360 — MK Audiovisual! 🎥 Baixei o vídeo no celular, estou te enviando o anexo por aqui.";
+  var msg = msgWhatsAtual("", foto); /* v50: mensagenzinha da MK tambem no anexo */
   var waNum = normalizeWhatsNumber($("whatsNumber") ? $("whatsNumber").value : "");
   /* COM LINK (vídeo já no servidor): abre a conversa com a mensagem pronta
      e o link direto do vídeo do cliente — sem anexar arquivo, sem salvar o
@@ -4107,8 +4183,34 @@ $("btnSendClient").addEventListener("click", function(){
     alert("O vídeo final ainda não está pronto. Aguarde terminar o processamento.");
     return;
   }
+  /* v50: se o video ainda nao subiu, ele escolhe — mandar o arquivo agora
+     pelo compartilhar ou esperar o link subir. Nunca trava e nunca manda
+     sem moldura (o arquivo e sempre o final com moldura, v46/v49). */
+  var _wm2 = (document.querySelector('input[name=waMode]:checked') || {}).value || "auto";
+  var _temLink = !!(typeof lastSavedVideo !== "undefined" && lastSavedVideo && lastSavedVideo.sbLink && lastSavedVideo.sbPath);
+  if(!_temLink && _wm2 !== "mp4" && !semInternet()){
+    var _agora = confirm("O vídeo ainda não subiu para o servidor, então ainda não tem link.\n\nToque em OK para mandar o arquivo agora pelo compartilhar (escolha o WhatsApp e o cliente).\nToque em Cancelar para esperar o link subir e enviar depois, com a mensagenzinha pronta.");
+    if(!_agora) return;
+  }
   markPreviewShared(); /* enviou pelo WhatsApp: o ✕ de fechar aparece na prévia */
   sendVideoWhatsApp(finalBlob, "video-360-mk-audiovisual" + extForBlob(finalBlob)).catch(function(){ alert("Compartilhamento cancelado. Tente de novo quando quiser."); });
+  limparClienteWhats(); /* v50: nome/numero do cliente nao ficam salvos */
+});
+/* v50: mascara do numero enquanto digita + contatos da MK salvos */
+if($("whatsNumber")) $("whatsNumber").addEventListener("input", function(){ this.value = mascaraWhats(this.value); });
+(function(){
+  var c = mkContatos(), w = $("mkWhatsContato"), i = $("mkInstagram");
+  if(w) w.value = c.whats;
+  if(i) i.value = c.insta;
+  [w, i].forEach(function(el){ if(el){ el.addEventListener("input", mkContatosSalvar); el.addEventListener("change", mkContatosSalvar); } });
+})();
+/* v50: bolinha "Pro numero" da previa — vai pra tela Compartilhar ja no
+   campo do numero do cliente (opcao 2). A bolinha WhatsApp continua sendo
+   a opcao 1, compartilhar pelo WhatsApp com o arquivo do aparelho. */
+if($("btnWhatsNumPrev")) $("btnWhatsNumPrev").addEventListener("click", function(){
+  if(!finalBlob) return;
+  showScreen("screen-share");
+  var n = $("whatsNumber"); if(n) setTimeout(function(){ n.focus(); }, 60);
 });
 /* Enviar por e-mail (LumaBooth também oferece e-mail): abre o aplicativo de e-mail
    do celular com o link de download do vídeo já no texto. O arquivo em si não vai
@@ -7135,7 +7237,7 @@ function tick(){
      assim que o video final COM MOLDURA existe no aparelho, sem esperar
      upload/servidor, em qualquer tela. So o QR espera subir. */
   if(pronto()){
-    ["btnSharePrev","btnWhatsPrev","btnShare","btnWhats","btnSendClient","btnFinalSend","btnDownload","btnConfirm"].forEach(function(id){ var b = $(id); if(b && b.disabled) b.disabled = false; });
+    ["btnSharePrev","btnWhatsPrev","btnWhatsNumPrev","btnShare","btnWhats","btnSendClient","btnFinalSend","btnDownload","btnConfirm"].forEach(function(id){ var b = $(id); if(b && b.disabled) b.disabled = false; });
   }
   if(!on || (!pronto() && !temCru)){ bar.style.display = "none"; return; }
   if(!pronto()){
@@ -7143,7 +7245,7 @@ function tick(){
        ficam clicaveis (o toque avisa que esta gerando, nunca manda o cru
        sem moldura) e liberam pra enviar no instante em que o final fica
        pronto, sem esperar a nuvem. So o QR espera o servidor. */
-    ["btnSharePrev","btnWhatsPrev"].forEach(function(id){ var b = $(id); if(b) b.disabled = false; });
+    ["btnSharePrev","btnWhatsPrev","btnWhatsNumPrev"].forEach(function(id){ var b = $(id); if(b) b.disabled = false; });
     var bq = $("btnQRPrev"); if(bq) bq.disabled = false;
     var q0 = $("btnQRPrev"); if(q0){ q0.classList.add("mk33-wait"); q0.classList.remove("mk33-ready"); var t0 = q0.querySelector(".b-txt"); if(t0 && t0.textContent !== "QR gerando…") t0.textContent = "QR gerando…"; }
     var pb = $("progBar"), pctR = pb ? (parseInt(pb.style.width, 10) || 0) : 0;
@@ -7155,7 +7257,7 @@ function tick(){
     return;
   }
   /* Bolinhas de compartilhar: NUNCA bloqueadas pelo upload */
-  ["btnSharePrev","btnWhatsPrev","btnShare","btnWhats"].forEach(function(id){ var b = $(id); if(b && b.disabled) b.disabled = false; });
+  ["btnSharePrev","btnWhatsPrev","btnWhatsNumPrev","btnShare","btnWhats"].forEach(function(id){ var b = $(id); if(b && b.disabled) b.disabled = false; });
   var q = $("btnQRPrev");
   if(q){
     q.disabled = false; /* clicavel sempre: apagada esperando, acesa pronta */
