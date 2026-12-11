@@ -139,8 +139,11 @@ video{width:100%;border-radius:12px;background:#000;display:block}
 .progress i{display:block;height:100%;background:var(--gold);width:0%}
 #qrBox{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
 #qrBox .qr{background:#fff;padding:8px;border-radius:10px}
-.count-overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.85);z-index:99;color:#f0b429;text-align:center;padding:20px}
-.count-overlay .big{font-size:120px;font-weight:900;line-height:1}
+.count-overlay{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;background:rgba(0,0,0,.85);z-index:99;color:#f0b429;text-align:center;padding:24px;box-sizing:border-box}
+.count-overlay .big{font-size:min(120px,32vw);font-weight:900;line-height:1.05;max-width:92vw;overflow-wrap:break-word}
+/* v40: Obrigado enquadrado no meio, bonito e sem cortar nas bordas */
+.count-overlay.obrigado .big{font-size:clamp(46px,14vw,88px);letter-spacing:.5px;text-shadow:0 4px 24px rgba(0,0,0,.65)}
+.count-overlay.obrigado .sub{font-size:clamp(18px,5vw,24px);margin-top:16px}
 .count-overlay .sub{font-size:20px;color:#fff;margin-top:12px}
 #galleryOverlay{position:fixed;inset:0;background:#000;z-index:98;display:none;flex-direction:column}
 #galleryOverlay video,#galleryOverlay img{flex:1;min-height:0;object-fit:contain}
@@ -952,7 +955,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <option value="ambos">Ícone da MK + nome do evento</option>
 <option value="plataforma">Só "Plataforma 360"</option>
 </select>
-<label class="fxchk only-360"><input type="checkbox" id="chkOutro"> 🙏 Fechamento "Obrigado!" (1,5s)</label>
+<label class="fxchk only-360"><input type="checkbox" id="chkOutro"> 🙏 Fechamento "Obrigado!" (2,4s)</label>
 <p class="mut only-360">A abertura e o fechamento entram no vídeo final (não no GIF) e contam no tempo do vídeo acima.</p>
 </div>
 <div class="sheet-sec" id="secCamera">
@@ -1669,7 +1672,9 @@ function beep(freq, ms){
 }
 function showOverlay(num, sub){
   $("countNum").textContent = num; $("countSub").textContent = sub || "";
-  $("countOverlay").style.display = "flex";
+  var _ov = $("countOverlay");
+  _ov.classList.toggle("obrigado", String(num).indexOf("Obrigado") >= 0); /* v40: enquadramento proprio */
+  _ov.style.display = "flex";
 }
 function hideOverlay(){ $("countOverlay").style.display = "none"; }
 function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
@@ -1681,8 +1686,8 @@ async function countdownAndRecord(){
   if(countdownSecs > 0){
     showOverlay("📸", "Prepare-se...");
     await wait(700);
-    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); falarContagem(n); await contagemEspera(700); if(window._contagemPular) break; }
-    showOverlay("Vai!", "Gravando..."); beep(1320, 350); await wait(350);
+    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); falarContagem(n); await contagemEspera(1150) /* v40: 3... 2... 1 com pausa de verdade */; if(window._contagemPular) break; }
+    showOverlay("Vai!", "Gravando..."); beep(1320, 350); await wait(550); /* v40: respiro apos o 1 */
     hideOverlay();
   } else {
     beep(1320, 200);
@@ -1690,9 +1695,17 @@ async function countdownAndRecord(){
   startRecording();
   } finally { _recBusy=false; if(_br && !(rec && rec.state==="recording")) _br.disabled=false; }
 }
+var _thanksTimer = null;
 function showThanks(){
   showOverlay("Obrigado!", "Vídeo gravado 🎉");
-  setTimeout(hideOverlay, 2000);
+  if(_thanksTimer) clearTimeout(_thanksTimer);
+  var fechou = false;
+  var fechar = function(){ if(fechou) return; fechou = true; if(_thanksTimer) clearTimeout(_thanksTimer); hideOverlay(); };
+  /* v40: a tela so fecha depois que a voz do obrigado termina inteira
+     (com respiro antes/depois); teto de seguranca de 6s. */
+  _thanksTimer = setTimeout(fechar, 6000);
+  if(typeof falarObrigado === "function") falarObrigado(fechar);
+  else _thanksTimer = setTimeout(fechar, 2600);
 }
 function motionTick(){
   if(!stream){ return; }
@@ -2780,7 +2793,7 @@ function estimateFinalSeconds(){
   var frac = fxScope === "all" ? 1 : 1/3;
   var s = Math.round(recSeconds * (1 + frac * (segMult - 1)));
   if(introCardOn) s += 1.5;
-  if(outroCardOn) s += 1.5;
+  if(outroCardOn) s += 2.4;
   return s;
 }
 function updateFinalDurInfo(){
@@ -2793,7 +2806,7 @@ function updateFinalDurInfo(){
   if(hasFx("boomerang")) parts.push("boomerang (vai e volta)");
   if(hasFx("gif")) parts.push("GIF (no máximo 3s)");
   if(introCardOn) parts.push("abertura 1,5s");
-  if(outroCardOn) parts.push("fechamento 1,5s");
+  if(outroCardOn) parts.push("fechamento 2,4s");
   var desc = parts.length ? " × " + parts.join(" + ") : "";
   el.textContent = "Tempo do vídeo final: ~" + s + " segundo" + (s === 1 ? "" : "s") + " (gravação de " + recSeconds + "s" + desc + ").";
 }
@@ -3456,7 +3469,7 @@ async function renderFinalVideo(){
         if(introCardOn || outroCardOn){
           var evName = ($("camEventName") ? $("camEventName").textContent : "") || "MK AUDIOVISUAL";
           if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci=0; ci<9; ci++){ order.unshift(introImg); } }
-          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co=0; co<9; co++){ order.push(outroImg); } }
+          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co=0; co<14; co++){ order.push(outroImg); } /* v40: obrigado ~2,3s */ }
         }
         var outDur = order.length * 167;
         finalBlob = await recordCanvas(canvas, null, outDur, function(el){
@@ -3474,7 +3487,7 @@ async function renderFinalVideo(){
            mesma de antes (liveOutDur usa a mesma conta do
            estimateFinalSeconds). O vídeo só começa a tocar quando acaba
            a abertura; no fechamento ele pausa e o cartão fica na tela. */
-        var introMs = introCardOn ? 1500 : 0, outroMs = outroCardOn ? 1500 : 0;
+        var introMs = introCardOn ? 1500 : 0, outroMs = outroCardOn ? 2400 : 0; /* v40: obrigado com respiro */
         var introImg = null, outroImg = null;
         if(introCardOn || outroCardOn){
           var evName = ($("camEventName") ? $("camEventName").textContent : "") || "MK AUDIOVISUAL";
@@ -5744,7 +5757,7 @@ async function countdownAndPhoto(){
   showOverlay("📸", "Prepare-se...");
   await wait(700);
   if(countdownSecs > 0){
-    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); falarContagem(n); await contagemEspera(700); if(window._contagemPular) break; }
+    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); falarContagem(n); await contagemEspera(1150) /* v40: 3... 2... 1 com pausa de verdade */; if(window._contagemPular) break; }
   }
   showOverlay("📸", "Foto!"); beep(1320, 350); await wait(350);
   hideOverlay();
@@ -5949,7 +5962,7 @@ async function totemCountdown(){
   showOverlay("📸", "Prepare-se...");
   await wait(700);
   if(countdownSecs > 0){
-    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); falarContagem(n); await contagemEspera(700); if(window._contagemPular) break; }
+    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); falarContagem(n); await contagemEspera(1150) /* v40: 3... 2... 1 com pausa de verdade */; if(window._contagemPular) break; }
   }
   showOverlay("📸", "Foto!"); beep(1320, 350); await wait(350);
   hideOverlay();
@@ -6792,11 +6805,25 @@ try{ _mk37AcharVoz(); if(window.speechSynthesis) speechSynthesis.onvoiceschanged
 function falarContagem(n){
   if(!_mk37VozLigada || !_mk37VozPt || !window.speechSynthesis){ beep(880, 180); return; }
   try{
-    speechSynthesis.cancel();
+    /* v40: voz mais lenta e sem cancelar a fala anterior (o cancel cortava
+       o comeco do numero); o espacamento de 1150ms da contagem da o respiro. */
     var u = new SpeechSynthesisUtterance(String(n));
-    u.voice = _mk37VozPt; u.lang = _mk37VozPt.lang || "pt-BR"; u.rate = 1.05; u.volume = 1;
+    u.voice = _mk37VozPt; u.lang = _mk37VozPt.lang || "pt-BR"; u.rate = 0.82; u.pitch = 1; u.volume = 1;
     speechSynthesis.speak(u);
   }catch(e){ beep(880, 180); }
+}
+function falarObrigado(aoTerminar){
+  var pronto = false;
+  var fim = function(){ if(pronto) return; pronto = true; setTimeout(function(){ try{ aoTerminar && aoTerminar(); }catch(e){} }, 450); /* respiro depois */ };
+  if(!_mk37VozPt || !window.speechSynthesis){ setTimeout(fim, 1800); return; }
+  try{
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance("Obrigado!");
+    u.voice = _mk37VozPt; u.lang = _mk37VozPt.lang || "pt-BR"; u.rate = 0.85; u.pitch = 1; u.volume = 1;
+    u.onend = fim; u.onerror = fim;
+    setTimeout(function(){ try{ speechSynthesis.speak(u); }catch(e){ fim(); } }, 350); /* respiro antes */
+    setTimeout(fim, 4000); /* seguranca: nunca trava a tela */
+  }catch(e){ setTimeout(fim, 1800); }
 }
 async function contagemEspera(ms){
   var fim = Date.now() + ms;
