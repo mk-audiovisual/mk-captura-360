@@ -380,6 +380,18 @@ body.totem .only-totem{display:block}
 #mkPinOverlay input{text-align:center;font-size:28px;letter-spacing:.4em;background:#fff;color:#1c1a15}
 #mkPinErr{color:#b3232a;min-height:20px;font-size:14px}
 </style>
+
+<style>
+/* v37: melhorias uteis (QR grande, avisos, relatorio) */
+#mk37Aviso{position:fixed;left:10px;right:10px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:90;background:#3a2b00;color:#ffe9a8;border:1px solid #d4af37;border-radius:12px;padding:10px 42px 10px 12px;font-size:14px;display:none;box-shadow:0 4px 18px rgba(0,0,0,.5)}
+#mk37Aviso button{position:absolute;right:6px;top:6px;background:none;border:0;color:#ffe9a8;font-size:18px;cursor:pointer}
+#mk37QRModal{position:fixed;inset:0;z-index:120;background:#fff;color:#111;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px}
+#mk37QRModal .qr-grande{background:#fff;padding:14px;border:3px solid #111;border-radius:16px}
+#mk37QRModal .qr-grande img,#mk37QRModal .qr-grande canvas{width:min(78vw,420px)!important;height:min(78vw,420px)!important}
+#mk37QRModal h2{color:#111;margin:0 0 6px}
+#mk37QRModal p{max-width:520px}
+#mk37Relatorio b{color:#f0b429}
+</style>
 </head>
 <body>
 <!-- TRAVA DE LOGIN — Central de Uso MK (Supabase) -->
@@ -900,6 +912,8 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <option value="5">5 segundos (5-4-3-2-1)</option>
 <option value="0">Sem contagem — grava na hora</option>
 </select>
+<label class="fxchk"><input type="checkbox" id="chkCountVoice" checked> 🔊 Contagem com voz (3, 2, 1 falado)</label>
+<p class="mut">Toque na tela durante a contagem para pular e gravar na hora.</p>
 </div>
 <div class="sheet-sec only-360" id="secFx">
 <h3>4. Efeitos (pode marcar mais de um)</h3>
@@ -1099,6 +1113,12 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <p class="mut" id="evGalleryNote"></p>
 <p class="mut" id="evOfflineNote" style="display:none"></p>
 </div>
+<div class="drivebox" id="mk37Relatorio">
+<b>📊 Relatório do evento</b>
+<p class="mut" id="mk37RelTexto">Contando os vídeos e as fotos deste evento…</p>
+<p><button class="btn sec" id="btnRelatorioAtualizar">🔄 Atualizar relatório</button>
+<button class="btn sec" id="btnRelatorioWhats">📲 Mandar resumo no WhatsApp</button></p>
+</div>
 <div id="evQRBox" style="margin-top:10px"></div>
 <p class="mut" id="evShareNote"></p>
 </div>
@@ -1259,6 +1279,14 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <button type="button" data-nav="screen-events" id="navEvents">📅 Eventos</button>
 <button type="button" data-nav="screen-settings" id="navSettings">⚙ Configurações</button>
 </nav>
+<div id="mk37Aviso" role="status"><span id="mk37AvisoTexto"></span><button type="button" id="mk37AvisoFechar" aria-label="Fechar aviso">✕</button></div>
+<div id="mk37QRModal">
+<h2 id="mk37QRTitulo">QR do evento</h2>
+<p><b>Aponte a câmera do celular</b> e baixe os vídeos e as fotos deste evento.</p>
+<div class="qr-grande" id="mk37QRBox"></div>
+<p class="mut" id="mk37QRNota" style="color:#444"></p>
+<button class="btn big" id="btnFecharQREvento" style="max-width:340px">✓ Fechar</button>
+</div>
 <div class="count-overlay" id="countOverlay"><div class="big" id="countNum">3</div><div class="sub" id="countSub">Prepare-se...</div></div>
 <div class="phrase-overlay" id="phraseOverlay"><div class="phrase" id="phraseText"></div><div class="phrase-sub" id="phraseSub"></div></div>
 <div id="galleryOverlay">
@@ -1648,12 +1676,12 @@ function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
 var _recBusy=false;
 async function countdownAndRecord(){
   if(_recBusy || (rec && rec.state === "recording")) return; /* v32: toque duplo nao quebra a gravacao */
-  _recBusy=true; var _br=$("btnRec"); if(_br) _br.disabled=true;
+  _recBusy=true; window._contagemPular=false; var _br=$("btnRec"); if(_br) _br.disabled=true;
   try{
   if(countdownSecs > 0){
     showOverlay("📸", "Prepare-se...");
     await wait(700);
-    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se..."); beep(880, 180); await wait(700); }
+    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); falarContagem(n); await contagemEspera(700); if(window._contagemPular) break; }
     showOverlay("Vai!", "Gravando..."); beep(1320, 350); await wait(350);
     hideOverlay();
   } else {
@@ -4131,12 +4159,7 @@ $("btnShareEvent").addEventListener("click", async function(){
     else { alert(text); }
   }catch(e){}
 });
-$("btnQREvent").addEventListener("click", async function(){
-  if(!currentEventId) return;
-  var upsQ = await sbEventEnviados(currentEventId);
-  if(!upsQ.length){ alert("Nenhum vídeo enviado para o servidor ainda, então o QR não tem para onde apontar.\n\nToque em \"Enviar para o servidor\" para gerar o link e o QR da galeria."); return; }
-  showQR($("evQRBox"), galeriaUrl(currentEventId), "QR Code da galeria do evento — o cliente aponta a câmera e baixa todos os vídeos.");
-});
+$("btnQREvent").addEventListener("click", function(){ mostrarQREventoGrande(); }); /* v37: QR grande pra entrada */
 
 /* ================= Servidor Supabase — vídeos 360 (5 dias) =================
    O vídeo fica no celular, sobe para o bucket público "videos-360" no Supabase (projeto central-uso-mk),
@@ -5608,10 +5631,11 @@ document.querySelectorAll("[data-mode-chip]").forEach(function(c){
   c.addEventListener("click", function(){ setCaptureMode(c.getAttribute("data-mode-chip")); });
 });
 async function countdownAndPhoto(){
+  window._contagemPular=false;
   showOverlay("📸", "Prepare-se...");
   await wait(700);
   if(countdownSecs > 0){
-    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se..."); beep(880, 180); await wait(700); }
+    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); falarContagem(n); await contagemEspera(700); if(window._contagemPular) break; }
   }
   showOverlay("📸", "Foto!"); beep(1320, 350); await wait(350);
   hideOverlay();
@@ -5812,10 +5836,11 @@ function captureTotemShotCanvas(){
   return c;
 }
 async function totemCountdown(){
+  window._contagemPular=false;
   showOverlay("📸", "Prepare-se...");
   await wait(700);
   if(countdownSecs > 0){
-    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se..."); beep(880, 180); await wait(700); }
+    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); falarContagem(n); await contagemEspera(700); if(window._contagemPular) break; }
   }
   showOverlay("📸", "Foto!"); beep(1320, 350); await wait(350);
   hideOverlay();
@@ -6629,5 +6654,204 @@ setInterval(tick, 400); tick();
 })();
 </script>
 
+
+<script>
+/* ================= v37: melhorias uteis do evento =================
+   1) Tela sempre acesa (Wake Lock) com projeto/camera abertos.
+   2) Contagem com voz em portugues (opcao na secao Contagem) + toque pula.
+   3) QR do evento grande na tela, pra mostrar/colar na entrada.
+   4) Avisos discretos: bateria fraca e memoria do aparelho quase cheia.
+   5) Relatorio do evento + resumo no WhatsApp.
+   Tudo defensivo: se o aparelho nao suporta, ignora em silencio. */
+var _mk37VozLigada = true;
+try{ _mk37VozLigada = localStorage.getItem("mk360CountVoice") !== "0"; }catch(e){}
+var _mk37VozPt = null;
+function _mk37AcharVoz(){
+  try{
+    var vs = (window.speechSynthesis && speechSynthesis.getVoices) ? speechSynthesis.getVoices() : [];
+    _mk37VozPt = null;
+    for(var i=0;i<vs.length;i++){ if(/^pt[-_]/i.test(vs[i].lang || "")){ _mk37VozPt = vs[i]; break; } }
+  }catch(e){ _mk37VozPt = null; }
+}
+try{ _mk37AcharVoz(); if(window.speechSynthesis) speechSynthesis.onvoiceschanged = _mk37AcharVoz; }catch(e){}
+function falarContagem(n){
+  if(!_mk37VozLigada || !_mk37VozPt || !window.speechSynthesis){ beep(880, 180); return; }
+  try{
+    speechSynthesis.cancel();
+    var u = new SpeechSynthesisUtterance(String(n));
+    u.voice = _mk37VozPt; u.lang = _mk37VozPt.lang || "pt-BR"; u.rate = 1.05; u.volume = 1;
+    speechSynthesis.speak(u);
+  }catch(e){ beep(880, 180); }
+}
+async function contagemEspera(ms){
+  var fim = Date.now() + ms;
+  while(Date.now() < fim && !window._contagemPular){ await wait(Math.min(50, fim - Date.now())); }
+}
+(function(){
+  var ov = document.getElementById("countOverlay");
+  if(ov) ov.addEventListener("click", function(){ window._contagemPular = true; try{ if(window.speechSynthesis) speechSynthesis.cancel(); }catch(e){} });
+  var chk = document.getElementById("chkCountVoice");
+  if(chk){ chk.checked = _mk37VozLigada; chk.addEventListener("change", function(){ _mk37VozLigada = this.checked; try{ localStorage.setItem("mk360CountVoice", _mk37VozLigada ? "1" : "0"); }catch(e){} }); }
+})();
+
+/* ---- 1) Tela sempre acesa ---- */
+var _mk37Wake = null, _mk37WakePedindo = false;
+function _mk37QuerTelaAcesa(){
+  try{
+    if(document.visibilityState !== "visible") return false;
+    var cap = document.getElementById("screen-capture"), pv = document.getElementById("screen-preview");
+    if(cap && cap.classList.contains("on")) return true;
+    if(pv && pv.classList.contains("on")) return true;
+    return !!currentEventId; /* projeto aberto = evento rolando */
+  }catch(e){ return false; }
+}
+async function _mk37WakeTick(){
+  try{
+    if(!navigator.wakeLock || !navigator.wakeLock.request) return;
+    if(_mk37QuerTelaAcesa()){
+      if(!_mk37Wake && !_mk37WakePedindo){
+        _mk37WakePedindo = true;
+        try{
+          _mk37Wake = await navigator.wakeLock.request("screen");
+          _mk37Wake.addEventListener("release", function(){ _mk37Wake = null; });
+        }catch(e){ _mk37Wake = null; }
+        _mk37WakePedindo = false;
+      }
+    } else if(_mk37Wake){
+      var w = _mk37Wake; _mk37Wake = null;
+      try{ await w.release(); }catch(e){}
+    }
+  }catch(e){}
+}
+try{
+  document.addEventListener("visibilitychange", function(){ _mk37WakeTick(); });
+  setInterval(_mk37WakeTick, 2000); /* leve: so confere o estado */
+  _mk37WakeTick();
+}catch(e){}
+
+/* ---- 3) QR do evento grande ---- */
+async function mostrarQREventoGrande(){
+  if(!currentEventId){ alert("Abra um evento primeiro."); return; }
+  var modal = document.getElementById("mk37QRModal"), box = document.getElementById("mk37QRBox");
+  var nota = document.getElementById("mk37QRNota"), tit = document.getElementById("mk37QRTitulo");
+  if(!modal || !box) return;
+  var nome = "QR do evento";
+  try{ var ev = await idbGet("events", currentEventId); if(ev && ev.name) nome = ev.name; }catch(e){}
+  if(tit) tit.textContent = nome;
+  var url = galeriaUrl(currentEventId);
+  var ups = [];
+  try{ ups = await sbEventEnviados(currentEventId); }catch(e){}
+  if(nota) nota.textContent = ups.length
+    ? "Galeria do evento com " + ups.length + " arquivo(s) já enviado(s). Link válido por 5 dias."
+    : "Assim que o primeiro vídeo subir, ele aparece nesta galeria. Pode deixar este QR na entrada desde já.";
+  modal.style.display = "flex";
+  box.innerHTML = "";
+  var ok = false;
+  try{ ok = await loadQR(); }catch(e){}
+  if(ok && window.QRCode){ new QRCode(box, {text:url, width:420, height:420, correctLevel: QRCode.CorrectLevel.M}); }
+  else { box.innerHTML = ""; var p = document.createElement("p"); p.textContent = "Sem internet para gerar o QR. Link da galeria: " + url; box.appendChild(p); }
+}
+(function(){
+  var b = document.getElementById("btnFecharQREvento");
+  if(b) b.addEventListener("click", function(){ var m = document.getElementById("mk37QRModal"); if(m) m.style.display = "none"; });
+})();
+
+/* ---- 4) Avisos discretos (bateria / memoria) ---- */
+var _mk37AvisoFechadoAte = 0;
+function _mk37MostrarAviso(txt){
+  var el = document.getElementById("mk37Aviso"), t = document.getElementById("mk37AvisoTexto");
+  if(!el || !t) return;
+  if(Date.now() < _mk37AvisoFechadoAte){ el.style.display = "none"; return; }
+  t.textContent = txt; el.style.display = "block";
+}
+function _mk37EsconderAviso(){ var el = document.getElementById("mk37Aviso"); if(el) el.style.display = "none"; }
+async function _mk37ChecarAvisos(){
+  try{
+    if(navigator.getBattery){
+      var bat = await navigator.getBattery();
+      if(bat && !bat.charging && bat.level <= 0.20){
+        _mk37MostrarAviso("🔋 Bateria em " + Math.round(bat.level * 100) + "% — bota o celular pra carregar pra não parar o evento.");
+        return;
+      }
+    }
+    if(navigator.storage && navigator.storage.estimate){
+      var est = await navigator.storage.estimate();
+      if(est && est.quota){
+        var livre = est.quota - (est.usage || 0);
+        if(livre < 500 * 1024 * 1024 || (est.usage || 0) / est.quota > 0.90){
+          _mk37MostrarAviso("💾 Memória do celular quase cheia (faltam uns " + Math.max(0, Math.round(livre / 1048576)) + " MB). Apague vídeos antigos pra não travar a gravação.");
+          return;
+        }
+      }
+    }
+    _mk37EsconderAviso();
+  }catch(e){}
+}
+(function(){
+  var b = document.getElementById("mk37AvisoFechar");
+  if(b) b.addEventListener("click", function(){ _mk37AvisoFechadoAte = Date.now() + 30 * 60 * 1000; _mk37EsconderAviso(); });
+  _mk37ChecarAvisos();
+  setInterval(_mk37ChecarAvisos, 5 * 60 * 1000);
+})();
+
+/* ---- 5) Relatorio do evento ---- */
+function _mk37EhFoto(v){
+  if(!v) return false;
+  if(v.blob && v.blob.type && v.blob.type.indexOf("image/") === 0) return true;
+  return /\.(jpe?g|png|gif)$/i.test(v.name || "");
+}
+function _mk37ContarRelatorio(lista){
+  var r = {videos:0, fotos:0, enviados:0, espera:0, subindo:0};
+  (lista || []).forEach(function(v){
+    if(_mk37EhFoto(v)) r.fotos++; else r.videos++;
+    if(v.sbLink) r.enviados++;
+    else if(v.blob) r.espera++;
+    if(typeof sbEnviandoIds !== "undefined" && sbEnviandoIds[v.id]) r.subindo++;
+  });
+  r.total = r.videos + r.fotos;
+  return r;
+}
+function _mk37TextoRelatorio(nome, r, link){
+  var linhas = ["📊 Relatório do evento " + (nome || "") + " — MK Audiovisual",
+    "🎬 Vídeos: " + r.videos,
+    "📸 Fotos: " + r.fotos,
+    "☁ Já subiram: " + r.enviados + " de " + r.total,
+    "⏳ Em espera: " + r.espera + (r.subindo ? " (" + r.subindo + " subindo agora)" : "")];
+  if(link) linhas.push("📂 Galeria do evento: " + link);
+  return linhas.join("\n");
+}
+var _mk37UltimoRelatorio = null;
+async function atualizarRelatorioEvento(){
+  var el = document.getElementById("mk37RelTexto");
+  if(!el) return;
+  if(!currentEventId){ el.textContent = "Abra um evento para ver o relatório."; _mk37UltimoRelatorio = null; return; }
+  try{
+    var ev = await idbGet("events", currentEventId);
+    var all = await idbAll("videos");
+    var doEv = all.filter(function(v){ return v.eventId === currentEventId; });
+    var r = _mk37ContarRelatorio(doEv);
+    _mk37UltimoRelatorio = {nome: ev ? ev.name : "", r: r, link: galeriaUrl(currentEventId)};
+    el.innerHTML = "🎬 <b>" + r.videos + "</b> vídeo(s) • 📸 <b>" + r.fotos + "</b> foto(s)<br>" +
+      "☁ Já subiram: <b>" + r.enviados + " de " + r.total + "</b> • ⏳ Em espera: <b>" + r.espera + "</b>" +
+      (r.subindo ? " (" + r.subindo + " subindo agora)" : "") +
+      (r.espera && !r.subindo ? "<br>Os em espera sobem sozinhos quando a internet voltar." : "");
+  }catch(e){ el.textContent = "Não consegui contar agora. Toque em Atualizar relatório."; }
+}
+(function(){
+  var b1 = document.getElementById("btnRelatorioAtualizar");
+  if(b1) b1.addEventListener("click", atualizarRelatorioEvento);
+  var b2 = document.getElementById("btnRelatorioWhats");
+  if(b2) b2.addEventListener("click", async function(){
+    await atualizarRelatorioEvento();
+    if(!_mk37UltimoRelatorio){ alert("Abra um evento primeiro."); return; }
+    var txt = _mk37TextoRelatorio(_mk37UltimoRelatorio.nome, _mk37UltimoRelatorio.r, _mk37UltimoRelatorio.link);
+    window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
+  });
+  /* Atualiza ao abrir a galeria/projeto, sem pesar: so nessas telas. */
+  var _showScreen37 = showScreen;
+  showScreen = function(id){ _showScreen37(id); if(id === "screen-gallery") atualizarRelatorioEvento(); _mk37WakeTick(); };
+  atualizarRelatorioEvento();
+})();
+</script>
 </body>
 </html>
