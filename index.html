@@ -2939,14 +2939,30 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
       if(stopped >= (mrLight ? 2 : 1)){ _resolvido=true; resolve(new Blob(outChunks, {type: baseMime(mime)})); }
     }
     mr.ondataavailable = function(e){ if(e.data && e.data.size) outChunks.push(e.data); };
-    mr.onstop = function(){ tryResolve(); };
+    mr.onstop = function(){ try{ if(musicEl){ musicEl.pause(); musicEl.volume = 1; } }catch(e){} tryResolve(); };
     mr.onerror = function(){ tryResolve(); }; /* v32: nunca trava a tela gerando video */
     setTimeout(function(){ try{ if(mr.state !== "inactive") mr.stop(); else tryResolve(); }catch(e){ tryResolve(); } }, durationMs + 8000);
+    /* v33: musica sincronizada com o tempo do video. Ela recomeca do zero
+       no mesmo instante em que o gravador liga (antes comecava na checagem
+       e chegava adiantada/cortada), repete so se for mais curta que o
+       video, e o gravador para exatamente no fim: toca o tempo do video,
+       nem corta antes nem sobra depois. */
+    try{
+      if(musicEl && musicOkForRender){
+        var _md = (musicEl.duration && isFinite(musicEl.duration)) ? musicEl.duration*1000 : 30000;
+        musicEl.loop = durationMs > _md;
+        musicEl.volume = 1;
+        musicEl.pause(); musicEl.currentTime = 0;
+        var _mp = musicEl.play(); if(_mp && _mp.catch) _mp.catch(function(){});
+      }
+    }catch(e){}
     mr.start(1000);
     var start = performance.now(), _lastDraw=-99, _lastProg=0;
     function tick(){
       var el = performance.now() - start;
       if(el-_lastProg>=250){ _lastProg=el; setProg(Math.min(100, el/durationMs*100), "Gerando vídeo final... " + Math.round(el/durationMs*100) + "%"); }
+      /* v33: fade da musica nos ultimos 0,8s, terminando junto com o video */
+      try{ if(musicEl && musicOkForRender && durationMs > 2000){ var _resta = durationMs - el; musicEl.volume = _resta >= 800 ? 1 : Math.max(0, _resta/800); } }catch(e){}
       if(onFrame && el-_lastDraw>=41){ _lastDraw=el; onFrame(el); }
       if(el < durationMs){ requestAnimationFrame(tick); }
       else { try{ mr.stop(); }catch(e){} try{ if(mrLight) mrLight.stop(); }catch(e){} }
@@ -3490,7 +3506,9 @@ async function sendVideoWhatsApp(blob, name, linkDireto){
   /* Sem internet, o WhatsApp nao abre nem envia: avisar em portugues em vez
      de falhar em silencio. O video continua salvo no aparelho; o caminho sem
      internet e o AirDrop (iPhone) ou Compartilhar. */
-  if(semInternet()){ alert("Sem internet — o WhatsApp precisa de internet. Manda pelo AirDrop (iPhone) ou Compartilhar, que funcionam sem internet."); return; }
+  /* v33: sem internet o WhatsApp recebe o ARQUIVO do aparelho (fica na
+     fila dele e envia quando a internet voltar) — nao bloquear. So o
+     caminho de LINK e que precisa de internet (tratado abaixo). */
   /* Reutilizado pelo Totem: se o arquivo for imagem, os textos falam de foto
      (a foto do totem) em vez de video — o envio e o fallback sao os mesmos. */
   var foto = isPhotoBlob(blob);
@@ -3507,7 +3525,7 @@ async function sendVideoWhatsApp(blob, name, linkDireto){
   if(arguments.length > 2){ link = linkDireto || ""; }
   else { try{ if(typeof lastSavedVideo!=="undefined" && lastSavedVideo && lastSavedVideo.sbLink && lastSavedVideo.sbPath) link = sbDownloadUrl(lastSavedVideo.sbPath, lastSavedVideo.name); }catch(e){} } /* v32: sincrono, nao perde o gesto do toque */
   var _wm=(document.querySelector('input[name=waMode]:checked')||{}).value||"auto";
-  if(_wm==="mp4") link="";
+  if(_wm==="mp4" || semInternet()) link=""; /* v33: offline vai o arquivo do aparelho */
   if(_wm==="link" && !link){ alert("O vídeo ainda está subindo sozinho para o servidor. O link libera assim que terminar — ou escolha MP4 direto para enviar já."); return; }
   if(link){
     window.open(waNum ? "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msgWhatsComLink(link, foto)) : "https://wa.me/?text=" + encodeURIComponent(msgWhatsComLink(link, foto)), "_blank");
@@ -3529,7 +3547,7 @@ async function sendVideoWhatsApp(blob, name, linkDireto){
     }
     return;
   }
-  if(semInternet()){ alert("Sem internet — o WhatsApp precisa de internet para abrir a conversa. O vídeo continua salvo no aparelho; toque em Baixar e envie quando a internet voltar."); return; }
+  if(semInternet()){ downloadBlob(blob, name); alert("Sem internet e este celular não anexa direto: o vídeo foi baixado no aparelho. Quando a internet voltar, envie o anexo pelo WhatsApp — ou manda agora pelo AirDrop/Compartilhar, que funciona sem internet."); return; }
   downloadBlob(blob, name);
   window.open(waNum ? "https://wa.me/" + waNum + "?text=" + encodeURIComponent(msg) : "https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
   alert((foto ? "Este celular não permite anexar a foto direto. A foto foi baixada no aparelho: na conversa do WhatsApp, toque no anexo e envie a foto que acabou de baixar." : "Este celular não permite anexar o vídeo direto. O vídeo foi baixado no aparelho: na conversa do WhatsApp, toque no anexo e envie o vídeo que acabou de baixar.") + " O vídeo ainda não subiu para o servidor — quando subir, toque em Enviar de novo que a mensagem já vai com o link direto.");
@@ -4246,6 +4264,11 @@ async function sbBlobParaEnvio(v){
      Cobre a corrida entre o fim do render e o fim do saveFinalVideo. */
   if(v.blob === finalBlob && finalBlobLight) return {blob: finalBlobLight, leve: true};
   if(lightBlobs[v.id]) return {blob: lightBlobs[v.id], leve: true};
+  /* v33: o vídeo final já nasce leve (5 Mbps desde a v31). Re-encodificar
+     em tempo real antes de subir só atrasava o upload pelo tempo inteiro
+     do vídeo. Arquivo até 22 MB sobe direto, na hora; só arquivo gigante
+     (vídeo longo com efeito) ainda passa pela versão leve. */
+  if(v.blob.size <= 22*1048576) return {blob: v.blob, leve: true};
   sbSetStatus("Gerando a versão leve para enviar… (só um instante)");
   var leve = await reencodificarLeve(v.blob);
   return {blob: leve, leve: true};
@@ -6249,7 +6272,7 @@ if(navigator.mediaDevices&&navigator.mediaDevices.addEventListener) navigator.me
 /* QR só libera depois que o vídeo subir; compartilhar/WhatsApp já liberados */
 function qrGate(){
   var pronto=!!(typeof lastSavedVideo!=="undefined"&&lastSavedVideo&&lastSavedVideo.sbLink);
-  ["btnQR","btnQRPrev"].forEach(function(id){var b=$(id); if(!b)return;
+  ["btnQR"].forEach(function(id){var b=$(id); if(!b)return;
     if(b.disabled&&!pronto) return;
     b.disabled=!pronto;
     var t=b.querySelector(".b-txt"); if(t) t.textContent=pronto?"QR Code":"QR subindo…";
@@ -6281,5 +6304,173 @@ html,body{height:100dvh}
 #galleryOverlay{width:100vw;height:100dvh}
 #galleryOverlay video,#galleryOverlay img{width:100%;height:100%;object-fit:cover}
 </style>
+
+<style id="mk-v33-preview">
+/* v33: previa em tela toda, upload so numa barrinha embaixo, bolinhas do
+   lado sempre disponiveis (upload nunca bloqueia compartilhar). */
+#mk33Upload{position:absolute;left:12px;right:92px;bottom:calc(198px + env(safe-area-inset-bottom));z-index:7;background:rgba(0,0,0,.55);border:1px solid rgba(212,175,55,.65);border-radius:14px;padding:8px 12px;display:none;color:#fff}
+#screen-preview.fullscreen.on #mk33Upload{display:block}
+#mk33Upload .mk33-txt{font-size:13px;font-weight:700;line-height:1.25;margin:0 0 6px;text-shadow:0 1px 4px #000}
+#mk33Upload .mk33-track{height:8px;border-radius:99px;background:rgba(255,255,255,.25);overflow:hidden}
+#mk33Upload .mk33-fill{height:100%;width:0%;border-radius:99px;background:#d4af37;transition:width .3s}
+#mk33Upload.done .mk33-fill{background:#25d366}
+#mk33Offline{position:absolute;left:12px;top:calc(10px + env(safe-area-inset-top));z-index:7;background:rgba(0,0,0,.6);border:1px solid #d4af37;color:#f0b429;font-size:13px;font-weight:700;border-radius:99px;padding:7px 12px;display:none;max-width:72vw}
+#screen-preview.fullscreen.on #mk33Offline.show{display:block}
+#previewBubbles{z-index:8}
+/* Processando: so barrinha + texto embaixo, video em tela toda atras */
+#screen-preview.fullscreen.rendering #processingBadge{position:absolute!important;left:12px;right:92px;bottom:calc(248px + env(safe-area-inset-bottom));z-index:7;background:rgba(0,0,0,.55);border-radius:12px;padding:6px 10px;margin:0}
+#screen-preview.fullscreen.rendering .progress{position:absolute!important;left:12px;right:92px;bottom:calc(228px + env(safe-area-inset-bottom));z-index:7;margin:0}
+#screen-preview.fullscreen.rendering #progText{position:absolute!important;left:12px;right:92px;bottom:calc(198px + env(safe-area-inset-bottom));z-index:7;background:rgba(0,0,0,.55);border-radius:12px;padding:6px 10px;margin:0}
+#btnQRPrev.mk33-wait{opacity:.45;filter:grayscale(.6)}
+#btnQRPrev.mk33-ready{opacity:1;filter:none;box-shadow:0 0 0 3px rgba(37,211,102,.85),0 0 18px rgba(37,211,102,.8)}
+#btnSharePrev:not(:disabled),#btnWhatsPrev:not(:disabled){opacity:1}
+#mk33Qr{position:absolute;inset:0;z-index:9;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.45)}
+#mk33Qr.open{display:flex}
+#mk33Qr .mk33-card{background:#fff;color:#111;border-radius:20px;padding:20px;text-align:center;max-width:min(86vw,340px);box-shadow:0 12px 40px rgba(0,0,0,.55)}
+#mk33Qr .mk33-card h3{margin:0 0 6px;font-size:19px}
+#mk33Qr .mk33-card p{margin:8px 0;font-size:14px;line-height:1.35}
+#mk33QrBox{display:flex;justify-content:center;margin:10px 0}
+#mk33QrBox img,#mk33QrBox canvas{width:220px;height:220px}
+#mk33QrClose{background:#111;color:#f0b429;border:2px solid #d4af37;border-radius:99px;font-size:16px;font-weight:800;padding:10px 22px;cursor:pointer}
+</style>
+<script>
+/* ===== v33: compartilhar sempre livre + upload em segundo plano =====
+   Pedido do operador: AirDrop/compartilhar e WhatsApp (arquivo do aparelho)
+   disponiveis o tempo inteiro, sem o carregamento travar; previa em tela
+   toda com a barrinha de porcentagem embaixo; offline funciona tudo local
+   e o upload fica em espera, subindo sozinho em segundo plano; bolinha do
+   QR apagada enquanto sobe, acende quando termina e mostra o QR ali mesmo,
+   com o video passando atras. */
+(function(){
+function $(id){ return document.getElementById(id); }
+var prev = $("screen-preview"); if(!prev) return;
+/* Barrinha de upload + selo offline + cartao do QR, dentro da previa */
+var bar = document.createElement("div"); bar.id = "mk33Upload";
+bar.innerHTML = '<p class="mk33-txt" id="mk33Txt">Preparando…</p><div class="mk33-track"><div class="mk33-fill" id="mk33Fill"></div></div>';
+prev.appendChild(bar);
+var off = document.createElement("div"); off.id = "mk33Offline";
+off.textContent = "📶 Sem internet — funciona tudo no aparelho; o envio fica em espera";
+prev.appendChild(off);
+var qr = document.createElement("div"); qr.id = "mk33Qr";
+qr.innerHTML = '<div class="mk33-card"><h3 id="mk33QrTitle">QR Code do vídeo</h3><div id="mk33QrBox"></div><p id="mk33QrNote"></p><button type="button" id="mk33QrClose">Fechar</button></div>';
+prev.appendChild(qr);
+$("mk33QrClose").addEventListener("click", function(){ qr.classList.remove("open"); });
+qr.addEventListener("click", function(e){ if(e.target === qr) qr.classList.remove("open"); });
+
+function pronto(){ return !!(typeof finalBlob !== "undefined" && finalBlob); }
+function subiu(){ return !!(typeof lastSavedVideo !== "undefined" && lastSavedVideo && lastSavedVideo.sbLink); }
+function subindo(){ try{ return !!(lastSavedVideo && typeof sbEnviandoIds !== "undefined" && sbEnviandoIds[lastSavedVideo.id]); }catch(e){ return false; } }
+function naFila(){ try{ return !!(lastSavedVideo && typeof sbFilaTem === "function" && sbFilaTem(lastSavedVideo.id)); }catch(e){ return false; } }
+function offline(){ return typeof semInternet === "function" ? semInternet() : navigator.onLine === false; }
+
+var doneAt = 0;
+function tick(){
+  var on = prev.classList.contains("on") && prev.classList.contains("fullscreen");
+  off.classList.toggle("show", on && offline());
+  if(!on || !pronto()){ bar.style.display = "none"; return; }
+  /* Bolinhas de compartilhar: NUNCA bloqueadas pelo upload */
+  ["btnSharePrev","btnWhatsPrev","btnShare","btnWhats"].forEach(function(id){ var b = $(id); if(b && b.disabled) b.disabled = false; });
+  var q = $("btnQRPrev");
+  if(q){
+    q.disabled = false; /* clicavel sempre: apagada esperando, acesa pronta */
+    q.classList.toggle("mk33-ready", subiu());
+    q.classList.toggle("mk33-wait", !subiu());
+    var t = q.querySelector(".b-txt"); if(t) t.textContent = subiu() ? "QR Code" : "QR subindo…";
+  }
+  var txt = $("mk33Txt"), fill = $("mk33Fill");
+  bar.style.display = "block";
+  if(subiu()){
+    if(!doneAt) doneAt = Date.now();
+    bar.classList.add("done"); fill.style.width = "100%";
+    txt.textContent = "✅ Enviado — QR Code liberado";
+    if(Date.now() - doneAt > 6000) bar.style.display = "none";
+    return;
+  }
+  doneAt = 0; bar.classList.remove("done");
+  if(offline()){
+    fill.style.width = "0%";
+    txt.textContent = "⏳ Sem internet — em espera. Pode gravar outro vídeo; sobe sozinho quando a internet voltar.";
+  } else if(subindo()){
+    var pct = 0;
+    var sb = $("sbProgBar"); if(sb) pct = parseInt(sb.style.width, 10) || 0;
+    fill.style.width = pct + "%";
+    txt.textContent = "☁ Enviando para o servidor… " + pct + "% (compartilhar já está liberado)";
+  } else if(naFila()){
+    fill.style.width = "0%";
+    txt.textContent = "⏳ Na fila — sobe sozinho em segundo plano. Pode gravar outro vídeo.";
+  } else {
+    fill.style.width = "0%";
+    txt.textContent = "☁ Preparando o envio… (compartilhar já está liberado)";
+  }
+}
+setInterval(tick, 400); tick();
+window.addEventListener("online", function(){ tick(); try{ if(typeof sbProcessarFila === "function") sbProcessarFila(); }catch(e){} });
+window.addEventListener("offline", tick);
+
+/* Compartilhar o ARQUIVO do aparelho, direto no toque (sem await antes do
+   navigator.share, para nao perder o gesto no iPhone/Android). */
+function compartilharArquivo(){
+  if(!pronto()) return;
+  try{ if(typeof markPreviewShared === "function") markPreviewShared(); }catch(e){}
+  var gif = finalBlob.type === "image/gif";
+  var foto = typeof isPhotoBlob === "function" && isPhotoBlob(finalBlob) && !gif;
+  var nome = gif ? "gif-360-mk-audiovisual.gif" : foto ? "foto-totem-mk-audiovisual.jpg" : "video-360-mk-audiovisual" + (typeof extForBlob === "function" ? extForBlob(finalBlob) : ".mp4");
+  var titulo = foto ? "Foto — MK Audiovisual" : "Vídeo 360 — MK Audiovisual";
+  var texto = foto ? "Sua foto do Totem — MK Audiovisual" : "Seu vídeo da Plataforma 360 — MK Audiovisual";
+  var file = null;
+  try{ file = new File([finalBlob], nome, {type: finalBlob.type}); }catch(e){}
+  if(file && navigator.canShare && navigator.canShare({files:[file]})){
+    var p = navigator.share({files:[file], title:titulo, text:texto});
+    if(p && p.catch) p.catch(function(e){
+      if(e && e.name === "AbortError") return; /* cancelou: nada a fazer */
+      try{ downloadBlob(finalBlob, nome); }catch(e2){}
+      alert("Não consegui abrir o compartilhar. O arquivo foi baixado no aparelho — envie pelo WhatsApp ou AirDrop a partir dele.");
+    });
+    return;
+  }
+  try{ downloadBlob(finalBlob, nome); }catch(e){}
+  alert("Este navegador não permite compartilhar o arquivo direto. Ele foi baixado no aparelho — envie pelo WhatsApp ou outro aplicativo.");
+}
+
+/* QR daquele video, ali mesmo na previa, video passando atras */
+function mostrarQrPreview(){
+  try{ if(typeof markPreviewShared === "function") markPreviewShared(); }catch(e){}
+  var box = $("mk33QrBox"), note = $("mk33QrNote"), title = $("mk33QrTitle");
+  box.innerHTML = "";
+  if(!subiu()){
+    title.textContent = offline() ? "QR em espera (sem internet)" : "QR subindo…";
+    note.textContent = offline()
+      ? "Sem internet agora: o vídeo está guardado no aparelho e o envio está em espera. Quando a internet voltar, ele sobe sozinho em segundo plano e esta bolinha acende. Enquanto isso, manda pelo AirDrop ou WhatsApp — já está liberado."
+      : "O vídeo ainda está subindo para o servidor. Assim que terminar, esta bolinha acende e o QR aparece aqui. Enquanto isso, AirDrop e WhatsApp já estão liberados.";
+    qr.classList.add("open");
+    return;
+  }
+  title.textContent = "QR Code do vídeo";
+  var link = (typeof sbDownloadUrl === "function" && lastSavedVideo.sbPath)
+    ? sbDownloadUrl(lastSavedVideo.sbPath, lastSavedVideo.name) : lastSavedVideo.sbLink;
+  note.textContent = "Aponte a câmera do celular e baixe o vídeo (válido por 5 dias).";
+  qr.classList.add("open");
+  var desenhar = function(){
+    if(window.QRCode){ box.innerHTML = ""; new QRCode(box, {text:link, width:220, height:220}); }
+    else { box.innerHTML = ""; note.textContent = "Copie o link do vídeo: " + link; }
+  };
+  if(window.QRCode) desenhar();
+  else if(typeof loadQR === "function") loadQR().then(desenhar).catch(desenhar);
+  else desenhar();
+}
+
+/* As bolinhas da previa mandam aqui (captura, antes dos handlers antigos
+   que esperavam o upload/link). */
+document.addEventListener("click", function(e){
+  var id = e.target && e.target.closest ? (e.target.closest("button") || {}).id : "";
+  if(id === "btnSharePrev" || id === "btnWhatsPrev"){
+    e.preventDefault(); e.stopPropagation(); compartilharArquivo();
+  } else if(id === "btnQRPrev"){
+    e.preventDefault(); e.stopPropagation(); mostrarQrPreview();
+  }
+}, true);
+})();
+</script>
+
 </body>
 </html>
