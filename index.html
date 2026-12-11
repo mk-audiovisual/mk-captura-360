@@ -1008,6 +1008,16 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <p class="mut">Só o que é do sistema: moldura, gravação, Spotify, vídeos no servidor e instalação. Os eventos ficam na aba Eventos.</p>
 
 <div class="setcard">
+<h3>👥 Grupo / licença</h3>
+<p class="mut">Quem está no mesmo grupo vê os mesmos eventos, vídeos e molduras — apagou num aparelho, apaga em todos do grupo. Grupo da MK: <b>mk</b>. Para vender o sistema, crie um código novo para a outra pessoa e coloque o mesmo código nos aparelhos dela; os dados ficam separados.</p>
+<label for="grupoCodigo">Código do grupo deste aparelho</label>
+<input id="grupoCodigo" placeholder="mk">
+<button class="btn sec" id="btnGrupoTrocar">Trocar / criar grupo</button>
+<button class="btn ghost" id="btnGrupoNovo">Gerar código novo</button>
+<p class="mut" id="grupoAtualInfo"></p>
+</div>
+
+<div class="setcard">
 <h3>Moldura 720×1280</h3>
 <label for="themeSel">Tema da moldura</label>
 <select id="themeSel">
@@ -3449,7 +3459,7 @@ function showQR(box, text, note){
 }
 async function loadEvents(){
   try{
-    var evs = await idbAll("events");
+    var evs = (await idbAll("events")).filter(function(ev){ return (ev.grupo || "mk") === galGrupo(); });
     evs.sort(function(a,b){ return (b.createdAt||0)-(a.createdAt||0); });
     var list = $("eventList"); list.innerHTML = "";
     if(!evs.length){ list.innerHTML = '<p class="mut">Nenhum evento ainda. Toque em "+ Criar evento" acima.</p>'; return; }
@@ -3535,6 +3545,13 @@ function applyEventConfig(ev){
   if(ev.fxScope){
     fxScope = ev.fxScope;
     document.querySelectorAll("#fxScopeRow .chip").forEach(function(x){ x.classList.toggle("on", x.getAttribute("data-scope") === fxScope); });
+  }
+  if(ev.framePngData){
+    var _im = new Image();
+    _im.onload = function(){ customFrameImg = _im; customFrameName = ev.framePngNome || "moldura.png";
+      try{ localStorage.setItem("mk360CustomFrame", ev.framePngData); localStorage.setItem("mk360CustomFrameName", customFrameName); }catch(e){}
+      updateCustomFrameUI(); };
+    _im.src = ev.framePngData;
   }
   try{ updateFinalDurInfo(); }catch(e){}
 }
@@ -3754,6 +3771,11 @@ $("btnConfirmCreateEvent").addEventListener("click", async function(){
     ev = {id: uid(), name: name, date: $("evDate").value || "", client: ($("evClient").value || "").trim(), createdAt: Date.now(), frame: frame, fx: fx, fxScope: scope, music: chosenTrack || null, spotifyTrack: chosenTrack || null};
   }
   ev.atualizadoEm = Date.now(); ev.grupo = galGrupo();
+  try{
+    var _fd = localStorage.getItem("mk360CustomFrame") || "";
+    if(customFrameImg && _fd){ ev.framePngData = _fd; ev.framePngNome = customFrameName || "moldura.png"; ev.framePng = null; }
+    else { ev.framePngData = ""; ev.framePng = null; }
+  }catch(e){}
   await idbPut("events", ev);
   agendarSyncGaleria(); /* evento compartilhado: aparece no outro aparelho */
   var pastaOk = true;
@@ -4246,7 +4268,8 @@ function galMetaEvento(ev){
   if(!ev || !ev.id) return null;
   return {id: ev.id, grupo: ev.grupo || galGrupo(), name: ev.name || "", client: ev.client || "",
     date: ev.date || "", createdAt: ev.createdAt || 0, atualizadoEm: ev.atualizadoEm || ev.createdAt || 0,
-    frame: ev.frame || null, fx: ev.fx || null, fxScope: ev.fxScope || null};
+    frame: ev.frame || null, fx: ev.fx || null, fxScope: ev.fxScope || null,
+    music: ev.music || null, framePng: ev.framePng || null};
 }
 function galMetaVideo(v){
   if(!v || !v.id) return null;
@@ -4308,8 +4331,8 @@ function galRegistrarExclusaoCompartilhada(tipo, id){
 async function galIndiceLocal(){
   var idx = galIndiceVazio();
   var evs = await idbAll("events"), vids = await idbAll("videos");
-  evs.forEach(function(ev){ var m = galMetaEvento(ev); if(m) idx.eventos[m.id] = m; });
-  vids.forEach(function(v){ var m = galMetaVideo(v); if(m) idx.videos[m.id] = m; });
+  evs.forEach(function(ev){ if((ev.grupo || "mk") !== galGrupo()) return; var m = galMetaEvento(ev); if(m) idx.eventos[m.id] = m; });
+  vids.forEach(function(v){ if((v.grupo || "mk") !== galGrupo()) return; var m = galMetaVideo(v); if(m) idx.videos[m.id] = m; });
   idx.excluidos = galTombstonesLocais();
   return idx;
 }
@@ -4325,6 +4348,7 @@ async function galBaixarIndice(){
    pastas de evento na raiz do bucket + galeria.json/arquivos de cada uma. */
 async function galDescobrirServidor(){
   var idx = galIndiceVazio();
+  if(galGrupo() !== "mk") return idx; /* pastas antigas do bucket sao da MK; grupo de comprador fica isolado */
   var raiz = [];
   try{ raiz = await sbListarArquivos(""); }catch(e){ return idx; }
   var pastas = (raiz || []).filter(function(f){ return f && f.name && f.name.charAt(0) !== "_" && !f.id; });
@@ -4380,16 +4404,20 @@ async function galAplicarIndice(idx){
   var idsEv = Object.keys(idx.eventos || {});
   for(var i = 0; i < idsEv.length; i++){
     var m = idx.eventos[idsEv[i]], local = evPorId[m.id];
+    if((m.grupo || "mk") !== galGrupo()) continue;
     if(!local){
       await idbPut("events", {id: m.id, grupo: m.grupo || galGrupo(), name: m.name, client: m.client,
         date: m.date, createdAt: m.createdAt || Date.now(), atualizadoEm: m.atualizadoEm || 0,
-        frame: m.frame, fx: m.fx, fxScope: m.fxScope, remoto: true});
+        frame: m.frame, fx: m.fx, fxScope: m.fxScope, music: m.music || null,
+        framePng: m.framePng || null, remoto: true});
       mudou = true;
     } else if((m.atualizadoEm || 0) > (local.atualizadoEm || local.createdAt || 0) && m.name){
       local.name = m.name; local.client = m.client; local.date = m.date;
       if(m.frame) local.frame = m.frame;
       if(m.fx) local.fx = m.fx;
       if(m.fxScope) local.fxScope = m.fxScope;
+      if(m.music !== undefined) local.music = m.music;
+      if(m.framePng !== undefined){ local.framePng = m.framePng; if(!m.framePng) local.framePngData = ""; }
       local.atualizadoEm = m.atualizadoEm;
       await idbPut("events", local); mudou = true;
     }
@@ -4397,6 +4425,7 @@ async function galAplicarIndice(idx){
   var idsVid = Object.keys(idx.videos || {});
   for(var j = 0; j < idsVid.length; j++){
     var mv = idx.videos[idsVid[j]], lv = vidPorId[mv.id];
+    if((mv.grupo || "mk") !== galGrupo()) continue;
     if(!lv){
       await idbPut("videos", {id: mv.id, grupo: mv.grupo || galGrupo(), eventId: mv.eventId,
         name: mv.name, blob: null, remoto: true, fxLabel: mv.fxLabel, guest: mv.guest,
@@ -4415,6 +4444,7 @@ async function galAplicarIndice(idx){
     var t = idx.excluidos[idsExc[k]];
     if(t.tipo === "evento" && evPorId[idsExc[k]] && (t.em || 0) >= (evPorId[idsExc[k]].atualizadoEm || evPorId[idsExc[k]].createdAt || 0)){
       await idbDel("events", idsExc[k]); mudou = true;
+      for(var vidDel in vidPorId){ if(vidPorId[vidDel].eventId === idsExc[k]) await idbDel("videos", vidDel); }
       if(currentEventId === idsExc[k]) currentEventId = null;
     }
     if(t.tipo === "video" && vidPorId[idsExc[k]] && (t.em || 0) >= (vidPorId[idsExc[k]].atualizadoEm || vidPorId[idsExc[k]].createdAt || 0)){
@@ -4422,6 +4452,40 @@ async function galAplicarIndice(idx){
     }
   }
   return mudou;
+}
+/* Moldura PNG/banner do evento: sobe para o servidor e baixa igual no
+   outro aparelho do grupo. Caminho: _compartilhado/<grupo>/molduras/<ev>.png */
+function galMolduraPath(evId){ return "_compartilhado/" + galGrupo() + "/molduras/" + evId + ".png"; }
+async function galSubirMoldurasLocais(){
+  var evs = await idbAll("events");
+  for(var i = 0; i < evs.length; i++){
+    var ev = evs[i];
+    if((ev.grupo || "mk") !== galGrupo()) continue;
+    if(!ev.framePngData || (ev.framePng && ev.framePng.path)) continue;
+    try{
+      var blob = await (await fetch(ev.framePngData)).blob();
+      var path = galMolduraPath(ev.id);
+      await sbUploadArquivo(path, blob);
+      ev.framePng = {nome: ev.framePngNome || "moldura.png", path: path, url: sbPublicUrl(path), atualizadoEm: ev.atualizadoEm || Date.now()};
+      await idbPut("events", ev);
+    }catch(e){}
+  }
+}
+async function galBaixarMolduras(idx){
+  var ids = Object.keys(idx.eventos || {});
+  for(var i = 0; i < ids.length; i++){
+    var m = idx.eventos[ids[i]];
+    if(!m.framePng || !m.framePng.url) continue;
+    var local = await idbGet("events", m.id);
+    if(!local || local.framePngData) continue;
+    try{
+      var r = await fetchTimeout(m.framePng.url + "?t=" + Date.now(), {}, 20000);
+      if(!r.ok) continue;
+      var blob = await r.blob();
+      var data = await new Promise(function(res){ var rd = new FileReader(); rd.onload = function(){ res(rd.result); }; rd.onerror = function(){ res(""); }; rd.readAsDataURL(blob); });
+      if(data){ local.framePngData = data; local.framePngNome = m.framePng.nome || "moldura.png"; await idbPut("events", local); }
+    }catch(e){}
+  }
 }
 var galSyncRodando = false, galSyncTimer = null;
 function agendarSyncGaleria(){
@@ -4434,6 +4498,7 @@ async function sincronizarGaleriaCompartilhada(){
   if(!sb360Key()) return false;
   galSyncRodando = true;
   try{
+    await galSubirMoldurasLocais();
     var remoto = await galBaixarIndice();
     var descoberto = await galDescobrirServidor();
     var local = await galIndiceLocal();
@@ -4441,6 +4506,7 @@ async function sincronizarGaleriaCompartilhada(){
     mesclado.grupo = galGrupo();
     mesclado.atualizadoEm = Date.now();
     var mudou = await galAplicarIndice(mesclado);
+    await galBaixarMolduras(mesclado);
     /* Sobe o índice mesclado: migra o que só existia neste aparelho e
        grava as galerias antigas descobertas no servidor. */
     try{
@@ -4454,6 +4520,32 @@ async function sincronizarGaleriaCompartilhada(){
   }catch(e){ return false; }
   finally{ galSyncRodando = false; }
 }
+function galAtualizarInfoGrupo(){
+  var el = $("grupoAtualInfo"), inp = $("grupoCodigo");
+  if(inp && document.activeElement !== inp) inp.value = galGrupo();
+  if(el) el.textContent = "Grupo atual: " + galGrupo() + (galGrupo() === "mk" ? " (equipe MK — Claudinho e Mikael compartilham tudo)" : " (grupo separado — não mistura com a MK)");
+}
+async function galTrocarGrupo(codigo){
+  var g = (codigo || "").trim().toLowerCase().replace(/[^a-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "");
+  if(!g){ alert("Digite o código do grupo."); return; }
+  if(g === galGrupo()){ alert("Este aparelho já está no grupo " + g + "."); return; }
+  if(!window.confirm("Trocar este aparelho para o grupo \"" + g + "\"? Os eventos da tela passam a ser os desse grupo (os outros grupos não são apagados).")) return;
+  try{ localStorage.setItem(GAL_GRUPO_KEY, g); }catch(e){}
+  currentEventId = null;
+  galAtualizarInfoGrupo();
+  await loadEvents();
+  sincronizarGaleriaCompartilhada().catch(function(){});
+  alert("Grupo trocado para " + g + ". Sincronizando os dados desse grupo...");
+}
+document.addEventListener("DOMContentLoaded", function(){
+  galAtualizarInfoGrupo();
+  var b = $("btnGrupoTrocar"); if(b) b.addEventListener("click", function(){ galTrocarGrupo($("grupoCodigo").value); });
+  var n = $("btnGrupoNovo"); if(n) n.addEventListener("click", function(){
+    var c = "grupo-" + Math.random().toString(36).slice(2, 8);
+    $("grupoCodigo").value = c;
+    alert("Código gerado: " + c + "\nToque em Trocar / criar grupo para usar aqui, e coloque o mesmo código nos aparelhos da pessoa.");
+  });
+});
 /*__GALERIA_COMPARTILHADA_FIM__*/
 
 /* ============ EXCLUSÃO DE VÍDEOS (com confirmação e registro na Central) ============
@@ -4649,6 +4741,7 @@ async function excluirEvento360(evId){
   }
   try{ await idbDel("events", evId); }catch(e){}
   galRegistrarExclusaoCompartilhada("evento", evId);
+  try{ await sbApagarArquivo(galMolduraPath(evId)); }catch(e){}
   /* 2. Se era o evento aberto, fecha ele. */
   var eraAberto = (currentEventId === evId);
   if(eraAberto){ currentEventId = null; try{ $("eventOpen").style.display = "none"; }catch(e){} }
