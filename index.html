@@ -1832,8 +1832,61 @@ function syncPreviewFrameBox(){
   box.style.height = Math.round(h) + "px";
 }
 var previewMusicOn = false;
+/* v39: musica so toca com a previa na tela. Ao parar de visualizar
+   (refazer, confirmar, galeria, outra tela, trocar de aba/app) ela
+   silencia na hora e o upload em segundo plano nunca toca musica. */
+var musicSilenciada = false;
+function previewVisivel(){
+  var sp = $("screen-preview");
+  return !!(sp && sp.classList.contains("on") && !document.hidden);
+}
+/* Corta so o alto-falante da musica, sem pausar o elemento: durante o
+   render a musica continua entrando no arquivo final (musicDest),
+   mas ninguem ouve ela fora da previa. */
+function setMusicAudivel(audivel){
+  musicSilenciada = !audivel;
+  try{
+    if(musicEl && musicEl._musicSrc && musicAC){
+      if(audivel){
+        if(!musicEl._musicAudivelConectado){ musicEl._musicSrc.connect(musicAC.destination); musicEl._musicAudivelConectado = true; }
+      } else if(musicEl._musicAudivelConectado !== false){
+        try{ musicEl._musicSrc.disconnect(musicAC.destination); }catch(e){}
+        musicEl._musicAudivelConectado = false;
+      }
+    } else if(musicEl){ musicEl.muted = !audivel; }
+  }catch(e){}
+}
+function silenciarPrevia(){
+  var renderizando = (typeof renderingFinal !== "undefined" && renderingFinal);
+  if(renderizando){ previewMusicOn = false; setMusicAudivel(false); }
+  else { stopPreviewMusic(); setMusicAudivel(false); }
+  var fv = $("finalVideo"); if(fv){ try{ fv.pause(); }catch(e){} }
+  var ov = $("origVideo"); if(ov){ try{ ov.pause(); }catch(e){} }
+  var gv = $("galVideo"); if(gv){ try{ gv.pause(); }catch(e){} }
+}
+/* Voltou a visualizar a previa: o video final (musica ja embutida)
+   volta a tocar; GIF volta com a musica da previa. */
+function retomarPreviaSeVisivel(){
+  if(!previewVisivel()) return;
+  var fv = $("finalVideo");
+  if(fv && fv.src && fv.style.display !== "none"){
+    setMusicAudivel(true);
+    var pp = null; try{ pp = fv.play(); }catch(e){}
+    if(pp && pp.catch) pp.catch(function(){});
+    return;
+  }
+  var gi = $("gifPreview");
+  if(gi && gi.src && gi.style.display !== "none"){ startPreviewMusic(); return; }
+  if(typeof renderingFinal !== "undefined" && renderingFinal) startPreviewMusic();
+}
+document.addEventListener("visibilitychange", function(){
+  if(document.hidden) silenciarPrevia(); else retomarPreviaSeVisivel();
+});
+window.addEventListener("pagehide", function(){ silenciarPrevia(); });
 function startPreviewMusic(){
   if(!musicEl || !chosenTrack) return;
+  if(!previewVisivel()) return; /* fora da previa, musica nao comeca */
+  setMusicAudivel(true);
   try{
     musicEl.loop = true; /* a prévia de 30 s repete junto com o vídeo */
     try{ musicEl.volume = 1; }catch(e){} /* volume normal (o aquecimento usa volume 0) */
@@ -1866,7 +1919,7 @@ function hideRawPreview(){
    a prévia e volta para a câmera com o evento ainda aberto — a tela já fica
    pronta para gravar o próximo vídeo. */
 function closePreview(){
-  stopPreviewMusic();
+  silenciarPrevia(); /* v39: fechar a previa silencia musica e videos */
   var fv = $("finalVideo"); if(fv){ try{ fv.pause(); }catch(e){} }
   resetPreviewState();
   showScreen("screen-capture");
@@ -2425,6 +2478,7 @@ async function musicSwapToBlob(){
 async function ensureMusicPlaying(){
   if(!musicEl) return {ok:false, reason:"sem-musica"};
   await musicSwapToBlob();
+  setMusicAudivel(previewVisivel()); /* v39: checagem do render fora da previa nao toca no alto-falante */
   for(var attempt = 0; attempt < 2; attempt++){
     try{
       musicUnlockAudio();
@@ -2475,6 +2529,7 @@ function spTogglePreview(){
   var btn = $("btnSpPreview");
   try{
     if(musicEl.paused){
+      setMusicAudivel(true); /* ouvir a previa da musica e escolha da pessoa */
       musicEl.currentTime = 0;
       var p = musicEl.play();
       if(p && p.catch) p.catch(function(){});
@@ -2545,7 +2600,9 @@ function spMusicTracks(){
       var src = musicAC.createMediaElementSource(musicEl);
       musicDest = musicAC.createMediaStreamDestination();
       src.connect(musicDest);
-      try{ src.connect(musicAC.destination); }catch(e){}
+      try{ musicEl.muted = false; }catch(e){}
+      if(!musicSilenciada){ try{ src.connect(musicAC.destination); musicEl._musicAudivelConectado = true; }catch(e){} }
+      else { musicEl._musicAudivelConectado = false; }
       musicEl._musicSrc = src;
     } else if(musicAC && musicAC.state === "suspended"){ musicAC.resume(); }
     return musicDest ? musicDest.stream.getAudioTracks() : [];
@@ -2981,6 +3038,7 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
         var _md = (musicEl.duration && isFinite(musicEl.duration)) ? musicEl.duration*1000 : 30000;
         musicEl.loop = durationMs > _md;
         musicEl.volume = 1;
+        setMusicAudivel(previewVisivel()); /* v39: render em segundo plano grava a musica no arquivo, sem tocar no alto-falante */
         musicEl.pause(); musicEl.currentTime = 0;
         var _mp = musicEl.play(); if(_mp && _mp.catch) _mp.catch(function(){});
       }
@@ -3175,8 +3233,9 @@ function showFinal(blob, label){
   if(blob.type === "image/gif"){
     $("finalVideo").style.display = "none";
     var gi = $("gifPreview"); gi.src = finalURL; gi.style.display = "block";
-    /* GIF não tem som: a música da prévia continua tocando em loop até
-       compartilhar ou fechar (não pausa aqui). */
+    /* GIF não tem som: a música da prévia continua tocando em loop só
+       enquanto a prévia está na tela (v39); fora dela, silencia. */
+    if(!previewVisivel()) silenciarPrevia();
   } else {
     $("gifPreview").style.display = "none";
     /* O vídeo final já tem moldura e música embutidas: ele assume a tela no
@@ -3190,7 +3249,11 @@ function showFinal(blob, label){
     fv.src = (finalBlobLight && finalBlobLight.size) ? (previewURL=URL.createObjectURL(finalBlobLight)) : finalURL;
     fv.style.display = "block";
     fv.loop = true; fv.muted = false; fv.playsInline = true;
-    try{ var pp = fv.play(); if(pp && pp.catch) pp.catch(function(){ try{ fv.muted = true; var pp2 = fv.play(); if(pp2 && pp2.catch) pp2.catch(function(){}); }catch(e){} }); }catch(e){}
+    /* v39: render terminou com a pessoa fora da previa (upload/render em
+       segundo plano): o video final NAO comeca a tocar escondido. */
+    if(previewVisivel()){
+      try{ var pp = fv.play(); if(pp && pp.catch) pp.catch(function(){ try{ fv.muted = true; var pp2 = fv.play(); if(pp2 && pp2.catch) pp2.catch(function(){}); }catch(e){} }); }catch(e){}
+    } else { try{ fv.pause(); }catch(e){} }
   }
   $("finalInfo").textContent = label;
   var sr = $("shareReady");
@@ -3264,6 +3327,7 @@ $("btnQRPrev").addEventListener("click", function(){ var b = $("btnQR"); if(b &&
 $("btnClosePreview").addEventListener("click", function(){ closePreview(); });
 $("btnPreviewGallery").addEventListener("click", function(){
   if(!currentEventId) return;
+  silenciarPrevia(); /* v39: parou de visualizar, musica silencia */
   window.open(galeriaUrl(currentEventId), "_blank");
 });
 /* A caixa 9:16 da prévia acompanha a tela ao girar/redimensionar. */
@@ -6067,7 +6131,13 @@ $("btnPhoto").addEventListener("click", function(){
 /* ============ Fluxo guiado da cabine (telas) ============ */
 var SCREENS = ["screen-welcome","screen-mode","screen-events","screen-event-create","screen-capture","screen-preview","screen-totem-art","screen-share","screen-gallery","screen-settings"];
 function showScreen(id){
+  /* v39: saiu da previa por qualquer caminho (refazer/proximo video,
+     confirmar, galeria, navegacao, outra tela): musica e videos da
+     previa silenciam na hora; o carregamento segue em segundo plano
+     sem tocar nada. Voltou pra previa: retoma so o que estava nela. */
+  if(id !== "screen-preview") silenciarPrevia();
   SCREENS.forEach(function(s){ var el = $(s); if(el) el.classList.toggle("on", s === id); });
+  if(id === "screen-preview") retomarPreviaSeVisivel();
   /* A prévia abre em TELA CHEIA (vídeo ocupando a tela toda, fundo preto,
      bolinhas na lateral direita); ao sair dela, a tela cheia é removida. */
   var sp = $("screen-preview");
