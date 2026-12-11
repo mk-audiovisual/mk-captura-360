@@ -184,7 +184,7 @@ details li{font-size:13px;color:#ddd;line-height:1.5}
 #frameOverlay{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none;z-index:2}
 .cam-top{position:absolute;top:0;left:0;right:0;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 12px 12px;background:linear-gradient(rgba(0,0,0,.65),transparent);z-index:3}
 .cam-back{background:rgba(0,0,0,.45);border:1px solid rgba(212,175,55,.7);color:#f0b429;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer;flex:0 0 42px}
-.cam-ev{flex:1;min-width:0;text-align:center;font-weight:700;font-size:15px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cam-ev{display:none;flex:1;min-width:0;text-align:center;font-weight:700;font-size:15px;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .cam-icon{background:rgba(0,0,0,.45);border:1px solid rgba(212,175,55,.7);color:#fff;border-radius:50%;width:42px;height:42px;font-size:19px;cursor:pointer;flex:0 0 42px}
 .cam-status{position:absolute;top:calc(66px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:rgba(0,0,0,.55);color:#f0b429;font-size:13px;padding:6px 12px;border-radius:20px;margin:0;z-index:3;white-space:nowrap;max-width:92vw;overflow:hidden;text-overflow:ellipsis}
 .cam-bottom{position:absolute;left:0;right:0;bottom:0;padding:10px 14px calc(16px + env(safe-area-inset-bottom));background:linear-gradient(transparent,rgba(0,0,0,.78));z-index:3;display:flex;flex-direction:column;align-items:center}
@@ -352,7 +352,7 @@ body.totem .only-totem{display:block}
 .config-sheet .chip.on,.config-sheet .fxchk.on{background:#d4af37;color:#000}
 .config-sheet .btn.sec{background:#fff;color:#1c1a15}
 .sheet-event-head{text-align:center;margin-bottom:6px}
-.sheet-event-name{font-size:26px;font-weight:800;color:#1c1a15}
+.sheet-event-name{display:none;font-size:26px;font-weight:800;color:#1c1a15}
 .sheet-event-name::after{content:" ›";color:#b3232a}
 .btn-lock{display:inline-block;margin:8px auto 2px;background:transparent;border:2px solid #b3232a;color:#b3232a;border-radius:24px;padding:9px 22px;font-size:16px;font-weight:700;cursor:pointer}
 .ev-menu{display:grid;grid-template-columns:1fr 1fr;gap:4px 18px;margin:10px 0 4px;text-align:left}
@@ -3877,6 +3877,48 @@ function applyEventConfig(ev){
       updateCustomFrameUI(); };
     _im.src = ev.framePngData;
   }
+  /* v38: configuracao completa do projeto (tempo, contagem, efeito,
+     abertura, filtro, qualidade, totem...) volta pros controles ao abrir.
+     Antes o tempo de 15s so vivia na memoria: fechou, sumiu. */
+  var _cfg = (ev && ev.cfg) || {};
+  window._mk38Aplicando = true;
+  try{
+    var _dur = parseInt(_cfg.recSeconds != null ? _cfg.recSeconds : ev.recSeconds, 10);
+    if(_dur === 5 || _dur === 10 || _dur === 15){
+      recSeconds = _dur;
+      document.querySelectorAll("#durRow .chip").forEach(function(x){ x.classList.toggle("on", parseInt(x.getAttribute("data-dur"),10) === recSeconds); });
+    }
+    if(_cfg.countdownSecs === 0 || _cfg.countdownSecs === 3 || _cfg.countdownSecs === 5){
+      countdownSecs = _cfg.countdownSecs;
+      var _cs = $("countSel"); if(_cs) _cs.value = String(countdownSecs);
+      try{ localStorage.setItem("mk360Countdown", String(countdownSecs)); }catch(e){}
+    }
+    if(typeof _cfg.countVoice === "boolean"){
+      try{ _mk37VozLigada = _cfg.countVoice; }catch(e){}
+      var _cv = $("chkCountVoice"); if(_cv) _cv.checked = _cfg.countVoice;
+      try{ localStorage.setItem("mk360CountVoice", _cfg.countVoice ? "1" : "0"); }catch(e){}
+    }
+    if(typeof _cfg.intro === "boolean"){ introCardOn = _cfg.intro; var _ci = $("chkIntro"); if(_ci) _ci.checked = introCardOn; try{ localStorage.setItem("mk360Intro", introCardOn ? "1" : "0"); }catch(e){} }
+    if(typeof _cfg.outro === "boolean"){ outroCardOn = _cfg.outro; var _co = $("chkOutro"); if(_co) _co.checked = outroCardOn; try{ localStorage.setItem("mk360Outro", outroCardOn ? "1" : "0"); }catch(e){} }
+    if(_cfg.introMode) setIntroMode(_cfg.introMode);
+    if(_cfg.filter){ filterSel = _cfg.filter; var _fs = $("filterSel"); if(_fs) _fs.value = filterSel; }
+    if(typeof _cfg.frameOn === "boolean"){ var _cf = $("chkFrame"); if(_cf) _cf.checked = _cfg.frameOn; }
+    if(typeof _cfg.sparkles === "boolean"){ var _csp = $("chkSparkles"); if(_csp) _csp.checked = _cfg.sparkles; }
+    if(typeof _cfg.motion === "boolean"){ var _cm = $("chkMotion"); if(_cm) _cm.checked = _cfg.motion; }
+    if(_cfg.quality === "leve" || _cfg.quality === "maxima"){
+      try{ sbQualidadeSalvar(_cfg.quality); }catch(e){}
+      var _qs = $("sbQualSel"); if(_qs) _qs.value = _cfg.quality;
+    }
+    if(_cfg.totemCount >= 1 && _cfg.totemCount <= 4){
+      try{
+        totemCount = _cfg.totemCount;
+        if(_cfg.totemLayout && totemLayoutsFor(totemCount).indexOf(_cfg.totemLayout) >= 0) totemLayout = _cfg.totemLayout;
+        else if(totemLayoutsFor(totemCount).indexOf(totemLayout) < 0) totemLayout = totemDefaultLayout(totemCount);
+        saveTotemCfg(); syncTotemChips();
+      }catch(e){}
+    }
+  }catch(e){}
+  window._mk38Aplicando = false;
   try{ updateFinalDurInfo(); }catch(e){}
 }
 async function sbCriarPastaEvento(ev){
@@ -4098,6 +4140,7 @@ $("btnConfirmCreateEvent").addEventListener("click", async function(){
   } else {
     ev = {id: uid(), name: name, date: $("evDate").value || "", client: ($("evClient").value || "").trim(), createdAt: Date.now(), frame: frame, fx: fx, fxScope: scope, music: chosenTrack || null, spotifyTrack: chosenTrack || null};
   }
+  ev.cfg = ev.cfg || {}; ev.cfg.fx = fx; ev.cfg.fxScope = scope; ev.cfg.frame = frame; /* v38: editar nao apaga tempo/config salvos */
   ev.atualizadoEm = Date.now(); ev.grupo = galGrupo();
   try{
     var _fd = localStorage.getItem("mk360CustomFrame") || "";
@@ -4614,7 +4657,7 @@ function galMetaEvento(ev){
   return {id: ev.id, grupo: ev.grupo || galGrupo(), name: ev.name || "", client: ev.client || "",
     date: ev.date || "", createdAt: ev.createdAt || 0, atualizadoEm: ev.atualizadoEm || ev.createdAt || 0,
     frame: ev.frame || null, fx: ev.fx || null, fxScope: ev.fxScope || null,
-    music: ev.music || null, framePng: ev.framePng || null};
+    music: ev.music || null, framePng: ev.framePng || null, cfg: ev.cfg || null}; /* v38 */
 }
 function galMetaVideo(v){
   if(!v || !v.id) return null;
@@ -4737,7 +4780,7 @@ async function galDescobrirServidor(){
       });
     }catch(e){}
     idx.eventos[evId] = {id: evId, grupo: galGrupo(), name: nome || "Evento (servidor)",
-      client: cliente, date: data, createdAt: 0, atualizadoEm: 0, frame: null, fx: null, fxScope: null};
+      client: cliente, date: data, createdAt: 0, atualizadoEm: 0, frame: null, fx: null, fxScope: null, cfg: null};
   }
   return idx;
 }
@@ -4756,7 +4799,7 @@ async function galAplicarIndice(idx){
     if(!local){
       await idbPut("events", {id: m.id, grupo: m.grupo || galGrupo(), name: m.name, client: m.client,
         date: m.date, createdAt: m.createdAt || Date.now(), atualizadoEm: m.atualizadoEm || 0,
-        frame: m.frame, fx: m.fx, fxScope: m.fxScope, music: m.music || null,
+        frame: m.frame, fx: m.fx, fxScope: m.fxScope, music: m.music || null, cfg: m.cfg || null,
         framePng: m.framePng || null, remoto: true});
       mudou = true;
     } else if((m.atualizadoEm || 0) > (local.atualizadoEm || local.createdAt || 0) && m.name){
@@ -4765,6 +4808,7 @@ async function galAplicarIndice(idx){
       if(m.fx) local.fx = m.fx;
       if(m.fxScope) local.fxScope = m.fxScope;
       if(m.music !== undefined) local.music = m.music;
+      if(m.cfg !== undefined && m.cfg) local.cfg = m.cfg; /* v38: config do projeto vem junto */
       if(m.framePng !== undefined){ local.framePng = m.framePng; if(!m.framePng) local.framePngData = ""; }
       local.atualizadoEm = m.atualizadoEm;
       await idbPut("events", local); mudou = true;
@@ -4910,7 +4954,8 @@ async function sincronizarGaleriaCompartilhada(){
            aberto, sem fechar o aplicativo (so fora de gravacao/render). */
         try{
           var _ocup = (typeof renderingFinal!=="undefined" && renderingFinal) || (typeof rec!=="undefined" && rec && rec.state==="recording");
-          if(!_ocup){ var _ev = await idbGet("events", currentEventId); if(_ev){ spRestoreFromEvent(_ev); applyEventConfig(_ev); } }
+          var _sheetAberta = document.getElementById("configSheet") && document.getElementById("configSheet").classList.contains("open");
+          if(!_ocup && !_sheetAberta){ var _ev = await idbGet("events", currentEventId); if(_ev){ spRestoreFromEvent(_ev); applyEventConfig(_ev); } } /* v38: pull nao apaga config sendo editada */
         }catch(e){}
       }
     }
@@ -6057,7 +6102,7 @@ async function updateWelcome(){
     }catch(e){}
   }
   var w = $("welcomeEvent"); if(w) w.textContent = name;
-  var tp = $("topEvent"); if(tp) tp.textContent = currentEventId ? name : "Captura 360";
+  var tp = $("topEvent"); if(tp) tp.textContent = "MK Audiovisual"; /* v38: nome do projeto nao fica fixo no topo */
   var ce = $("camEventName"); if(ce) ce.textContent = currentEventId ? name : (captureMode === "totem" ? "Totem — Foto" : "Captura 360");
   var mn = $("modeEventName"); if(mn) mn.textContent = currentEventId ? ("Evento: " + name + " — escolha o modo da cabine.") : "Escolha o modo da cabine.";
 }
@@ -6100,7 +6145,7 @@ $("btnConfirm").addEventListener("click", function(){
   if(finalBlob){ showScreen("screen-share"); }
   else { alert("Gere o vídeo final primeiro."); }
 });
-$("btnBackWelcome").addEventListener("click", function(){ closeConfigSheet(); showScreen("screen-welcome"); });
+$("btnBackWelcome").addEventListener("click", function(){ closeConfigSheet(); try{ salvarConfigProjeto(); }catch(e){} showScreen("screen-events"); }); /* v38: setinha volta pra lista de projetos */
 $("btnBackCapture").addEventListener("click", function(){ showScreen("screen-capture"); });
 $("btnBackPreview").addEventListener("click", function(){ showScreen("screen-preview"); });
 $("btnBackGallery").addEventListener("click", function(){ showScreen("screen-welcome"); });
@@ -6851,6 +6896,93 @@ async function atualizarRelatorioEvento(){
   var _showScreen37 = showScreen;
   showScreen = function(id){ _showScreen37(id); if(id === "screen-gallery") atualizarRelatorioEvento(); _mk37WakeTick(); };
   atualizarRelatorioEvento();
+})();
+</script>
+
+<script>
+/* ================= v38: configuracao salva DENTRO do projeto =================
+   Causa do "salvei 15 segundos e sumiu": o tempo (e contagem, efeito,
+   abertura, filtro, qualidade...) so vivia na memoria/localStorage solto
+   do aparelho, nunca era gravado no registro do projeto nem no indice
+   compartilhado. Agora toda mudanca na cabine/configuracoes grava na
+   hora no projeto (IndexedDB + indice do grupo): fechou e abriu, esta
+   la; o outro aparelho abre o mesmo projeto com a mesma configuracao. */
+var _mk38Timer = null, _mk38Fila = Promise.resolve(), _mk38FrameMexeu = false;
+function coletarConfigCabine(){
+  var cfg = {};
+  try{ cfg.recSeconds = recSeconds; }catch(e){}
+  try{ cfg.countdownSecs = countdownSecs; }catch(e){}
+  try{ cfg.countVoice = !!_mk37VozLigada; }catch(e){}
+  try{ cfg.intro = !!introCardOn; cfg.outro = !!outroCardOn; cfg.introMode = introMode; }catch(e){}
+  try{ cfg.fx = fxList.slice(); cfg.fxScope = fxScope; }catch(e){}
+  try{ cfg.filter = filterSel; }catch(e){}
+  var cf = document.getElementById("chkFrame"); if(cf) cfg.frameOn = !!cf.checked;
+  var csp = document.getElementById("chkSparkles"); if(csp) cfg.sparkles = !!csp.checked;
+  var cm = document.getElementById("chkMotion"); if(cm) cfg.motion = !!cm.checked;
+  try{ cfg.quality = sbQualidadeEnvio(); }catch(e){}
+  try{ cfg.totemCount = totemCount; cfg.totemLayout = totemLayout; }catch(e){}
+  var ts = document.getElementById("themeSel"), tt = document.getElementById("topText"), bt = document.getElementById("bottomText");
+  if(ts) cfg.frame = {theme: ts.value, topText: tt ? tt.value : "", bottomText: bt ? bt.value : ""};
+  return cfg;
+}
+function salvarConfigProjeto(){
+  if(window._mk38Aplicando) return Promise.resolve(false);
+  if(typeof currentEventId === "undefined" || !currentEventId) return Promise.resolve(false);
+  var evId = currentEventId, cfg = coletarConfigCabine(), frameMexeu = _mk38FrameMexeu;
+  _mk38FrameMexeu = false;
+  _mk38Fila = _mk38Fila.then(async function(){
+    try{
+      var ev = await idbGet("events", evId); if(!ev) return false;
+      var antes = JSON.stringify(ev.cfg || {});
+      ev.cfg = Object.assign({}, ev.cfg || {}, cfg);
+      if(cfg.fx) ev.fx = cfg.fx;
+      if(cfg.fxScope) ev.fxScope = cfg.fxScope;
+      if(cfg.frame) ev.frame = cfg.frame;
+      try{ if(typeof chosenTrack !== "undefined" && chosenTrack) { ev.music = chosenTrack; ev.spotifyTrack = chosenTrack; } }catch(e){}
+      if(frameMexeu){
+        try{
+          var fd = localStorage.getItem("mk360CustomFrame") || "";
+          if(typeof customFrameImg !== "undefined" && customFrameImg && fd){
+            ev.framePngData = fd; ev.framePngNome = customFrameName || "moldura.png";
+            ev.framePngBaixadoEm = Date.now();
+          } else if(!customFrameImg){ ev.framePngData = ""; ev.framePng = null; }
+        }catch(e){}
+      }
+      if(JSON.stringify(ev.cfg) === antes && !frameMexeu) return false;
+      ev.atualizadoEm = Date.now(); ev.grupo = galGrupo();
+      await idbPut("events", ev);
+      agendarSyncGaleria(); /* sobe pro indice: Mikael ve igual */
+      return true;
+    }catch(e){ return false; }
+  });
+  return _mk38Fila;
+}
+function agendarSalvarConfig(){
+  if(window._mk38Aplicando) return;
+  if(_mk38Timer) clearTimeout(_mk38Timer);
+  _mk38Timer = setTimeout(function(){ salvarConfigProjeto(); }, 200);
+}
+(function(){
+  var alvos = ["configSheet","screen-settings"];
+  alvos.forEach(function(id){
+    var el = document.getElementById(id); if(!el) return;
+    el.addEventListener("change", agendarSalvarConfig, true);
+    el.addEventListener("input", agendarSalvarConfig, true);
+    el.addEventListener("click", function(e){
+      if(e.target && e.target.closest && e.target.closest(".chip")) setTimeout(agendarSalvarConfig, 30);
+    }, true);
+  });
+  var fechar = document.getElementById("btnCloseConfig");
+  if(fechar) fechar.addEventListener("click", function(){ salvarConfigProjeto(); });
+  var bd = document.getElementById("sheetBackdrop");
+  if(bd) bd.addEventListener("click", function(){ salvarConfigProjeto(); });
+  window.addEventListener("pagehide", function(){ salvarConfigProjeto(); });
+  document.addEventListener("visibilitychange", function(){ if(document.visibilityState === "hidden") salvarConfigProjeto(); });
+  /* Arte trocada/removida na cabine tambem grava no projeto. */
+  if(typeof updateCustomFrameUI === "function"){
+    var _origUI = updateCustomFrameUI;
+    updateCustomFrameUI = function(){ _origUI(); if(!window._mk38Aplicando){ _mk38FrameMexeu = true; agendarSalvarConfig(); } };
+  }
 })();
 </script>
 </body>
