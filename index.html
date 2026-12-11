@@ -335,6 +335,41 @@ function temSistema(sistemas, codigo){
   if(!sistemas) return false;
   return String(sistemas).split(",").map(function(s){ return s.trim(); }).indexOf(codigo) !== -1;
 }
+/* ADMINISTRADOR MESTRE: admin === true na tabela logins OU o login
+   "claudinho" entra em qualquer sistema, independente da lista
+   "sistemas" e de qualquer restricao de abas. A senha continua
+   obrigatoria e o login precisa estar ativo. */
+function ehAdminRegistro(registro, loginDigitado){
+  if(!registro) return false;
+  if(registro.admin === true) return true;
+  var l = String(registro.login || loginDigitado || "").trim().toLowerCase();
+  return l === "claudinho";
+}
+/* Abas liberadas deste sistema no registro (abas["mk-360"]). O MK 360
+   nao esconde aba nenhuma hoje; o valor so fica guardado na sessao.
+   Para o administrador vale null (sem restricao: ve todas as abas). */
+function abasDoRegistro(registro){
+  if(!registro || registro.abas == null) return null;
+  var a = registro.abas;
+  if(typeof a === "string"){ try { a = JSON.parse(a); } catch(e){ return null; } }
+  if(!a || typeof a !== "object") return null;
+  var lista = a[APP];
+  if(!Array.isArray(lista) || !lista.length) return null;
+  return lista.map(function(x){ return String(x); });
+}
+/* Busca logins pedindo tambem admin/abas. Se o servidor recusar (ex.:
+   coluna admin ainda nao existe), tenta de novo SEM essas colunas —
+   coluna ausente nunca quebra o login. Sem internet, o erro sobe para
+   quem chamou usar o cache offline, como antes. */
+function buscarLogins(urlComAdmin, urlSemAdmin){
+  return fetchTimeout(urlComAdmin, { headers: headers() }, 5000).then(function(r){
+    if(r.ok) return r.json();
+    return fetchTimeout(urlSemAdmin, { headers: headers() }, 5000).then(function(r2){
+      if(!r2.ok) throw new Error("http " + r2.status);
+      return r2.json();
+    });
+  });
+}
 function sessaoValida(){
   var s = lsGet(SES_KEY);
   return !!(s && s.nome && s.exp && Date.now() < s.exp);
@@ -352,10 +387,10 @@ function registrarFalha(){
   lsSet(BLOQ_KEY, b);
   return bloqueioAtivo();
 }
-function validarLogin(registro, senhaHash){
+function validarLogin(registro, senhaHash, loginDigitado){
   if(!registro) return false;
   if(registro.ativo !== true) return false;
-  if(!temSistema(registro.sistemas, APP)) return false;
+  if(!ehAdminRegistro(registro, loginDigitado) && !temSistema(registro.sistemas, APP)) return false;
   return String(registro.senha_hash || "") === String(senhaHash || "");
 }
 function entrar(){
@@ -369,25 +404,32 @@ function entrar(){
   btn.disabled = true; btn.textContent = "Entrando...";
   errEl.textContent = "";
   sha256hex(login + "|" + senha).then(function(hash){
-    return fetchTimeout(SB_URL + "/rest/v1/logins?login=eq." + encodeURIComponent(login) + "&select=senha_hash,sistemas,ativo,nome", { headers: headers() }, 5000)
-      .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+    return buscarLogins(
+        SB_URL + "/rest/v1/logins?login=eq." + encodeURIComponent(login) + "&select=login,senha_hash,sistemas,ativo,nome,admin,abas",
+        SB_URL + "/rest/v1/logins?login=eq." + encodeURIComponent(login) + "&select=login,senha_hash,sistemas,ativo,nome")
       .then(function(rows){
         var reg = (rows && rows[0]) || null;
-        if(validarLogin(reg, hash)){ return { ok: true, nome: reg.nome }; }
+        if(validarLogin(reg, hash, login)){
+          var adm = ehAdminRegistro(reg, login);
+          return { ok: true, nome: reg.nome, admin: adm, abas: adm ? null : abasDoRegistro(reg) };
+        }
         return { ok: false };
       })
       .catch(function(){
         var cache = lsGet(LOGINS_KEY) || [];
         var reg2 = null;
         for(var i = 0; i < cache.length; i++){ if(cache[i].login === login){ reg2 = cache[i]; break; } }
-        if(reg2 && validarLogin(reg2, hash)){ return { ok: true, nome: reg2.nome, offline: true }; }
+        if(reg2 && validarLogin(reg2, hash, login)){
+          var adm2 = ehAdminRegistro(reg2, login);
+          return { ok: true, nome: reg2.nome, offline: true, admin: adm2, abas: adm2 ? null : abasDoRegistro(reg2) };
+        }
         if(!reg2){ throw new Error("sem-conexao"); }
         return { ok: false };
       });
   }).then(function(res){
     btn.disabled = false; btn.textContent = "Entrar";
     if(res && res.ok){
-      lsSet(SES_KEY, { nome: res.nome, login: login, exp: Date.now() + SES_HORAS * 3600 * 1000 });
+      lsSet(SES_KEY, { nome: res.nome, login: login, admin: res.admin === true, abas: res.admin === true ? null : (res.abas || null), exp: Date.now() + SES_HORAS * 3600 * 1000 });
       liberar();
     } else {
       var m = registrarFalha();
@@ -450,10 +492,14 @@ function main(){
         return;
       }
       if(sessaoValida()){ liberar(); return; }
-      return fetchTimeout(SB_URL + "/rest/v1/logins?ativo=eq.true&select=login,senha_hash,sistemas,ativo,nome", { headers: headers() }, 5000)
-        .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+      return buscarLogins(
+          SB_URL + "/rest/v1/logins?ativo=eq.true&select=login,senha_hash,sistemas,ativo,nome,admin,abas",
+          SB_URL + "/rest/v1/logins?ativo=eq.true&select=login,senha_hash,sistemas,ativo,nome")
         .then(function(rows){
-          var lista = (rows || []).filter(function(x){ return temSistema(x.sistemas, APP); });
+          /* Administrador mestre conta como login deste sistema mesmo sem
+             "mk-360" na lista: entra no cache offline (com o campo admin)
+             para conseguir entrar sem internet. */
+          var lista = (rows || []).filter(function(x){ return temSistema(x.sistemas, APP) || ehAdminRegistro(x); });
           var temLogin = lista.length > 0;
           lsSet(TRAVA_KEY, { travado: false, temLogin: temLogin, ts: Date.now() });
           if(temLogin){ lsSet(LOGINS_KEY, lista); show("mk-gate-login"); }
