@@ -3081,7 +3081,8 @@ async function loadEvents(){
         (ev.id === currentEventId ? ' <span class="tag">Aberto</span>' : "") +
         '<div class="vid-actions"><button class="btn sec" data-open="' + ev.id + '">Abrir evento</button>' +
         '<button class="btn sec" data-edit="' + ev.id + '">Editar</button>' +
-        '<button class="btn sec" data-gallery="' + ev.id + '">Galeria</button></div>';
+        '<button class="btn sec" data-gallery="' + ev.id + '">Galeria</button>' +
+        '<button class="btn sec" data-del="' + ev.id + '" style="border-color:#b3232a;color:#ff8a8a">🗑 Excluir</button></div>';
       list.appendChild(d);
     });
     list.querySelectorAll("[data-open]").forEach(function(b){
@@ -3092,6 +3093,9 @@ async function loadEvents(){
     });
     list.querySelectorAll("[data-gallery]").forEach(function(b){
       b.addEventListener("click", async function(){ await openEvent(b.getAttribute("data-gallery")); showScreen("screen-gallery"); });
+    });
+    list.querySelectorAll("[data-del]").forEach(function(b){
+      b.addEventListener("click", function(){ excluirEvento360(b.getAttribute("data-del")); });
     });
   }catch(e){ $("eventList").innerHTML = '<p class="mut">Não consegui abrir a lista de eventos neste navegador.</p>'; }
 }
@@ -3759,13 +3763,13 @@ function sbUploadArquivo(path, blob, onProgress){
     xhr.send(blob);
   });
 }
-function sbListarArquivos(prefix){
+function sbListarArquivos(prefix, offset){
   var key = sb360Key();
   if(!key) return Promise.reject(new Error("Servidor não configurado neste aparelho."));
   return fetchTimeout(SB360_URL + "/storage/v1/object/list/" + SB360_BUCKET, {
     method: "POST",
     headers: {apikey: key, Authorization: "Bearer " + key, "Content-Type": "application/json"},
-    body: JSON.stringify({prefix: prefix, limit: 200, offset: 0, sortBy: {column: "created_at", order: "asc"}})
+    body: JSON.stringify({prefix: prefix, limit: 200, offset: offset || 0, sortBy: {column: "created_at", order: "asc"}})
   }, 15000).then(function(r){
     if(!r.ok) throw new Error("Servidor respondeu " + r.status);
     return r.json();
@@ -3893,6 +3897,102 @@ async function excluirTodosVideosEvento(evId, evNome){
     "Todos os vídeos do evento \"" + (evNome || "") + "\" excluídos (" + apagados + " vídeo(s))",
     evId);
   return apagados;
+}
+/* ============ EXCLUIR O EVENTO INTEIRO (aparelho + servidor) ============
+   O botão "🗑 Excluir" de cada evento da aba Eventos apaga o evento de
+   verdade: o registro do evento e TODOS os vídeos dele no aparelho, e a
+   pasta dele no servidor (todos os arquivos do prefixo <evento>/ no bucket
+   videos-360, incluindo o galeria.json). Se o evento excluído for o evento
+   aberto, ele é fechado. A exclusão é registrada na tabela exp_exclusoes
+   (sistema="mk-360", com nome/login de quem excluiu) — é a prova de quem
+   apagou o quê, que a aba EXCLUSÕES da Central lê.
+   Sem internet: o evento e os vídeos somem do aparelho na hora, e a pasta
+   do servidor entra na fila (mk360-exclusoes-servidor-v1) para ser apagada
+   sozinha quando a internet voltar — o registro na Central também fica na
+   fila dele (mk360-exclusoes-outbox-v1). Nada é apagado sem confirmar no
+   aviso antes. A galeria pública (galeria.html) NÃO tem botão de excluir:
+   excluir é só aqui dentro do aplicativo, com login. */
+var EXC_SERVIDOR_KEY = "mk360-exclusoes-servidor-v1";
+function excServidorLer(){
+  try{ var o = JSON.parse(localStorage.getItem(EXC_SERVIDOR_KEY) || "[]"); return Array.isArray(o) ? o : []; }catch(e){ return []; }
+}
+function excServidorSalvar(o){ try{ localStorage.setItem(EXC_SERVIDOR_KEY, JSON.stringify(o)); }catch(e){} }
+function excServidorAdd(evId, nome){
+  var o = excServidorLer();
+  if(o.some(function(x){ return x.evId === evId; })) return; /* já está na fila */
+  o.push({evId: evId, nome: nome || "", criadoEm: new Date().toISOString()});
+  excServidorSalvar(o);
+}
+/* Apaga a pasta do evento no servidor: lista tudo do prefixo <evento>/
+   (com paginação, para eventos com mais de 200 arquivos) e apaga um por
+   um, mais o galeria.json por segurança. Devolve true só se conseguiu
+   listar e apagar tudo; qualquer falha devolve false para a pasta entrar
+   na fila e tentar de novo depois. */
+async function apagarPastaEventoServidor(evId){
+  if(semInternet()) return false;
+  if(!sb360Key()) return false;
+  try{
+    var offset = 0, apagouTudo = true;
+    while(true){
+      var files = await sbListarArquivos(evId + "/", offset);
+      if(!files || !files.length) break;
+      for(var i = 0; i < files.length; i++){
+        try{ await sbApagarArquivo(evId + "/" + files[i].name); }
+        catch(e){ apagouTudo = false; }
+      }
+      if(files.length < 200) break;
+      offset += files.length;
+    }
+    try{ await sbApagarArquivo(evId + "/galeria.json"); }catch(e){ /* 404: já saiu na lista */ }
+    return apagouTudo;
+  }catch(e){ return false; }
+}
+/* Envia as pastas de eventos excluídos que ficaram na fila (sem internet
+   na hora). Uma por vez; se uma falhar, fica na fila para a próxima vez. */
+async function processarExclusoesServidor(){
+  var fila = excServidorLer();
+  if(!fila.length) return;
+  if(semInternet()) return;
+  for(var i = 0; i < fila.length; i++){
+    var item = fila[i];
+    var ok = false;
+    try{ ok = await apagarPastaEventoServidor(item.evId); }catch(e){ ok = false; }
+    if(ok){ excServidorSalvar(excServidorLer().filter(function(x){ return x.evId !== item.evId; })); }
+  }
+}
+async function excluirEvento360(evId){
+  var ev = await idbGet("events", evId);
+  if(!ev) return;
+  var all = await idbAll("videos");
+  var vids = all.filter(function(v){ return v.eventId === evId; });
+  var n = vids.length;
+  var ok = await confirmarExclusao("Excluir o evento \"" + (ev.name || "") + "\"? O evento some da lista, os " + n + " vídeo(s) dele e a pasta no servidor são apagados, e não dá para desfazer. Tem certeza?");
+  if(!ok) return; /* Cancelar não apaga nada. */
+  /* 1. Aparelho: vídeos do evento (fora da fila de envio também) e o
+     registro do evento. */
+  for(var i = 0; i < vids.length; i++){
+    try{ sbFilaRemove(vids[i].id); }catch(e){}
+    try{ await idbDel("videos", vids[i].id); }catch(e){}
+  }
+  try{ await idbDel("events", evId); }catch(e){}
+  /* 2. Se era o evento aberto, fecha ele. */
+  var eraAberto = (currentEventId === evId);
+  if(eraAberto){ currentEventId = null; try{ $("eventOpen").style.display = "none"; }catch(e){} }
+  /* 3. Servidor: apaga a pasta do evento; sem internet, entra na fila. */
+  var pastaOk = false;
+  try{ pastaOk = await apagarPastaEventoServidor(evId); }catch(e){ pastaOk = false; }
+  if(!pastaOk) excServidorAdd(evId, ev.name);
+  /* 4. Registra na Central quem excluiu o quê. */
+  registrarExclusao360("evento",
+    "Evento \"" + (ev.name || "") + "\" excluído" + (n ? " (" + n + " vídeo(s) apagado(s))" : " (sem vídeos)") + (pastaOk ? " — pasta apagada do servidor" : " — pasta do servidor apaga quando a internet voltar"),
+    evId);
+  try{ await loadEvents(); }catch(e){}
+  if(eraAberto){
+    try{ await renderVideos(); }catch(e){}
+    try{ updateEventGalleryBox(); }catch(e){}
+    try{ updateSbBox(); }catch(e){}
+  }
+  alert("Evento \"" + (ev.name || "") + "\" excluído." + (pastaOk ? "" : " Sem internet agora — a pasta dele no servidor é apagada sozinha quando a internet voltar."));
 }
 async function sbEnviarVideo(v, btn, opts){
   opts = opts || {};
@@ -4200,9 +4300,9 @@ setTimeout(function(){ limparVideosExpirados().catch(function(){}); }, 5000);
 /* Fila offline: quando a internet voltar, envia sozinho o que ficou na fila;
    ao abrir o aplicativo, confere a fila também. O aviso de QR offline é
    atualizado junto (online/offline). */
-window.addEventListener("online", function(){ atualizarAvisosOffline(); sbProcessarFila(); try{ enviarExclusoesPendentes(); }catch(e){} });
+window.addEventListener("online", function(){ atualizarAvisosOffline(); sbProcessarFila(); try{ enviarExclusoesPendentes(); }catch(e){} try{ processarExclusoesServidor(); }catch(e){} });
 window.addEventListener("offline", function(){ atualizarAvisosOffline(); });
-setTimeout(function(){ atualizarAvisosOffline(); sbProcessarFila().catch(function(){}); try{ enviarExclusoesPendentes(); }catch(e){} }, 8000);
+setTimeout(function(){ atualizarAvisosOffline(); sbProcessarFila().catch(function(){}); try{ enviarExclusoesPendentes(); }catch(e){} try{ processarExclusoesServidor(); }catch(e){} }, 8000);
 
 
 /* ============ Instalação do Captura 360 ============ */

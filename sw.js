@@ -18,7 +18,7 @@
    (ex.: spotify.js, css novo, ícone novo), ACRESCENTAR o nome aqui e subir
    a versão do cache. SDK do Spotify via CDN NÃO entra aqui (precisa de
    internet mesmo; o app avisa quando estiver offline).*/
-var CACHE = "mk-captura-360-v15";
+var CACHE = "mk-captura-360-v16";
 var FILES = [
   "./",
   "index.html",
