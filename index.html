@@ -42,6 +42,8 @@
         detalhe = texto(detalhe).slice(0, 2000);
         /* Ignora erro do proprio reporter, para nao entrar em laco. */
         if (detalhe.indexOf("mkReportarErro") !== -1 || mensagem.indexOf("erros_mk") !== -1) return;
+        /* Ruido de rede/SW nao e defeito do aplicativo (erros 4,5,7 da Central). */
+        if (/Failed to fetch|Load failed|NetworkError|AbortError|ServiceWorker|sw\.js load failed|Failed to update a ServiceWorker/i.test(mensagem)) return;
         var agora = Date.now();
         var chave = "m:" + mensagem;
         if (ultimos[chave] && agora - ultimos[chave] < 60000) return;
@@ -1429,7 +1431,7 @@ function drawFrameStatic(ctx, W, H){
 var _frameStaticCache={key:"",canvas:null};
 function drawFrame(ctx, W, H, elapsed){
   if(!$("chkFrame").checked) return;
-  var key=W+"x"+H+"|"+(customFrameImg?customFrameImg.src:$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
+  var key=W+"x"+H+"|"+(customFrameImg?("png"+customFrameImg.naturalWidth+"x"+customFrameImg.naturalHeight+"|"+customFrameImg.src.length+"|"+customFrameImg.src.slice(-48)):$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
   if(_frameStaticCache.key!==key || !_frameStaticCache.canvas){
     var c=document.createElement("canvas"); c.width=W; c.height=H;
     drawFrameStatic(c.getContext("2d"), W, H);
@@ -1562,6 +1564,11 @@ async function openCamera(force){
     startFrameOverlay();
   }catch(e){
     stream = null;
+    /* v32: camera salva invalida ou microfone negado nao pode travar o evento:
+       limpa a camera salva e tenta de novo (1 vez) pelo facingMode. */
+    var _salva=""; try{ _salva=localStorage.getItem("mk360CamId")||""; }catch(e2){}
+    if(_salva && !window._mk360CamRetry){ window._mk360CamRetry=true; try{ localStorage.removeItem("mk360CamId"); }catch(e3){} setTimeout(function(){ openCamera(true); }, 60); return; }
+    window._mk360CamRetry=false;
     $("camStatus").textContent = "A câmera não abriu. Toque para tentar de novo.";
     if(retryBtn) retryBtn.style.display = "";
     $("btnRec").disabled = true; $("btnPhoto").disabled = true; $("btnFlip").disabled = true;
@@ -1578,6 +1585,8 @@ function stopCamera(){
 $("btnCamRetry").addEventListener("click", function(){ openCamera(); });
 $("btnFlip").addEventListener("click", async function(){
   facing = (facing === "environment") ? "user" : "environment";
+  try{ localStorage.removeItem("mk360CamId"); }catch(e){} /* v32: virar tem que virar de verdade */
+  var _s=$("camDeviceSel"); if(_s) _s.value="";
   openCamera(true);
 });
 /* ============ Prévia ao vivo da moldura sobre a câmera ============
@@ -1597,7 +1606,7 @@ function frameOverlayTick(ts){
       if(!ts || ts - frameOverlayLast >= 100){
         frameOverlayLast = ts || 0;
         var v = $("cam");
-        var _k=(customFrameImg?customFrameImg.src:$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
+        var _k=(customFrameImg?("png"+customFrameImg.src.length+"|"+customFrameImg.src.slice(-48)):$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
         if(v && v.readyState >= 2 && _k!==window._ovKey){ window._ovKey=_k;
           var fctx = cv.getContext("2d");
           fctx.clearRect(0, 0, 360, 640);
@@ -1636,7 +1645,11 @@ function showOverlay(num, sub){
 }
 function hideOverlay(){ $("countOverlay").style.display = "none"; }
 function wait(ms){ return new Promise(function(r){ setTimeout(r, ms); }); }
+var _recBusy=false;
 async function countdownAndRecord(){
+  if(_recBusy || (rec && rec.state === "recording")) return; /* v32: toque duplo nao quebra a gravacao */
+  _recBusy=true; var _br=$("btnRec"); if(_br) _br.disabled=true;
+  try{
   if(countdownSecs > 0){
     showOverlay("📸", "Prepare-se...");
     await wait(700);
@@ -1647,6 +1660,7 @@ async function countdownAndRecord(){
     beep(1320, 200);
   }
   startRecording();
+  } finally { _recBusy=false; if(_br && !(rec && rec.state==="recording")) _br.disabled=false; }
 }
 function showThanks(){
   showOverlay("Obrigado!", "Vídeo gravado 🎉");
@@ -1715,7 +1729,7 @@ function isPhotoBlob(blob){ return !!(blob && blob.type && blob.type.indexOf("im
    antigo sai da tela e as bolinhas da prévia desativam até o novo vídeo
    final ficar pronto (o cru antigo já tinha sido descartado em showFinal). */
 function resetPreviewState(){
-  finalBlob = null;
+  finalBlob = null; finalBlobLight = null; lastSavedVideo = null;
   if(finalURL){ URL.revokeObjectURL(finalURL); finalURL = null; }
   if(typeof previewURL!=="undefined" && previewURL){ URL.revokeObjectURL(previewURL); previewURL=null; }
   var fv = $("finalVideo"); if(fv){ fv.removeAttribute("src"); fv.style.display = "none"; }
@@ -1751,7 +1765,7 @@ function previewFrameTick(ts){
       /* A moldura é quase estática (só os brilhos piscam): redesenhar no
          máximo 10x por segundo, igual à prévia ao vivo da câmera — não
          pesa no processamento do vídeo final que roda junto. */
-      var _pk=(customFrameImg?customFrameImg.src:$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
+      var _pk=(customFrameImg?("png"+customFrameImg.src.length+"|"+customFrameImg.src.slice(-48)):$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
       if(_pk!==window._pvKey){ window._pvKey=_pk;
         try{
           var fctx = cv.getContext("2d");
@@ -1876,6 +1890,7 @@ function startRecording(){
   var _rb=aparelhoFraco()?3000000:4500000; try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:_rb} : {videoBitsPerSecond:_rb}); }
   catch(e){ alert("Este navegador não permite gravar vídeo: " + e.message); return; }
   rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
+  rec.onerror = function(){ try{ if(recAutoStop) clearTimeout(recAutoStop); if(recTimer) clearInterval(recTimer); $("btnRec").disabled=false; $("btnStopRec").disabled=true; $("camStatus").textContent="A gravação falhou. Toque para gravar de novo."; }catch(e){} };
   rec.onstop = function(){
     origBlob = new Blob(chunks, {type: baseMime(mime)});
     chunks = []; /* os pedaços já viraram o origBlob; libera as referências */
@@ -2384,7 +2399,7 @@ async function ensureMusicPlaying(){
   for(var attempt = 0; attempt < 2; attempt++){
     try{
       musicUnlockAudio();
-      if(musicEl.paused){ musicEl.currentTime = 0; await musicEl.play(); }
+      try{ musicEl.pause(); musicEl.loop=false; musicEl.currentTime = 0; }catch(e){} await musicEl.play();
       await new Promise(function(r){ setTimeout(r, 150); });
       if(!musicEl.paused && (!musicAC || musicAC.state === "running")){ musicOkForRender = true; return {ok:true}; }
       if(musicAC && musicAC.state === "suspended"){
@@ -2759,7 +2774,8 @@ function galShow(i){
     gv.src = galURLs[galIdx];
     gv.play().catch(function(){});
   }
-  slideshowRestart();
+  var _ehFoto = (v.blob && v.blob.type && v.blob.type.indexOf("image/") === 0) || /\.(jpe?g|png|gif)$/i.test(v.name || "");
+  if(_ehFoto) slideshowRestart(); else if(slideshowTimer){ clearTimeout(slideshowTimer); slideshowTimer = null; } /* v32: video avanca no fim, nao em 8s */
 }
 $("btnGallery").addEventListener("click", async function(){
   if(!currentEventId){ alert("Abra um evento primeiro."); return; }
@@ -2916,12 +2932,16 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
         mrLight.start(250);
       }catch(e){ mrLight = null; }
     }
+    var _resolvido=false;
     function tryResolve(){
+      if(_resolvido) return;
       stopped++;
-      if(stopped >= (mrLight ? 2 : 1)) resolve(new Blob(outChunks, {type: baseMime(mime)}));
+      if(stopped >= (mrLight ? 2 : 1)){ _resolvido=true; resolve(new Blob(outChunks, {type: baseMime(mime)})); }
     }
     mr.ondataavailable = function(e){ if(e.data && e.data.size) outChunks.push(e.data); };
     mr.onstop = function(){ tryResolve(); };
+    mr.onerror = function(){ tryResolve(); }; /* v32: nunca trava a tela gerando video */
+    setTimeout(function(){ try{ if(mr.state !== "inactive") mr.stop(); else tryResolve(); }catch(e){ tryResolve(); } }, durationMs + 8000);
     mr.start(1000);
     var start = performance.now(), _lastDraw=-99, _lastProg=0;
     function tick(){
@@ -3275,7 +3295,7 @@ async function renderFinalVideo(){
     src.style.cssText = "position:fixed;left:0;top:0;width:180px;height:320px;opacity:0.01;pointer-events:none;z-index:-1";
     document.body.appendChild(src);
     renderSrcEl = src;
-    await new Promise(function(res, rej){ src.onloadedmetadata = res; src.onerror = rej; });
+    await new Promise(function(res, rej){ var _t=setTimeout(function(){ rej(new Error("O vídeo gravado demorou para abrir.")); }, 8000); src.onloadedmetadata = function(){ clearTimeout(_t); res(); }; src.onerror = function(e){ clearTimeout(_t); rej(e); }; });
     /* Espera o primeiro quadro de verdade (canplay + seek p/ 0): sem isso
        o render podia desenhar vídeo vazio/preto atrás da moldura. */
     await new Promise(function(res){
@@ -3284,7 +3304,7 @@ async function renderFinalVideo(){
       try{ src.currentTime = 0; }catch(e){}
       if(src.readyState >= 3) fim();
     });
-    var dur = src.duration && isFinite(src.duration) ? src.duration : 5;
+    var dur = src.duration && isFinite(src.duration) ? src.duration : (recSeconds || 10); /* v32: WebM duration=Infinity cortava em 5s */
     var RW = aparelhoFraco()?540:720, RH = aparelhoFraco()?960:1280;
     var canvas = document.createElement("canvas"); canvas.width = RW; canvas.height = RH;
     var ctx = canvas.getContext("2d");
@@ -3485,7 +3505,7 @@ async function sendVideoWhatsApp(blob, name, linkDireto){
      link do vídeo que está na tela. */
   var link = "";
   if(arguments.length > 2){ link = linkDireto || ""; }
-  else { link = await linkDiretoVideoAtual(); }
+  else { try{ if(typeof lastSavedVideo!=="undefined" && lastSavedVideo && lastSavedVideo.sbLink && lastSavedVideo.sbPath) link = sbDownloadUrl(lastSavedVideo.sbPath, lastSavedVideo.name); }catch(e){} } /* v32: sincrono, nao perde o gesto do toque */
   var _wm=(document.querySelector('input[name=waMode]:checked')||{}).value||"auto";
   if(_wm==="mp4") link="";
   if(_wm==="link" && !link){ alert("O vídeo ainda está subindo sozinho para o servidor. O link libera assim que terminar — ou escolha MP4 direto para enviar já."); return; }
@@ -3994,7 +4014,7 @@ async function saveFinalVideo(){
     var guest = ($("guestName").value || "").trim().replace(/[^a-zA-Z0-9À-ÿ]+/g, "-").replace(/^-+|-+$/g, "");
     var ext = extForBlob(finalBlob);
     var name = "video-360-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ext;
-    var rec = {id: uid(), eventId: evId, name: name, blob: finalBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), consent: !!($("chkConsent") && $("chkConsent").checked), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
+    var rec = {id: uid(), grupo: galGrupo(), atualizadoEm: Date.now(), eventId: evId, name: name, blob: finalBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), consent: !!($("chkConsent") && $("chkConsent").checked), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
     await idbPut("videos", rec);
     $("finalInfo").textContent += " Salvo na pasta do evento \"" + ev.name + "\".";
     await renderVideos();
@@ -4023,7 +4043,9 @@ $("btnConfirmCreateEvent").addEventListener("click", async function(){
   try{
     var _fd = localStorage.getItem("mk360CustomFrame") || "";
     if(customFrameImg && _fd){ ev.framePngData = _fd; ev.framePngNome = customFrameName || "moldura.png"; ev.framePng = null; }
-    else { ev.framePngData = ""; ev.framePng = null; }
+    else if(!(eraEdicao && ev.framePngData)) { ev.framePngData = ""; ev.framePng = null; }
+    /* v32: editar o projeto num aparelho sem a arte carregada NAO apaga a
+       arte que o outro colocou — projeto e um so nos dois celulares. */
   }catch(e){}
   await idbPut("events", ev);
   agendarSyncGaleria(); /* evento compartilhado: aparece no outro aparelho */
@@ -4136,8 +4158,8 @@ function sbSetStatus(txt){ var el = $("sbStatus"); if(el) el.textContent = txt; 
    O QR do evento fica pronto sozinho depois que os vídeos sobem. */
 var SB360_QUAL_KEY = "mk360_sb_qualidade"; /* "leve" (padrão) | "maxima" */
 function sbQualidadeEnvio(){
-  try{ var q = localStorage.getItem(SB360_QUAL_KEY); return q === "leve" ? "leve" : "maxima"; }
-  catch(e){ return "maxima"; }
+  try{ var q = localStorage.getItem(SB360_QUAL_KEY); return q === "maxima" ? "maxima" : "leve"; }
+  catch(e){ return "leve"; }
 }
 function sbQualidadeSalvar(q){
   try{ localStorage.setItem(SB360_QUAL_KEY, q === "maxima" ? "maxima" : "leve"); }catch(e){}
@@ -4254,7 +4276,7 @@ async function sbEnfileirarPendentes(){
     var all = await idbAll("videos");
     var n = 0;
     all.forEach(function(v){
-      if(v && v.blob && !v.sbLink && !sbFilaTem(v.id)){ sbFilaAdd(v.id); n++; }
+      if(v && v.blob && !v.sbLink && !v.sbExpirado && !sbFilaTem(v.id)){ sbFilaAdd(v.id); n++; } /* v32: expirado nao re-sobe sozinho */
     });
     return n;
   }catch(e){ return 0; }
@@ -4296,7 +4318,7 @@ async function sbProcessarFila(){
     sbSetStatus("✅ Vídeos enviados — o QR já funciona.");
     atualizarAvisosOffline();
     updateSbBox(); updateEventGalleryBox();
-    alert("Vídeos enviados — o QR já funciona! " + (enviados === 1 ? "1 vídeo subiu para o servidor." : enviados + " vídeos subiram para o servidor."));
+    /* v32: sem alert() no meio do evento — o aviso fica na tela (sbSetStatus). */
   }
   return enviados;
 }
@@ -4567,7 +4589,10 @@ function galMesclarIndices(a, b){
   Object.keys(out.excluidos).forEach(function(id){
     var t = out.excluidos[id];
     var reg = t.tipo === "evento" ? out.eventos[id] : out.videos[id];
-    if(reg && (t.em || 0) >= (reg.atualizadoEm || reg.createdAt || 0)){
+    /* v32: lapide sempre vence. Antes, se o outro aparelho tinha atualizadoEm
+       mais novo (relogio diferente ou upload depois), o video apagado
+       RESSUSCITAVA e nunca apagava no outro celular. Id e uid, nunca reusa. */
+    if(reg){
       if(t.tipo === "evento"){
         delete out.eventos[id];
         Object.keys(out.videos).forEach(function(vid){ if(out.videos[vid].eventId === id) delete out.videos[vid]; });
@@ -4598,12 +4623,11 @@ async function galIndiceLocal(){
   return idx;
 }
 async function galBaixarIndice(){
-  try{
-    var r = await fetchTimeout(sbPublicUrl(galIndicePath()) + "?t=" + Date.now(), {}, 15000);
-    if(!r.ok) return null;
-    var j = await r.json();
-    return (j && typeof j === "object") ? j : null;
-  }catch(e){ return null; }
+  var r = await fetchTimeout(sbPublicUrl(galIndicePath()) + "?t=" + Date.now(), {}, 15000);
+  if(r.status === 404 || r.status === 400) return null; /* indice ainda nao existe */
+  if(!r.ok) throw new Error("Servidor respondeu " + r.status); /* v32: erro nao apaga o indice do grupo */
+  var j = await r.json();
+  return (j && typeof j === "object") ? j : null;
 }
 /* Descobre galerias que já estavam no servidor antes do índice:
    pastas de evento na raiz do bucket + galeria.json/arquivos de cada uma. */
@@ -4623,7 +4647,7 @@ async function galDescobrirServidor(){
         var g = await r.json();
         nome = g.nome || ""; cliente = g.cliente || ""; data = g.data || "";
         (g.videos || []).forEach(function(v){
-          if(!v || !v.id) return;
+          if(!v || !v.id || _tomb[v.id]) return; /* v32: apagado nao volta da descoberta */
           idx.videos[v.id] = {id: v.id, grupo: galGrupo(), eventId: evId, name: v.nome || "",
             fxLabel: "", guest: v.convidado || "", consent: null,
             createdAt: Date.parse(v.criadoEm || "") || 0,
@@ -4641,7 +4665,7 @@ async function galDescobrirServidor(){
         var m = f.name.match(/^([^_]+)_(.+)$/);
         if(!m) return;
         var vid = m[1];
-        if(idx.videos[vid]) return;
+        if(idx.videos[vid] || _tomb[vid]) return; /* v32 */
         var criado = f.created_at ? Date.parse(f.created_at) : 0;
         idx.videos[vid] = {id: vid, grupo: galGrupo(), eventId: evId, name: m[2],
           fxLabel: "", guest: "", consent: null, createdAt: criado, atualizadoEm: criado,
@@ -4704,12 +4728,12 @@ async function galAplicarIndice(idx){
   var idsExc = Object.keys(idx.excluidos || {});
   for(var k = 0; k < idsExc.length; k++){
     var t = idx.excluidos[idsExc[k]];
-    if(t.tipo === "evento" && evPorId[idsExc[k]] && (t.em || 0) >= (evPorId[idsExc[k]].atualizadoEm || evPorId[idsExc[k]].createdAt || 0)){
+    if(t.tipo === "evento" && evPorId[idsExc[k]]){ /* v32: lapide sempre vence */
       await idbDel("events", idsExc[k]); mudou = true;
       for(var vidDel in vidPorId){ if(vidPorId[vidDel].eventId === idsExc[k]) await idbDel("videos", vidDel); }
       if(currentEventId === idsExc[k]) currentEventId = null;
     }
-    if(t.tipo === "video" && vidPorId[idsExc[k]] && (t.em || 0) >= (vidPorId[idsExc[k]].atualizadoEm || vidPorId[idsExc[k]].createdAt || 0)){
+    if(t.tipo === "video" && vidPorId[idsExc[k]]){ /* v32: lapide sempre vence */
       await idbDel("videos", idsExc[k]); mudou = true;
     }
   }
@@ -4723,7 +4747,8 @@ async function galSubirMoldurasLocais(){
   for(var i = 0; i < evs.length; i++){
     var ev = evs[i];
     if((ev.grupo || "mk") !== galGrupo()) continue;
-    if(!ev.framePngData || (ev.framePng && ev.framePng.path)) continue;
+    if(!ev.framePngData) continue;
+    if(ev.framePng && ev.framePng.path && (ev.framePng.atualizadoEm || 0) >= (ev.atualizadoEm || 0)) continue; /* v32: arte trocada sobe de novo */
     try{
       var blob = await (await fetch(ev.framePngData)).blob();
       var path = galMolduraPath(ev.id);
@@ -4739,13 +4764,16 @@ async function galBaixarMolduras(idx){
     var m = idx.eventos[ids[i]];
     if(!m.framePng || !m.framePng.url) continue;
     var local = await idbGet("events", m.id);
-    if(!local || local.framePngData) continue;
+    if(!local) continue;
+    /* v32: baixa tambem quando a arte do outro aparelho e mais nova
+       (antes: quem ja tinha qualquer imagem nunca recebia a nova). */
+    if(local.framePngData && (local.framePngBaixadoEm || 0) >= (m.framePng.atualizadoEm || 0)) continue;
     try{
       var r = await fetchTimeout(m.framePng.url + "?t=" + Date.now(), {}, 20000);
       if(!r.ok) continue;
       var blob = await r.blob();
       var data = await new Promise(function(res){ var rd = new FileReader(); rd.onload = function(){ res(rd.result); }; rd.onerror = function(){ res(""); }; rd.readAsDataURL(blob); });
-      if(data){ local.framePngData = data; local.framePngNome = m.framePng.nome || "moldura.png"; await idbPut("events", local); }
+      if(data){ local.framePngData = data; local.framePngNome = m.framePng.nome || "moldura.png"; local.framePngBaixadoEm = m.framePng.atualizadoEm || Date.now(); await idbPut("events", local); }
     }catch(e){}
   }
 }
@@ -4760,8 +4788,9 @@ function agendarSyncGaleria(){
   if(galSyncTimer) clearTimeout(galSyncTimer);
   galSyncTimer = setTimeout(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 1200);
 }
+var galSyncPendente = false;
 async function sincronizarGaleriaCompartilhada(){
-  if(galSyncRodando) return false;
+  if(galSyncRodando){ galSyncPendente = true; return false; } /* v32: nao perde o pedido */
   if(typeof navigator !== "undefined" && navigator.onLine === false){ galSyncStatus("⚠️ Sem internet — sincroniza sozinho quando voltar.", true); return false; }
   if(!sb360Key()){ galSyncStatus("⚠️ Sincronização não configurada neste aparelho.", true); return false; }
   galSyncRodando = true;
@@ -4769,7 +4798,14 @@ async function sincronizarGaleriaCompartilhada(){
   try{
     await galSubirMoldurasLocais();
     var remoto = await galBaixarIndice();
-    var descoberto = await galDescobrirServidor();
+    /* v32: descoberta lista todas as pastas do bucket e deixava cada sync
+       lento (exclusao/arte demorava minutos p/ chegar no outro aparelho).
+       So descobre de 10 em 10 min, ou se o indice ainda nao existe. */
+    var descoberto = galIndiceVazio();
+    if(!remoto || Date.now() - (window._galDescobertaEm || 0) > 600000){
+      descoberto = await galDescobrirServidor();
+      window._galDescobertaEm = Date.now();
+    }
     var local = await galIndiceLocal();
     var mesclado = galMesclarIndices(galMesclarIndices(remoto, descoberto), local);
     mesclado.grupo = galGrupo();
@@ -4783,7 +4819,15 @@ async function sincronizarGaleriaCompartilhada(){
     await sbUploadArquivo(galIndicePath(), new Blob([JSON.stringify(mesclado)], {type: "application/json"}));
     if(mudou){
       try{ await loadEvents(); }catch(e){}
-      if(currentEventId){ try{ await renderVideos(); updateEventGalleryBox(); }catch(e){} }
+      if(currentEventId){
+        try{ await renderVideos(); updateEventGalleryBox(); }catch(e){}
+        /* v32: arte/musica/config do outro aparelho aparece ja no projeto
+           aberto, sem fechar o aplicativo (so fora de gravacao/render). */
+        try{
+          var _ocup = (typeof renderingFinal!=="undefined" && renderingFinal) || (typeof rec!=="undefined" && rec && rec.state==="recording");
+          if(!_ocup){ var _ev = await idbGet("events", currentEventId); if(_ev){ spRestoreFromEvent(_ev); applyEventConfig(_ev); } }
+        }catch(e){}
+      }
     }
     galSyncUltimoOk = Date.now(); galSyncUltimoErro = "";
     var _h = new Date(galSyncUltimoOk);
@@ -4795,7 +4839,7 @@ async function sincronizarGaleriaCompartilhada(){
     setTimeout(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 15000);
     return false;
   }
-  finally{ galSyncRodando = false; }
+  finally{ galSyncRodando = false; if(galSyncPendente){ galSyncPendente = false; agendarSyncGaleria(); } }
 }
 function galAtualizarInfoGrupo(){
   var el = $("grupoAtualInfo"), inp = $("grupoCodigo");
@@ -4933,6 +4977,7 @@ async function excluirTodosVideosEvento(evId, evNome){
   for(var i = 0; i < vids.length; i++){
     try{ if(vids[i].sbPath) await sbApagarArquivo(vids[i].sbPath); }catch(e){}
     try{ sbFilaRemove(vids[i].id); }catch(e){}
+    try{ galRegistrarExclusaoCompartilhada("video", vids[i].id); }catch(e){} /* v32: propaga p/ outro aparelho */
     try{ await idbDel("videos", vids[i].id); apagados++; }catch(e){}
   }
   try{ await sbAtualizarGaleriaJson(evId); }catch(e){}
@@ -5338,7 +5383,7 @@ async function limparVideosExpirados(){
             try{ registrarExclusao360("video", "Vídeo \"" + (nomeApagado || f.name) + "\" do evento \"" + (evs[i].name || "") + "\" apagado automaticamente (expirou após 5 dias)", path, { nome: "Sistema (limpeza automática)", login: "sistema" }); }catch(e2){}
           }catch(e){ continue; }
           for(var m=0;m<all.length;m++){
-            if(all[m].sbPath === path){ all[m].sbPath = ""; all[m].sbLink = ""; all[m].sbUploadedAt = 0; all[m].sbCreatedAt = ""; all[m].atualizadoEm = Date.now(); await idbPut("videos", all[m]); }
+            if(all[m].sbPath === path){ all[m].sbPath = ""; all[m].sbLink = ""; all[m].sbUploadedAt = 0; all[m].sbCreatedAt = ""; all[m].sbExpirado = true; all[m].atualizadoEm = Date.now(); await idbPut("videos", all[m]); }
           }
         }
       }
@@ -5358,6 +5403,8 @@ loadEvents();
 setTimeout(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 1500);
 setInterval(function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }, 60000);
 document.addEventListener("visibilitychange", function(){ if(!document.hidden) sincronizarGaleriaCompartilhada().catch(function(){}); });
+window.addEventListener("focus", function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }); /* v32 */
+window.addEventListener("pageshow", function(){ sincronizarGaleriaCompartilhada().catch(function(){}); }); /* v32 */
 window.addEventListener("online", function(){ sincronizarGaleriaCompartilhada().catch(function(){}); });
 /* Ao abrir o aplicativo, apagar do servidor os vídeos com mais de 5 dias (o servidor não tem limpeza sozinho). */
 setTimeout(function(){ limparVideosExpirados().catch(function(){}); }, 5000);
@@ -5426,12 +5473,18 @@ updateInstallUI();
 if("serviceWorker" in navigator){
   var _swRecarregou = false;
   navigator.serviceWorker.addEventListener("controllerchange", function(){
-    if(_swRecarregou) return; _swRecarregou = true;
+    if(_swRecarregou) return;
+    /* v32: nunca recarregar no meio de gravacao/render/upload (mata o video do cliente).
+       A versao nova entra na proxima abertura (rede-primeiro). */
+    var _ocupado = false;
+    try{ _ocupado = (typeof renderingFinal!=="undefined" && renderingFinal) || (typeof rec!=="undefined" && rec && rec.state==="recording") || (typeof sbFilaProcessando!=="undefined" && sbFilaProcessando); }catch(e){}
+    if(_ocupado) return;
+    _swRecarregou = true;
     try{ if(!sessionStorage.getItem("mk360_sw_reload")){ sessionStorage.setItem("mk360_sw_reload","1"); location.reload(); } }catch(e){ location.reload(); }
   });
-  navigator.serviceWorker.register("sw.js").then(function(reg){
-    try{ reg.update(); }catch(e){}
-    setInterval(function(){ try{ reg.update(); }catch(e){} }, 60000);
+  navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(function(reg){
+    try{ var _u=reg.update(); if(_u&&_u.catch)_u.catch(function(){}); }catch(e){}
+    setInterval(function(){ try{ var _u2=reg.update(); if(_u2&&_u2.catch)_u2.catch(function(){}); }catch(e){} }, 60000);
   }).catch(function(){});
 }
 
@@ -5529,6 +5582,7 @@ function takePhoto(){
   }
 }
 function showPhotoPreview(blob, art){
+  lastSavedVideo = null; /* v32: nunca enviar link do cliente anterior */
   hideRawPreview();
   $("origVideo").style.display = "none";
   $("finalVideo").style.display = "none";
@@ -5562,7 +5616,7 @@ async function saveFinalPhoto(art){
     var guest = ($("guestName").value || "").trim().replace(/[^a-zA-Z0-9À-ÿ]+/g, "-").replace(/^-+|-+$/g, "");
     var name = art ? ("arte-totem-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ".jpg") : ("foto-totem-" + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ".jpg");
     var fxLabel = art ? ("Arte Totem • " + art.count + " fotos • " + art.layoutName + (filterSel && filterSel !== "normal" ? " • filtro " + filterSel : "")) : ("Foto Totem" + (filterSel && filterSel !== "normal" ? " • filtro " + filterSel : ""));
-    var rec = {id: uid(), eventId: evId, name: name, blob: photoBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
+    var rec = {id: uid(), grupo: galGrupo(), atualizadoEm: Date.now(), eventId: evId, name: name, blob: photoBlob, fxLabel: fxLabel, guest: ($("guestName").value || "").trim(), createdAt: Date.now(), hostedLink: ($("hostedLink").value || "").trim(), sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
     await idbPut("videos", rec);
     $("finalInfo").textContent += " Salva na pasta do evento \"" + ev.name + "\".";
     await renderVideos();
@@ -6168,6 +6222,9 @@ async function listarCams(){
     var devs=(await navigator.mediaDevices.enumerateDevices()).filter(function(d){return d.kind==="videoinput";});
     var salvo=""; try{salvo=localStorage.getItem("mk360CamId")||"";}catch(e){}
     var atual=sel.value;
+    var _assinatura=devs.map(function(d){return d.deviceId;}).join("|");
+    if(sel._mk360Assinatura===_assinatura && sel.options.length) return; /* v32 */
+    sel._mk360Assinatura=_assinatura;
     sel.innerHTML='<option value="">Automática (traseira)</option>';
     devs.forEach(function(d,i){
       var l=(d.label||"").toLowerCase(), nome;
