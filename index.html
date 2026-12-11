@@ -683,7 +683,7 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v46";
+window.MK360_VERSION = "v47";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -1382,6 +1382,7 @@ function fetchTimeout(url, opts, ms){
 }
 var stream = null, rec = null, chunks = [], origBlob = null, origURL = null;
 var finalBlob = null, finalURL = null, recStart = 0, recTimer = null;
+var recDurReal = 0; /* v47: duracao REAL gravada (relogio), p/ conferir a duracao que o arquivo declara */
 var lastSavedVideo = null; /* último vídeo salvo na pasta do evento (para o envio ao servidor) */
 var facing = "environment", fxList = [];
 function hasFx(n){ return fxList.indexOf(n) >= 0; }
@@ -1500,6 +1501,16 @@ function fxSequenceLabel(lista){
   fx.forEach(function(nome, i){ if(i > 0) parts.push("Normal"); parts.push(FX_NOME[nome]); });
   parts.push("Normal");
   return parts.join(" → ");
+}
+function duracaoFonte(v){
+  /* v47: a duracao que o arquivo gravado declara nem sempre e a real
+     (WebM declara Infinity; MP4 de alguns aparelhos declara errado).
+     Se ela fugir mais de 15% do tempo REAL de gravacao (relogio), vale
+     o relogio — senao a linha do tempo mapeia o conteudo no tempo
+     errado e o video salvo sai acelerado ou cortado. */
+  var d = (v && v.duration && isFinite(v.duration)) ? v.duration : 0;
+  if(recDurReal > 0.5 && (!d || Math.abs(d - recDurReal) / recDurReal > 0.15)) return recDurReal;
+  return d || recSeconds || 10;
 }
 function updateFxSeqInfo(){
   try{
@@ -2220,7 +2231,7 @@ function updateClosePreview(){
 }
 /* Esconde a prévia do vídeo cru (vídeo + moldura) sem apagar o blob. */
 var _pvFxTimer = null;
-function pararPreviaFx(){ if(_pvFxTimer){ clearInterval(_pvFxTimer); _pvFxTimer = null; } }
+function pararPreviaFx(){ if(_pvFxTimer){ clearInterval(_pvFxTimer); _pvFxTimer = null; } try{ var _v=$("origVideo"); if(_v) _v.playbackRate = 1; }catch(e){} /* v47 */ }
 /* v44: previa igual ao final, seguindo a linha do tempo dos efeitos
    (normal -> efeito um pouquinho -> normal, sem pause). Trecho pra
    frente toca de verdade na velocidade do trecho; trecho pra tras
@@ -2300,7 +2311,7 @@ function showRawPreview(){
     aoTocar:function(){
       if(bd) bd.textContent = "⏳ Processando o vídeo final… aguarde";
       try{
-        var _fxDur = (v.duration && isFinite(v.duration)) ? v.duration : recSeconds;
+        var _fxDur = duracaoFonte(v); /* v47 */
         iniciarPreviaFx(v, _fxDur); /* sequencia dos efeitos, ja com o video preparado */
       }catch(e){}
       startPreviewMusic();
@@ -2319,6 +2330,7 @@ function startRecording(){
   rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
   rec.onerror = function(){ try{ if(recAutoStop) clearTimeout(recAutoStop); if(recTimer) clearInterval(recTimer); $("btnRec").disabled=false; $("btnStopRec").disabled=true; $("camStatus").textContent="A gravação falhou. Toque para gravar de novo."; }catch(e){} };
   rec.onstop = function(){
+    recDurReal = recStart ? (Date.now() - recStart) / 1000 : 0; /* v47 */
     origBlob = new Blob(chunks, {type: baseMime(mime)});
     chunks = []; /* os pedaços já viraram o origBlob; libera as referências */
     if(origURL) URL.revokeObjectURL(origURL);
@@ -3468,43 +3480,33 @@ async function extractFrames(src, dur, fps){
     frames.push(off.toDataURL("image/jpeg", 0.8));
     setProg(10 + (frames.length/total)*40, "Extraindo quadros " + frames.length + " de " + total + "...");
   }
-  try{ src.pause(); src.currentTime = 0; }catch(e){}
-  await new Promise(function(r){ setTimeout(r, 120); });
-  var proximo = 0, acabou = false;
-  await new Promise(function(resolve){
-    var limite = setTimeout(function(){ acabou = true; resolve(); }, Math.max(15000, dur*2500));
-    function fim(){ if(!acabou){ acabou = true; clearTimeout(limite); resolve(); } }
-    function capturar(){
-      if(acabou) return;
-      var t = src.currentTime || 0;
-      while(proximo < total && t >= proximo/fps - 0.001){
-        guardarQuadro(proximo); /* sincrono: congela ESTE quadro */
-        proximo++;
-      }
-      if(proximo >= total || src.ended){ fim(); return; }
-      agendar();
-    }
-    function agendar(){
-      if(src.requestVideoFrameCallback) src.requestVideoFrameCallback(capturar);
-      else requestAnimationFrame(capturar);
-    }
-    src.onended = function(){ fim(); };
-    var pp = src.play();
-    if(pp && pp.catch) pp.catch(function(){});
-    agendar();
-  });
-  try{ src.pause(); }catch(e){}
-  /* Se a reprodução não entregou quadros suficientes, completa com seek
-     (vídeo anexado à tela + espera o seeked de verdade). */
-  while(frames.length < total){
-    var i = frames.length;
+  /* v47 (evento ao vivo, video salvo ACELERADO): a extracao antiga tocava
+     o video e, quando o aparelho nao acompanhava (toDataURL sincrono +
+     previa tocando junto), preenchia os quadros atrasados com a imagem
+     FUTURA do instante — o conteudo andava na frente do relogio e o
+     arquivo final saia acelerado, mesmo com a linha do tempo certa.
+     Agora: video PAUSADO, busca exata quadro a quadro (quadro i = tempo
+     i/fps da gravacao, nunca futuro). Demora o que demorar; a velocidade
+     normal fica normal, reverso na mesma velocidade. */
+  try{ src.pause(); src.playbackRate = 1; }catch(e){}
+  for(var i = 0; i < total; i++){
+    var alvo = Math.min(Math.max(0, dur - 0.05), i / fps);
     await new Promise(function(r){
-      var feito = false; function fim2(){ if(!feito){ feito = true; r(); } }
-      src.onseeked = fim2; setTimeout(fim2, 900);
-      try{ src.currentTime = Math.min(dur-0.05, i/fps); }catch(e){ fim2(); }
+      var feito = false;
+      function fim2(){ if(!feito){ feito = true; try{ src.onseeked = null; }catch(e){} r(); } }
+      if(Math.abs((src.currentTime || 0) - alvo) < 0.001 && src.readyState >= 2){ fim2(); return; }
+      src.onseeked = function(){
+        /* espera o quadro buscado ser apresentado de verdade (rVFC/rAF) */
+        if(src.requestVideoFrameCallback){ var _t2 = setTimeout(fim2, 250); src.requestVideoFrameCallback(function(){ clearTimeout(_t2); fim2(); }); }
+        else requestAnimationFrame(function(){ requestAnimationFrame(fim2); });
+      };
+      setTimeout(fim2, 900); /* teto: nunca trava; pausado, no pior caso repete o quadro anterior */
+      try{ src.currentTime = alvo; }catch(e){ fim2(); }
     });
     guardarQuadro(i);
+    if(i % 12 === 11) await new Promise(function(r){ setTimeout(r, 0); }); /* respira: tela nao congela */
   }
+  try{ src.pause(); }catch(e){}
   if(pretos > total*0.8) throw new Error("Os quadros do vídeo vieram pretos neste aparelho. Feche e abra o aplicativo e grave de novo.");
   var imgs = frames.map(function(u){ var im = new Image(); im.src = u; return im; });
   await Promise.all(imgs.map(function(im){ return new Promise(function(r){ if(im.complete) r(); else { im.onload=r; im.onerror=r; } }); }));
@@ -3628,7 +3630,7 @@ function showFinal(blob, label){
     /* Exibição leve e fluida no celular; baixar/compartilhar usa finalBlob (total). */
     fv.src = (finalBlobLight && finalBlobLight.size) ? (previewURL=URL.createObjectURL(finalBlobLight)) : finalURL;
     fv.style.display = "block";
-    fv.loop = true; fv.muted = false; fv.playsInline = true; fv.preload = "auto";
+    fv.loop = true; fv.muted = false; fv.playsInline = true; fv.preload = "auto"; fv.playbackRate = 1; /* v47: previa do final sempre 1x */
     /* v39: render terminou com a pessoa fora da previa (upload/render em
        segundo plano): o video final NAO comeca a tocar escondido.
        v44: prepara antes e so toca liso, sem pause no meio. */
@@ -3728,7 +3730,7 @@ async function renderFinalVideo(){
   /* v31: durante o render, camera desligada e previa crua pausada —
      eram 3 videos decodificando ao mesmo tempo (camera+previa+render). */
   try{ if(stream) stopCamera(); }catch(e){}
-  try{ var _ov=$("origVideo"); if(_ov){ _ov.muted = true; _ov.loop = true; try{ _ov.style.filter = "none"; }catch(e2){} tocarLiso(_ov, {podeTocar:function(){ return previewVisivel(); }}); } startPreviewFrame(); }catch(e){} /* v35: previa nao congela mais durante o render (era o "video estranho"); toca muda, sem filtro CSS pesado, moldura estatica por cima. Camera ja desligada acima. */
+  try{ var _ov=$("origVideo"); if(_ov){ _ov.muted = true; _ov.loop = true; try{ _ov.style.filter = "none"; }catch(e2){} try{ _ov.pause(); _ov.playbackRate = 1; }catch(e3){} } startPreviewFrame(); }catch(e){} /* v47: previa crua PAUSADA durante o render — tocando junto ela roubava o decodificador e o render nao acompanhava o relogio (video salvo acelerado). O selo "Processando" avisa; o final assume a tela ao ficar pronto. */
   var sc = $("screen-preview"); if(sc) sc.classList.add("rendering");
   var bp = $("btnProcess"); if(bp){ bp.disabled = true; bp.style.display = "none"; }
   finalBlobLight = null; /* a versão leve é gerada de novo junto com o vídeo final */
@@ -3752,7 +3754,7 @@ async function renderFinalVideo(){
       if(src.readyState >= 3) fim();
     });
     await prepararVideo(src, 6000); /* v44: fonte pronta antes de extrair/tocar, sem engasgo no meio do render */
-    var dur = src.duration && isFinite(src.duration) ? src.duration : (recSeconds || 10); /* v32: WebM duration=Infinity cortava em 5s */
+    var dur = duracaoFonte(src); /* v47: duracao real (relogio) se a do arquivo fugir dela */
     var RW = aparelhoFraco()?540:720, RH = aparelhoFraco()?960:1280;
     var canvas = document.createElement("canvas"); canvas.width = RW; canvas.height = RH;
     var ctx = canvas.getContext("2d");
@@ -3832,7 +3834,11 @@ async function renderFinalVideo(){
              quadro se atrasar de verdade (sem pause na troca). */
           var _info = fxTimelineAt(Math.max(0, (el - introMs) / 1000), dur);
           if(Math.abs(src.playbackRate - Math.abs(_info.rate)) > 0.01){ try{ src.playbackRate = Math.abs(_info.rate); }catch(e){} }
-          if(Math.abs((src.currentTime || 0) - _info.src) > 0.30){ try{ src.currentTime = Math.min(dur - 0.03, Math.max(0, _info.src)); }catch(e){} }
+          /* v47: NUNCA buscar pra frente pra "alcancar" a linha do tempo —
+             era pulo de conteudo que parecia aceleracao. A fonte toca no
+             tempo dela (normal = 1x de verdade); so corrige se estiver
+             ADIANTADA de verdade em relacao ao trecho. */
+          if((src.currentTime || 0) - _info.src > 0.45){ try{ src.currentTime = Math.min(dur - 0.03, Math.max(0, _info.src)); }catch(e){} }
           if(src.paused){ var _pp3 = src.play(); if(_pp3 && _pp3.catch) _pp3.catch(function(){}); }
           drawVideoCover(ctx, src, RW, RH); drawFrame(ctx, RW, RH, el || 0);
         };
