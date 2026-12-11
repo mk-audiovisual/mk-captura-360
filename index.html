@@ -986,7 +986,9 @@ try { main(); } catch(e){ try { liberar(); } catch(e2){} }
 <b>📂 Galeria do evento — link único para o cliente</b>
 <p class="mut">Um só link com todos os vídeos e fotos deste evento que já foram enviados para o servidor. O cliente abre e baixa tudo, sem login.</p>
 <p><a id="evGalleryLink" href="#" target="_blank" style="color:#f0b429;word-break:break-all"></a></p>
-<p><button class="btn sec" id="btnEvCopyGallery">🔗 Copiar link da galeria</button></p>
+<p class="mut" id="evUploadStatus"></p>
+<p><button class="btn sec" id="btnEvCopyGallery">🔗 Copiar link da galeria</button>
+<button class="btn" id="btnEvSendGallery">📲 Enviar link do evento</button></p>
 <div id="evGalleryQR"></div>
 <p class="mut" id="evGalleryNote"></p>
 <p class="mut" id="evOfflineNote" style="display:none"></p>
@@ -3863,8 +3865,8 @@ function sbSetStatus(txt){ var el = $("sbStatus"); if(el) el.textContent = txt; 
    O QR do evento fica pronto sozinho depois que os vídeos sobem. */
 var SB360_QUAL_KEY = "mk360_sb_qualidade"; /* "leve" (padrão) | "maxima" */
 function sbQualidadeEnvio(){
-  try{ var q = localStorage.getItem(SB360_QUAL_KEY); return q === "maxima" ? "maxima" : "leve"; }
-  catch(e){ return "leve"; }
+  try{ var q = localStorage.getItem(SB360_QUAL_KEY); return q === "leve" ? "leve" : "maxima"; }
+  catch(e){ return "maxima"; }
 }
 function sbQualidadeSalvar(q){
   try{ localStorage.setItem(SB360_QUAL_KEY, q === "maxima" ? "maxima" : "leve"); }catch(e){}
@@ -3972,9 +3974,38 @@ async function sbAutoEnviar(v){
 /* ---- Processa a fila: envia um por vez, na ordem. Roda quando a internet
    volta (evento "online") e quando o aplicativo é aberto. ---- */
 var sbFilaProcessando = false;
+/* v22: NENHUM vídeo fica para trás — varre o aparelho e enfileira todo
+   vídeo local ainda sem link no servidor (não só os que entraram na fila
+   na hora de gravar). Roda ao abrir, ao voltar à tela, quando a internet
+   volta e a cada 60 s. Id único + x-upsert: reenviar nunca duplica. */
+async function sbEnfileirarPendentes(){
+  try{
+    var all = await idbAll("videos");
+    var n = 0;
+    all.forEach(function(v){
+      if(v && v.blob && !v.sbLink && !sbFilaTem(v.id)){ sbFilaAdd(v.id); n++; }
+    });
+    return n;
+  }catch(e){ return 0; }
+}
+async function sbContagemEvento(evId){
+  var all = await idbAll("videos");
+  var doEv = all.filter(function(v){ return v.eventId === evId; });
+  var enviados = doEv.filter(function(v){ return !!v.sbLink; }).length;
+  var pendentes = doEv.filter(function(v){ return v.blob && !v.sbLink; }).length;
+  var subindo = doEv.filter(function(v){ return sbEnviandoIds[v.id]; }).length;
+  return {total: doEv.length, enviados: enviados, pendentes: pendentes, subindo: subindo};
+}
+function sbTextoContagem(c){
+  if(!c.total) return "Nenhum vídeo neste evento ainda.";
+  if(c.subindo) return "⏳ Subindo… " + c.enviados + " de " + c.total + " vídeo(s) já no servidor.";
+  if(c.pendentes) return "⏳ " + c.pendentes + " vídeo(s) aguardando subir (" + c.enviados + " de " + c.total + " já enviados). Sobem sozinhos quando a internet voltar — nada se perde.";
+  return "✅ Todos os " + c.total + " vídeo(s) enviados ✓ — pode mandar o link do evento.";
+}
 async function sbProcessarFila(){
   if(sbFilaProcessando) return 0;
-  if(typeof navigator !== "undefined" && navigator.onLine === false) return 0;
+  if(typeof navigator !== "undefined" && navigator.onLine === false){ await sbEnfileirarPendentes(); atualizarIndicadorUpload(); return 0; }
+  await sbEnfileirarPendentes();
   var fila = sbFilaGet();
   if(!fila.length) return 0;
   sbFilaProcessando = true;
@@ -4091,12 +4122,17 @@ async function sbAtualizarGaleriaJson(evId){
 }
 /* ---- Caixa da galeria do evento (tela Galeria): link único + QR prontos
    sozinhos assim que o primeiro vídeo sobe. ---- */
+async function atualizarIndicadorUpload(){
+  var el = $("evUploadStatus"); if(!el || !currentEventId) return;
+  try{ el.textContent = sbTextoContagem(await sbContagemEvento(currentEventId)); }catch(e){}
+}
 async function updateEventGalleryBox(){
   var box = $("evGalleryBox"); if(!box) return;
   if(!currentEventId){ box.style.display = "none"; return; }
   var ev = await idbGet("events", currentEventId); if(!ev){ box.style.display = "none"; return; }
   var ups = await sbEventEnviados(currentEventId);
   box.style.display = "block";
+  atualizarIndicadorUpload();
   if(!ups.length){
     var l0 = $("evGalleryLink"); l0.href = "#"; l0.textContent = "";
     var q0 = $("evGalleryQR"); if(q0) q0.innerHTML = "";
@@ -4691,15 +4727,15 @@ async function sbEnviarVideo(v, btn, opts){
       sbFilaAdd(v.id);
       var f3 = sbFilaGet(), tent = 0;
       for(var ti=0;ti<f3.length;ti++){ if(f3[ti].id === v.id){ f3[ti].tentativas = (f3[ti].tentativas || 0) + 1; tent = f3[ti].tentativas; } }
-      if(tent >= 3){
+      if(false){
         sbFilaRemove(v.id);
-        sbSetStatus("Não consegui enviar este vídeo depois de 3 tentativas. Toque em \"☁ Enviar para o servidor\" para tentar de novo.");
       } else {
         sbFilaSet(f3);
-        sbSetStatus("⏳ Na fila — envia sozinho quando a internet voltar. (" + (e && e.message ? e.message : e) + ")");
+        sbSetStatus("⏳ Na fila (tentativa " + tent + ") — continua tentando sozinho até subir, sem perder o vídeo. (" + (e && e.message ? e.message : e) + ")");
       }
     } else {
-      sbSetStatus("❌ Não consegui enviar: " + (e && e.message ? e.message : e) + " O vídeo continua salvo no aparelho, tente de novo.");
+      sbFilaAdd(v.id);
+      sbSetStatus("❌ Não consegui enviar agora — entrou na fila e sobe sozinho: " + (e && e.message ? e.message : e) + " O vídeo continua salvo no aparelho, tente de novo.");
       alert("Não consegui enviar para o servidor: " + (e && e.message ? e.message : e));
     }
     updateSbBox();
@@ -4799,6 +4835,17 @@ $("btnSbCopyGallery").addEventListener("click", function(){
 });
 $("btnEvCopyGallery").addEventListener("click", function(){
   if(currentEventId) copiarTexto(galeriaUrl(currentEventId));
+});
+$("btnEvSendGallery").addEventListener("click", async function(){
+  if(!currentEventId) return;
+  var c = await sbContagemEvento(currentEventId);
+  if(!c.enviados){ alert("Nenhum vídeo subiu ainda. " + sbTextoContagem(c)); sbProcessarFila(); return; }
+  if(c.pendentes || c.subindo){
+    if(!confirm("⚠️ Ainda faltam " + c.pendentes + " vídeo(s) subir. Se enviar o link agora, o cliente vê só os " + c.enviados + " já enviados. Enviar mesmo assim?")){ sbProcessarFila(); return; }
+  }
+  var ev = await idbGet("events", currentEventId);
+  var txt = "Olá! Aqui estão todos os vídeos do evento " + ((ev && ev.name) || "") + " 🎥\n" + galeriaUrl(currentEventId) + "\nÉ só abrir e baixar. O link fica válido por 5 dias.";
+  window.open("https://wa.me/?text=" + encodeURIComponent(txt), "_blank");
 });
 /* Configuração da qualidade do envio (Configurações > Vídeos no servidor). */
 (function(){
@@ -4947,8 +4994,10 @@ setTimeout(function(){ limparVideosExpirados().catch(function(){}); }, 5000);
    ao abrir o aplicativo, confere a fila também. O aviso de QR offline é
    atualizado junto (online/offline). */
 window.addEventListener("online", function(){ atualizarAvisosOffline(); sbProcessarFila(); try{ enviarExclusoesPendentes(); }catch(e){} try{ processarExclusoesServidor(); }catch(e){} });
-window.addEventListener("offline", function(){ atualizarAvisosOffline(); });
-setTimeout(function(){ atualizarAvisosOffline(); sbProcessarFila().catch(function(){}); try{ enviarExclusoesPendentes(); }catch(e){} try{ processarExclusoesServidor(); }catch(e){} }, 8000);
+window.addEventListener("offline", function(){ atualizarAvisosOffline(); sbEnfileirarPendentes(); });
+document.addEventListener("visibilitychange", function(){ if(!document.hidden){ atualizarAvisosOffline(); sbProcessarFila().catch(function(){}); } });
+setInterval(function(){ sbProcessarFila().catch(function(){}); atualizarIndicadorUpload(); }, 60000);
+setTimeout(function(){ atualizarAvisosOffline(); sbProcessarFila().catch(function(){}); try{ enviarExclusoesPendentes(); }catch(e){} try{ processarExclusoesServidor(); }catch(e){} }, 3000);
 
 
 /* ============ Instalação do Captura 360 ============ */
