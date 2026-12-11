@@ -1344,7 +1344,8 @@ var THEMES = {
   casamento: {top:"#f3e9e4", bottom:"#f3e9e4", grad:"#c9a24b", text:"#5c4633"}
 };
 function fmt(s){ s=Math.floor(s); return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
-function setProg(p, txt){ $("progBar").style.width = Math.max(0, Math.min(100, p)) + "%"; if(txt) $("progText").textContent = txt; }
+var _progLast=0;
+function setProg(p, txt){ var _now=Date.now(); if(p>0 && p<100 && _now-_progLast<200) return; _progLast=_now; $("progBar").style.width = Math.max(0, Math.min(100, p)) + "%"; if(txt) $("progText").textContent = txt; }
 /* Moldura com centro PRETO OPACO (ex.: arte enviada em JPG, sem
    transparência) cobria o vídeo no render final: a arte aparecia e o
    espaço vazio ficava preto, sem a pessoa. Correção: ao usar a moldura,
@@ -1355,7 +1356,7 @@ var _frameProcCache = {src:null, canvas:null};
 function molduraComCentroTransparente(img){
   try{
     if(_frameProcCache.src === img.src && _frameProcCache.canvas) return _frameProcCache.canvas;
-    var W = 540, H = 960;
+    var W = 432, H = 768;
     var c = document.createElement("canvas"); c.width = W; c.height = H;
     var x = c.getContext("2d", {willReadFrequently:true});
     x.drawImage(img, 0, 0, W, H);
@@ -1395,11 +1396,9 @@ function molduraComCentroTransparente(img){
     }catch(e2){ return img; }
   }
 }
-function drawFrame(ctx, W, H, elapsed){
-  if(!$("chkFrame").checked) return;
+function drawFrameStatic(ctx, W, H){
   if(customFrameImg){
     try{ ctx.drawImage(molduraComCentroTransparente(customFrameImg), 0, 0, W, H); }catch(e){}
-    drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280)));
     return;
   }
   var t = THEMES[$("themeSel").value] || THEMES.ouro;
@@ -1423,7 +1422,21 @@ function drawFrame(ctx, W, H, elapsed){
   ctx.font = "700 " + Math.round(38*sc) + "px sans-serif";
   ctx.strokeText(($("bottomText").value||"PLATAFORMA 360").toUpperCase(), W/2, H-bh/2+Math.round(14*sc), W-60*sc);
   ctx.fillText(($("bottomText").value||"PLATAFORMA 360").toUpperCase(), W/2, H-bh/2+Math.round(14*sc), W-60*sc);
-  drawSparkles(ctx, W, H, elapsed || 0, bh);
+}
+/* v31: moldura/tema pre-desenhado UMA vez em canvas cache; por quadro so
+   um drawImage (+ brilhos leves). Antes: gradientes+texto+flood-check a
+   cada quadro do render = travamento. */
+var _frameStaticCache={key:"",canvas:null};
+function drawFrame(ctx, W, H, elapsed){
+  if(!$("chkFrame").checked) return;
+  var key=W+"x"+H+"|"+(customFrameImg?customFrameImg.src:$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
+  if(_frameStaticCache.key!==key || !_frameStaticCache.canvas){
+    var c=document.createElement("canvas"); c.width=W; c.height=H;
+    drawFrameStatic(c.getContext("2d"), W, H);
+    _frameStaticCache={key:key,canvas:c};
+  }
+  ctx.drawImage(_frameStaticCache.canvas, 0, 0);
+  drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280)));
 }
 function drawSparkles(ctx, W, H, elapsed, bh){
   if(!$("chkSparkles") || !$("chkSparkles").checked) return;
@@ -1443,9 +1456,10 @@ function drawSparkles(ctx, W, H, elapsed, bh){
 function drawVideoCover(ctx, video, W, H){
   var vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
   var s = Math.max(W/vw, H/vh), dw = vw*s, dh = vh*s;
-  ctx.filter = filterCSS();
+  var _f=filterCSS();
+  if(_f!=="none") ctx.filter=_f;
   ctx.drawImage(video, (W-dw)/2, (H-dh)/2, dw, dh);
-  ctx.filter = "none";
+  if(_f!=="none") ctx.filter="none";
 }
 function gifPaletteIndex(r,g,b){
   var ri=Math.round(r/51); if(ri>5)ri=5;
@@ -1540,7 +1554,7 @@ async function openCamera(force){
        Agora pede Full HD (1920x1080) e 30 quadros por segundo; o navegador
        entrega o máximo que o celular suporta. O vídeo final continua
        720x1280 (formato da moldura), mas desenhado a partir da fonte Full HD. */
-    var _cid=""; try{_cid=localStorage.getItem('mk360CamId')||'';}catch(e){} var _vc=_cid?{deviceId:{exact:_cid}}:{facingMode:facing}; stream = await navigator.mediaDevices.getUserMedia({video:Object.assign(_vc,{ width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:30,max:30}}), audio:true});
+    var _cid=""; try{_cid=localStorage.getItem('mk360CamId')||'';}catch(e){} var _vc=_cid?{deviceId:{exact:_cid}}:{facingMode:facing}; stream = await navigator.mediaDevices.getUserMedia({video:Object.assign(_vc,{ width:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?960:1280}, height:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?540:720}, frameRate:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?24:30,max:30}}), audio:true});
     var v = $("cam"); v.srcObject = stream; await v.play();
     $("camStatus").textContent = captureMode === "totem" ? "Câmera aberta. Posicione a pessoa na frente do totem." : "Câmera aberta. Posicione o celular na plataforma 360.";
     $("btnRec").disabled = false; $("btnPhoto").disabled = false; $("btnFlip").disabled = false;
@@ -1594,15 +1608,15 @@ function frameOverlayTick(ts){
       cv.style.display = "none";
     }
   }
-  frameOverlayRAF = requestAnimationFrame(frameOverlayTick);
+  frameOverlayRAF = setTimeout(function(){ frameOverlayTick(Date.now()); }, 500);
 }
 function startFrameOverlay(){
   if(frameOverlayRAF) return;
   frameOverlayLast = 0;
-  frameOverlayRAF = requestAnimationFrame(frameOverlayTick);
+  frameOverlayRAF = setTimeout(function(){ frameOverlayTick(Date.now()); }, 50);
 }
 function stopFrameOverlay(){
-  if(frameOverlayRAF){ cancelAnimationFrame(frameOverlayRAF); frameOverlayRAF = null; }
+  if(frameOverlayRAF){ clearTimeout(frameOverlayRAF); frameOverlayRAF = null; }
   var cv = $("frameOverlay"); if(cv) cv.style.display = "none";
 }
 function beep(freq, ms){
@@ -1667,10 +1681,10 @@ function motionTick(){
    (H.264, que o WhatsApp reproduz) quando o navegador suportar; se não
    suportar, cai para WebM VP9. O tipo do arquivo final segue o formato
    gravado (extForBlob), nunca fixo em ".webm". */
-var REC_BITS = 7000000; /* v29 fluido */ /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
+var REC_BITS = aparelhoFraco() ? 3500000 : 5000000; /* v31 fluido */ /* v29 fluido */ /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
    O vídeo CRU (gravação original) NÃO fica guardado: depois de renderizar o
    vídeo final ele é excluído da memória (discardRawVideo) — ver showFinal. */
-var REC_BITS_LIGHT = 2500000; /* v21: exibição/servidor leve e fluida (720x1280, 3 Mbps);
+var REC_BITS_LIGHT = 1800000; /* v21: exibição/servidor leve e fluida (720x1280, 3 Mbps);
    o arquivo do cliente/download/compartilhar continua o final de 12 Mbps. */
 function aparelhoFraco(){ try{ return (navigator.hardwareConcurrency||8)<=4 || (navigator.deviceMemory||8)<=4; }catch(e){ return false; } }
 var previewURL = null; /* URL só de exibição (leve); download usa finalURL (total) */ /* 6 Mbps — versão leve que vai para o servidor (720x1280).
@@ -1737,27 +1751,27 @@ function previewFrameTick(ts){
       /* A moldura é quase estática (só os brilhos piscam): redesenhar no
          máximo 10x por segundo, igual à prévia ao vivo da câmera — não
          pesa no processamento do vídeo final que roda junto. */
-      if(!ts || ts - previewFrameLast >= 100){
-        previewFrameLast = ts || 0;
+      var _pk=(customFrameImg?customFrameImg.src:$("themeSel").value)+"|"+$("topText").value+"|"+$("bottomText").value;
+      if(_pk!==window._pvKey){ window._pvKey=_pk;
         try{
           var fctx = cv.getContext("2d");
           fctx.clearRect(0, 0, 360, 640);
-          drawFrame(fctx, 360, 640, Date.now() % 100000);
+          drawFrame(fctx, 360, 640, 0);
         }catch(e){}
       }
     } else {
       cv.style.display = "none";
     }
   }
-  previewFrameRAF = requestAnimationFrame(previewFrameTick);
+  previewFrameRAF = setTimeout(function(){ previewFrameTick(Date.now()); }, 500);
 }
 function startPreviewFrame(){
   if(previewFrameRAF) return;
-  previewFrameLast = 0;
-  previewFrameRAF = requestAnimationFrame(previewFrameTick);
+  previewFrameLast = 0; window._pvKey=null;
+  previewFrameRAF = setTimeout(function(){ previewFrameTick(Date.now()); }, 50);
 }
 function stopPreviewFrame(){
-  if(previewFrameRAF){ cancelAnimationFrame(previewFrameRAF); previewFrameRAF = null; }
+  if(previewFrameRAF){ clearTimeout(previewFrameRAF); previewFrameRAF = null; }
   var cv = $("previewFrame"); if(cv) cv.style.display = "none";
 }
 /* Ajusta a caixa 9:16 da prévia (#rawPreviewBox) para caber na tela: a maior
@@ -1859,7 +1873,7 @@ function startRecording(){
   resetPreviewState();
   chunks = [];
   var mime = pickMime();
-  var _rb=6000000; try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:_rb} : {videoBitsPerSecond:_rb}); }
+  var _rb=aparelhoFraco()?3000000:4500000; try{ rec = new MediaRecorder(stream, mime ? {mimeType:mime, videoBitsPerSecond:_rb} : {videoBitsPerSecond:_rb}); }
   catch(e){ alert("Este navegador não permite gravar vídeo: " + e.message); return; }
   rec.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
   rec.onstop = function(){
@@ -2852,7 +2866,7 @@ $("btnTV").addEventListener("click", async function(){
 tvAplicarRotacao();
 
 function canvasStreamWithAudio(canvas, srcVideo){
-  var cs = canvas.captureStream(30);
+  var cs = canvas.captureStream(24);
   /* Música (arquivo ou prévia do Spotify ou do iTunes): roteada por AudioContext
      (createMediaElementSource -> MediaStreamDestination) para entrar no
      MediaRecorder do vídeo final; se o navegador não permitir, cai para
@@ -2908,12 +2922,12 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
     }
     mr.ondataavailable = function(e){ if(e.data && e.data.size) outChunks.push(e.data); };
     mr.onstop = function(){ tryResolve(); };
-    mr.start(250);
-    var start = performance.now();
+    mr.start(1000);
+    var start = performance.now(), _lastDraw=-99, _lastProg=0;
     function tick(){
       var el = performance.now() - start;
-      setProg(Math.min(100, el/durationMs*100), "Gerando vídeo final... " + Math.round(el/durationMs*100) + "%");
-      if(onFrame) onFrame(el);
+      if(el-_lastProg>=250){ _lastProg=el; setProg(Math.min(100, el/durationMs*100), "Gerando vídeo final... " + Math.round(el/durationMs*100) + "%"); }
+      if(onFrame && el-_lastDraw>=41){ _lastDraw=el; onFrame(el); }
       if(el < durationMs){ requestAnimationFrame(tick); }
       else { try{ mr.stop(); }catch(e){} try{ if(mrLight) mrLight.stop(); }catch(e){} }
     }
@@ -2930,22 +2944,23 @@ async function extractFrames(src, dur, fps){
      capturados TOCANDO o vídeo, quadro de verdade via
      requestVideoFrameCallback (ou rAF), conferindo pixel do centro. */
   var total = Math.max(5, Math.floor(dur*fps));
-  var off = document.createElement("canvas"); off.width = 720; off.height = 1280;
+  var EW = aparelhoFraco()?540:720, EH = aparelhoFraco()?960:1280;
+  var off = document.createElement("canvas"); off.width = EW; off.height = EH;
   var octx = off.getContext("2d", {willReadFrequently:true});
   var frames = [];
   var pretos = 0;
   function centroPreto(){
     try{
-      var d = octx.getImageData(310, 590, 100, 100).data, soma = 0;
+      var d = octx.getImageData(EW/2-25, EH/2-25, 50, 50).data, soma = 0;
       for(var i = 0; i < d.length; i += 16) soma += d[i] + d[i+1] + d[i+2];
       return soma < 3000;
     }catch(e){ return false; }
   }
   async function guardarQuadro(idx){
-    octx.clearRect(0,0,720,1280); drawVideoCover(octx, src, 720, 1280);
-    if(centroPreto()) pretos++;
-    drawFrame(octx, 720, 1280, idx*1000/fps);
-    var _fb = await new Promise(function(res){ off.toBlob(res, "image/jpeg", 0.8); });
+    drawVideoCover(octx, src, EW, EH);
+    if(idx%5===0 && centroPreto()) pretos+=5;
+    drawFrame(octx, EW, EH, idx*1000/fps);
+    var _fb = await new Promise(function(res){ off.toBlob(res, "image/jpeg", 0.72); });
     frames.push(_fb ? URL.createObjectURL(_fb) : off.toDataURL("image/jpeg", 0.92));
     setProg(10 + (frames.length/total)*40, "Extraindo quadros " + frames.length + " de " + total + "...");
   }
@@ -2994,7 +3009,7 @@ async function extractFrames(src, dur, fps){
 }
 async function makeGIF(src, dur, fxArr, scope){
   var gifDur = Math.min(dur, 3);
-  var fps = 8;
+  var fps = 6;
   var total = Math.max(4, Math.floor(gifDur*fps));
   var off = document.createElement("canvas"); off.width = 360; off.height = 640;
   var octx = off.getContext("2d");
@@ -3007,7 +3022,7 @@ async function makeGIF(src, dur, fxArr, scope){
   }
   frames = buildEffectOrder(frames, fxArr || [], scope || "all");
   setProg(65, "Codificando o GIF... pode demorar alguns segundos.");
-  var bytes = encodeGIF(frames, 360, 640, 13);
+  var bytes = encodeGIF(frames, 360, 640, 17);
   return new Blob([bytes], {type:"image/gif"});
 }
 /* Cartão de abertura/fechamento (estilo LumaBooth "before/after videos"): tela preta
@@ -3243,6 +3258,10 @@ async function renderFinalVideo(){
   if(renderingFinal) return false;
   if(!origBlob){ alert("Grave um vídeo primeiro."); return false; }
   renderingFinal = true;
+  /* v31: durante o render, camera desligada e previa crua pausada —
+     eram 3 videos decodificando ao mesmo tempo (camera+previa+render). */
+  try{ if(stream) stopCamera(); }catch(e){}
+  try{ var _ov=$("origVideo"); if(_ov) _ov.pause(); stopPreviewFrame(); }catch(e){}
   var sc = $("screen-preview"); if(sc) sc.classList.add("rendering");
   var bp = $("btnProcess"); if(bp){ bp.disabled = true; bp.style.display = "none"; }
   finalBlobLight = null; /* a versão leve é gerada de novo junto com o vídeo final */
@@ -3266,7 +3285,8 @@ async function renderFinalVideo(){
       if(src.readyState >= 3) fim();
     });
     var dur = src.duration && isFinite(src.duration) ? src.duration : 5;
-    var canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
+    var RW = aparelhoFraco()?540:720, RH = aparelhoFraco()?960:1280;
+    var canvas = document.createElement("canvas"); canvas.width = RW; canvas.height = RH;
     var ctx = canvas.getContext("2d");
     if(hasFx("gif")){
       finalBlob = await makeGIF(src, dur, fxList, fxScope);
@@ -3294,22 +3314,22 @@ async function renderFinalVideo(){
       var needsFrames = hasFx("reverse") || hasFx("boomerang");
       if(needsFrames){
         setProg(10, "Extraindo os quadros... isso pode demorar um pouco.");
-        var fr = await extractFrames(src, dur, 8);
+        var fr = await extractFrames(src, dur, 6);
         var order = buildEffectOrder(fr.imgs, fxList, fxScope);
         if(introCardOn || outroCardOn){
           var evName = ($("camEventName") ? $("camEventName").textContent : "") || "MK AUDIOVISUAL";
-          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci=0; ci<15; ci++){ order.unshift(introImg); } }
-          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co=0; co<15; co++){ order.push(outroImg); } }
+          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci=0; ci<9; ci++){ order.unshift(introImg); } }
+          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co=0; co<9; co++){ order.push(outroImg); } }
         }
-        var outDur = order.length * 100;
+        var outDur = order.length * 167;
         finalBlob = await recordCanvas(canvas, null, outDur, function(el){
-          var idx = Math.min(order.length-1, Math.floor(el / 100));
+          var idx = Math.min(order.length-1, Math.floor(el / 167));
           var im = order[idx]; if(!im) return;
-          ctx.clearRect(0,0,720,1280); ctx.drawImage(im, 0, 0, 720, 1280);
+          ctx.drawImage(im, 0, 0, RW, RH);
         });
         /* Os JPEGs extraídos já foram gravados: libera as URLs dos blobs. */
         if(fr && fr.frames){ fr.frames.forEach(function(u){ try{ URL.revokeObjectURL(u); }catch(e){} }); }
-        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicOkForRender ? ", com música" : (musicEl ? ", sem música" : "")) + ". Assista antes de compartilhar.");
+        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, "+RW+"x"+RH+", " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicOkForRender ? ", com música" : (musicEl ? ", sem música" : "")) + ". Assista antes de compartilhar.");
       } else {
         /* Caminho ao vivo: slow/rampa por playbackRate (liveRateAt) e os
            cartões de abertura/fechamento desenhados direto no canvas por
@@ -3329,10 +3349,10 @@ async function renderFinalVideo(){
         src.playbackRate = liveRateAt(0, dur); src.currentTime = 0;
         var lastRate = src.playbackRate, videoStarted = false, videoDone = false;
         var draw = function(el){
-          if(el < introMs){ if(introImg){ ctx.clearRect(0,0,720,1280); ctx.drawImage(introImg, 0, 0, 720, 1280); } return; }
+          if(el < introMs){ if(introImg){ ctx.drawImage(introImg, 0, 0, RW, RH); } return; }
           if(el >= introMs + videoMs){
             if(!videoDone){ videoDone = true; try{ src.pause(); }catch(e){} }
-            if(outroImg){ ctx.clearRect(0,0,720,1280); ctx.drawImage(outroImg, 0, 0, 720, 1280); }
+            if(outroImg){ ctx.drawImage(outroImg, 0, 0, RW, RH); }
             return;
           }
           if(!videoStarted){ videoStarted = true; src.play().catch(function(){}); }
@@ -3341,11 +3361,11 @@ async function renderFinalVideo(){
           if(src.readyState < 2) return;
           var r = liveRateAt(src.currentTime || 0, dur);
           if(r !== lastRate){ lastRate = r; try{ src.playbackRate = r; }catch(e){} }
-          ctx.clearRect(0,0,720,1280); drawVideoCover(ctx, src, 720, 1280); drawFrame(ctx, 720, 1280, el || 0);
+          drawVideoCover(ctx, src, RW, RH); drawFrame(ctx, RW, RH, el || 0);
         };
         finalBlob = await recordCanvas(canvas, src, outDur2, draw);
         try{ src.pause(); }catch(e){}
-        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, 720x1280, " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicOkForRender ? ", com música" : (musicEl ? ", sem música" : "")) + ". Assista antes de compartilhar.");
+        showFinal(finalBlob, "Vídeo final pronto: " + (finalBlob.size/1048576).toFixed(1) + " MB, "+RW+"x"+RH+", " + (finalBlob.type === "video/mp4" ? "MP4" : "WebM") + ", " + effectLabel() + (musicOkForRender ? ", com música" : (musicEl ? ", sem música" : "")) + ". Assista antes de compartilhar.");
       }
       if(musicEl){ try{ musicEl.pause(); }catch(e){} }
     }
@@ -3356,6 +3376,7 @@ async function renderFinalVideo(){
        de novo (só é descartado em showFinal, quando o final fica pronto). */
     var sc2 = $("screen-preview"); if(sc2) sc2.classList.remove("rendering");
     var bd2 = $("processingBadge"); if(bd2) bd2.style.display = "none"; /* render falhou: tira o selo, o vídeo cru continua na tela para tentar de novo */
+    try{ var _ov2=$("origVideo"); if(_ov2) _ov2.play().catch(function(){}); startPreviewFrame(); }catch(e5){}
     startPreviewMusic(); /* a música da prévia volta enquanto a pessoa decide tentar de novo */
     var bp2 = $("btnProcess");
     if(bp2){ bp2.disabled = false; bp2.style.display = ""; }
@@ -4162,9 +4183,9 @@ function reencodificarLeve(blob){
     src.onloadedmetadata = function(){
       var dur = src.duration && isFinite(src.duration) ? src.duration : 0;
       if(!dur){ URL.revokeObjectURL(src.src); reject(new Error("Não consegui ler a duração do vídeo.")); return; }
-      var canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
+      var canvas = document.createElement("canvas"); canvas.width = 540; canvas.height = 960;
       var ctx = canvas.getContext("2d");
-      var cs = canvas.captureStream(30);
+      var cs = canvas.captureStream(24);
       try{
         if(src.captureStream){ src.captureStream().getAudioTracks().forEach(function(t){ try{ cs.addTrack(t); }catch(e){} }); }
       }catch(e){}
@@ -4182,7 +4203,7 @@ function reencodificarLeve(blob){
         (function tick(){
           var el = performance.now() - start;
           if(src.paused || src.ended || el >= dur*1000){ try{ mr.stop(); }catch(e){} try{ src.pause(); }catch(e2){} return; }
-          ctx.clearRect(0,0,720,1280); drawVideoCover(ctx, src, 720, 1280);
+          drawVideoCover(ctx, src, 540, 960);
           requestAnimationFrame(tick);
         })();
       }).catch(function(e){ URL.revokeObjectURL(src.src); reject(e); });
