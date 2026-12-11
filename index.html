@@ -1265,7 +1265,7 @@ function molduraComCentroTransparente(img){
     var cx = W>>1, cy = H>>1, ci = (cy*W+cx)*4;
     if(d[ci+3] > 20){ /* centro opaco: abre o espaço vazio */
       var cr = d[ci], cg = d[ci+1], cb = d[ci+2];
-      var visto = new Uint8Array(W*H), pilha = [cy*W+cx];
+      var visto = new Uint8Array(W*H), pilha = [cy*W+cx]; visto[cy*W+cx] = 1;
       function ehFundo(p){
         var i = p*4;
         if(d[i+3] < 20) return true;
@@ -1274,19 +1274,28 @@ function molduraComCentroTransparente(img){
       }
       while(pilha.length){
         var p = pilha.pop();
-        if(visto[p] || !ehFundo(p)) continue;
-        visto[p] = 1; d[p*4+3] = 0;
+        if(!ehFundo(p)) continue;
+        d[p*4+3] = 0;
         var px = p % W, py = (p/W)|0;
-        if(px > 0) pilha.push(p-1);
-        if(px < W-1) pilha.push(p+1);
-        if(py > 0) pilha.push(p-W);
-        if(py < H-1) pilha.push(p+W);
+        if(px > 0 && !visto[p-1]){ visto[p-1]=1; pilha.push(p-1); }
+        if(px < W-1 && !visto[p+1]){ visto[p+1]=1; pilha.push(p+1); }
+        if(py > 0 && !visto[p-W]){ visto[p-W]=1; pilha.push(p-W); }
+        if(py < H-1 && !visto[p+W]){ visto[p+W]=1; pilha.push(p+W); }
       }
       x.putImageData(id, 0, 0);
     }
     _frameProcCache = {src: img.src, canvas: c};
     return c;
-  }catch(e){ return img; }
+  }catch(e){
+    /* NUNCA devolver a arte opaca: ela tampa a câmera/vídeo e o centro
+       fica preto. Se o processamento falhar, abre o centro na marra. */
+    try{
+      var c2 = document.createElement("canvas"); c2.width = 720; c2.height = 1280;
+      var x2 = c2.getContext("2d"); x2.drawImage(img, 0, 0, 720, 1280);
+      x2.clearRect(90, 320, 540, 800);
+      return c2;
+    }catch(e2){ return img; }
+  }
 }
 function drawFrame(ctx, W, H, elapsed){
   if(!$("chkFrame").checked) return;
@@ -2813,26 +2822,73 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
   });
 }
 async function extractFrames(src, dur, fps){
+  /* CORREÇÃO v27 (vídeo preto no centro): o vídeo de origem ficava FORA
+     da tela (elemento solto) e os quadros eram pegos só com seek. Em
+     celular Android isso devolve quadro PRETO no drawImage (o decodificador
+     não entrega a imagem de vídeo fora da tela/pausado) — a moldura saía,
+     o centro ficava preto, comprovado no vídeo real do servidor.
+     Agora: o src fica anexado à tela (renderFinalVideo) e os quadros são
+     capturados TOCANDO o vídeo, quadro de verdade via
+     requestVideoFrameCallback (ou rAF), conferindo pixel do centro. */
   var total = Math.max(5, Math.floor(dur*fps));
   var off = document.createElement("canvas"); off.width = 720; off.height = 1280;
-  var octx = off.getContext("2d");
+  var octx = off.getContext("2d", {willReadFrequently:true});
   var frames = [];
-  for(var i=0;i<total;i++){
-    src.currentTime = Math.min(dur-0.05, i/fps);
-    /* O seek num vídeo local é rápido (10–50 ms): o teto de 120 ms só
-       segura o caso raro em que o onseeked não dispara — antes era 300 ms
-       por quadro (Rodada 6: no pior caso, 300 quadros iam de 90 s para 36 s). */
-    await new Promise(function(r){ src.onseeked = r; setTimeout(r, 120); });
-    octx.clearRect(0,0,720,1280); drawVideoCover(octx, src, 720, 1280); drawFrame(octx, 720, 1280, i*1000/fps);
-    /* toBlob é assíncrono (o JPEG é codificado fora da thread principal) e
-       evita o base64 do toDataURL (~37% maior); a URL do blob alimenta o
-       <img> do mesmo jeito. As URLs são revogadas depois da gravação.
-       Qualidade 0.85 nos quadros intermediários (antes 0.92): eles são
-       re-codificados no vídeo final mesmo, e o JPEG sai mais rápido. */
+  var pretos = 0;
+  function centroPreto(){
+    try{
+      var d = octx.getImageData(310, 590, 100, 100).data, soma = 0;
+      for(var i = 0; i < d.length; i += 16) soma += d[i] + d[i+1] + d[i+2];
+      return soma < 3000;
+    }catch(e){ return false; }
+  }
+  async function guardarQuadro(idx){
+    octx.clearRect(0,0,720,1280); drawVideoCover(octx, src, 720, 1280);
+    if(centroPreto()) pretos++;
+    drawFrame(octx, 720, 1280, idx*1000/fps);
     var _fb = await new Promise(function(res){ off.toBlob(res, "image/jpeg", 0.85); });
     frames.push(_fb ? URL.createObjectURL(_fb) : off.toDataURL("image/jpeg", 0.92));
-    setProg(10 + (i/total)*40, "Extraindo quadros " + (i+1) + " de " + total + "...");
+    setProg(10 + (frames.length/total)*40, "Extraindo quadros " + frames.length + " de " + total + "...");
   }
+  try{ src.pause(); src.currentTime = 0; }catch(e){}
+  await new Promise(function(r){ setTimeout(r, 120); });
+  var proximo = 0, acabou = false;
+  await new Promise(function(resolve){
+    var limite = setTimeout(function(){ acabou = true; resolve(); }, Math.max(15000, dur*2500));
+    function fim(){ if(!acabou){ acabou = true; clearTimeout(limite); resolve(); } }
+    var fila = Promise.resolve();
+    function capturar(){
+      if(acabou) return;
+      var t = src.currentTime || 0;
+      while(proximo < total && t >= proximo/fps - 0.001){
+        (function(idx){ fila = fila.then(function(){ return guardarQuadro(idx); }); })(proximo);
+        proximo++;
+      }
+      if(proximo >= total || src.ended){ fila.then(fim); return; }
+      agendar();
+    }
+    function agendar(){
+      if(src.requestVideoFrameCallback) src.requestVideoFrameCallback(capturar);
+      else requestAnimationFrame(capturar);
+    }
+    src.onended = function(){ fila.then(fim); };
+    var pp = src.play();
+    if(pp && pp.catch) pp.catch(function(){});
+    agendar();
+  });
+  try{ src.pause(); }catch(e){}
+  /* Se a reprodução não entregou quadros suficientes, completa com seek
+     (vídeo anexado à tela + espera o seeked de verdade). */
+  while(frames.length < total){
+    var i = frames.length;
+    await new Promise(function(r){
+      var feito = false; function fim2(){ if(!feito){ feito = true; r(); } }
+      src.onseeked = fim2; setTimeout(fim2, 900);
+      try{ src.currentTime = Math.min(dur-0.05, i/fps); }catch(e){ fim2(); }
+    });
+    await guardarQuadro(i);
+  }
+  if(pretos > total*0.8) throw new Error("Os quadros do vídeo vieram pretos neste aparelho. Feche e abra o aplicativo e grave de novo.");
   var imgs = frames.map(function(u){ var im = new Image(); im.src = u; return im; });
   await Promise.all(imgs.map(function(im){ return new Promise(function(r){ if(im.complete) r(); else { im.onload=r; im.onerror=r; } }); }));
   return {frames: frames, imgs: imgs};
@@ -2845,8 +2901,7 @@ async function makeGIF(src, dur, fxArr, scope){
   var octx = off.getContext("2d");
   var frames = [];
   for(var i=0;i<total;i++){
-    src.currentTime = Math.min(dur-0.05, i/fps);
-    await new Promise(function(r){ src.onseeked = r; setTimeout(r, 120); }); /* Rodada 6: teto de seek 300->120ms (o onseeked resolve antes; o teto é só o limite de segurança) */
+    await new Promise(function(r){ var f=false; function fim(){ if(!f){f=true;r();} } src.onseeked = fim; setTimeout(fim, 900); try{ src.currentTime = Math.min(dur-0.05, i/fps); }catch(e){ fim(); } });
     octx.clearRect(0,0,360,640); drawVideoCover(octx, src, 360, 640); drawFrame(octx, 360, 640, i*1000/fps);
     frames.push(octx.getImageData(0,0,360,640));
     setProg(10 + (i/total)*50, "Montando o GIF " + (i+1) + " de " + total + "...");
@@ -3084,6 +3139,7 @@ function liveOutDur(dur){
   return total*1000;
 }
 var renderingFinal = false;
+var renderSrcEl = null;
 async function renderFinalVideo(){
   if(renderingFinal) return false;
   if(!origBlob){ alert("Grave um vídeo primeiro."); return false; }
@@ -3095,6 +3151,12 @@ async function renderFinalVideo(){
   try{
     var src = document.createElement("video");
     src.src = origURL; src.muted = true; src.playsInline = true; src.preload = "auto";
+    /* v27: vídeo de origem ANEXADO à tela (quase invisível). Fora da tela,
+       o Android entrega quadro preto no drawImage — era o vídeo preto no
+       centro da moldura. Sai da tela no fim do render (finally abaixo). */
+    src.style.cssText = "position:fixed;left:0;top:0;width:180px;height:320px;opacity:0.01;pointer-events:none;z-index:-1";
+    document.body.appendChild(src);
+    renderSrcEl = src;
     await new Promise(function(res, rej){ src.onloadedmetadata = res; src.onerror = rej; });
     /* Espera o primeiro quadro de verdade (canplay + seek p/ 0): sem isso
        o render podia desenhar vídeo vazio/preto atrás da moldura. */
@@ -3200,9 +3262,11 @@ async function renderFinalVideo(){
     if(bp2){ bp2.disabled = false; bp2.style.display = ""; }
     alert("Não consegui renderizar o vídeo final automaticamente: " + (e && e.message ? e.message : e) + " Toque em “Gerar vídeo final” para tentar de novo.");
     setProg(0, "Erro ao gerar. Toque em “Gerar vídeo final” para tentar de novo.");
+    if(renderSrcEl){ try{ renderSrcEl.pause(); renderSrcEl.remove(); }catch(e3){} renderSrcEl = null; }
     renderingFinal = false;
     return false;
   }
+  if(renderSrcEl){ try{ renderSrcEl.pause(); renderSrcEl.remove(); }catch(e4){} renderSrcEl = null; }
   renderingFinal = false;
   return true;
 }
