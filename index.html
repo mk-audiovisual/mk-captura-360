@@ -43,7 +43,7 @@
         /* Ignora erro do proprio reporter, para nao entrar em laco. */
         if (detalhe.indexOf("mkReportarErro") !== -1 || mensagem.indexOf("erros_mk") !== -1) return;
         /* Ruido de rede/SW nao e defeito do aplicativo (erros 4,5,7 da Central). */
-        if (/Failed to fetch|Load failed|NetworkError|AbortError|ServiceWorker|sw\.js load failed|Failed to update a ServiceWorker/i.test(mensagem)) return;
+        if (/Failed to fetch|Load failed|NetworkError|AbortError|The operation was aborted|ServiceWorker|sw\.js load failed|Failed to update a ServiceWorker/i.test(mensagem)) return;
         var agora = Date.now();
         var chave = "m:" + mensagem;
         if (ultimos[chave] && agora - ultimos[chave] < 60000) return;
@@ -2359,6 +2359,7 @@ function showRawPreview(){
 }
 function startRecording(){
   if(!stream){ alert("Abra a câmera primeiro."); return; }
+  try{ if(rec && rec.state !== "inactive") return; }catch(e){} /* v54: toque duplicado nao pode estourar InvalidStateError */
   resetPreviewState();
   chunks = [];
   var mime = pickMime();
@@ -2388,7 +2389,7 @@ function startRecording(){
        renderizando por baixo — antes eram 2,2 s parados esperando. */
     showThanks(); showScreen("screen-preview"); startAutoRender();
   };
-  rec.start(250);
+  try{ rec.start(250); }catch(e){ try{ $("camStatus").textContent="A gravação falhou. Toque para gravar de novo."; }catch(e2){} $("btnRec").disabled=false; $("btnStopRec").disabled=true; return; }
   var _rb = $("recBar"); if(_rb) _rb.classList.add("recording");
   recStart = Date.now();
   recTimer = setInterval(function(){ $("recTime").textContent = fmt((Date.now()-recStart)/1000) + " / " + fmt(recSeconds); }, 500);
@@ -2408,7 +2409,7 @@ function startAutoRender(){
 }
 function stopRecording(){
   if(recAutoStop){ clearTimeout(recAutoStop); recAutoStop = null; }
-  if(rec && rec.state !== "inactive"){ rec.stop(); }
+  try{ if(rec && rec.state !== "inactive"){ rec.stop(); } }catch(e){}
   if(recTimer) clearInterval(recTimer);
   $("recTime").textContent = "00:00";
 }
