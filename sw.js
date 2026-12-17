@@ -4,7 +4,7 @@
    cache do index.html (cada página guarda na sua chave) e o activate só
    apaga caches do próprio 360, sem derrubar o offline dos outros sistemas
    da mesma origem. Assets (ícones, qrcode) cache-first. */
-var CACHE = "mk-captura-360-v64";
+var CACHE = "mk-captura-360-v65";
 var FILES = ["./","index.html","mk-face-auth.js","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","./galeria.html","tutorial-mk360.mp4"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
