@@ -1,10 +1,10 @@
-/* MK Captura 360 — Service Worker v58
+/* MK Captura 360 — Service Worker v59
    Rede-primeiro nas páginas (aparelho instalado sempre pega a versão nova,
    cache só como reserva offline). v33: galeria.html NÃO envenena mais o
    cache do index.html (cada página guarda na sua chave) e o activate só
    apaga caches do próprio 360, sem derrubar o offline dos outros sistemas
    da mesma origem. Assets (ícones, qrcode) cache-first. */
-var CACHE = "mk-captura-360-v58";
+var CACHE = "mk-captura-360-v59";
 var FILES = ["./","index.html","mk-face-auth.js","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","./galeria.html","tutorial-mk360.mp4"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
