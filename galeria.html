@@ -117,8 +117,14 @@ function render(filtro){
   var list = $("list");
   var f = (filtro || "").trim().toLowerCase();
   var vis = todos.filter(function(v){ return !f || (v.nome || "").toLowerCase().indexOf(f) !== -1 || (v.convidado || "").toLowerCase().indexOf(f) !== -1; });
+  var htmlSub = "";
+  if(subindo.length){ /* v76: cliente ve o video subindo com porcentagem, nao galeria vazia */
+    htmlSub = '<div class="grid">' + subindo.map(function(sv){
+      return '<div class="card"><p class="nm">⏳ ' + esc(sv.nome) + '</p><p class="meta">Subindo para o servidor… ' + sv.pct + '% — aguarde nesta tela, ele aparece sozinho aqui.</p><div style="height:10px;background:#333;border-radius:6px;overflow:hidden"><div style="height:100%;width:' + sv.pct + '%;background:linear-gradient(90deg,#d4af37,#2ecc71)"></div></div></div>';
+    }).join("") + '</div>';
+  }
   if(!todos.length){
-    list.innerHTML = '<div class="center"><p>Nenhum vídeo neste evento ainda.</p><p class="mut">Os vídeos aparecem aqui sozinhos assim que subirem para o servidor — esta página atualiza sozinha a cada 3 segundos, sem precisar recarregar.</p></div>';
+    list.innerHTML = htmlSub || '<div class="center"><p>Nenhum vídeo neste evento ainda.</p><p class="mut">Os vídeos aparecem aqui sozinhos assim que subirem para o servidor — esta página atualiza sozinha a cada 3 segundos, sem precisar recarregar.</p></div>';
     return;
   }
   if(!vis.length){
@@ -126,7 +132,7 @@ function render(filtro){
     return;
   }
   visiveis = vis;
-  var html = '<div class="grid">';
+  var html = htmlSub + '<div class="grid">'; /* v76 */
   vis.forEach(function(v){
     var isFoto = (v.tipo || "").indexOf("image/") === 0 || /\.jpe?g$|\.png$/i.test(v.nome || "");
     var midia = isFoto
@@ -196,12 +202,31 @@ function lerGaleriaJson(){
       return {nome: nome, cliente: (j && j.cliente) || "", data: (j && j.data) || "", videos: out};
     });
 }
+var subindo = []; /* v76: videos ainda subindo (_progresso/<evento>/*.json) */
+function listarSubindo(){
+  return fetch(SB_URL + "/storage/v1/object/list/" + BUCKET, {
+    method: "POST",
+    headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"},
+    body: JSON.stringify({prefix: "_progresso/" + evento + "/", limit: 50, offset: 0})
+  }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+  .then(function(files){
+    var nomes = (files || []).filter(function(f){ return f && f.name && /\.json$/.test(f.name); }).map(function(f){ return f.name; });
+    return Promise.all(nomes.map(function(n){
+      return fetch(publicUrl("_progresso/" + evento + "/" + n), {cache: "no-store"})
+        .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
+    }));
+  }).then(function(lista){
+    return (lista || []).filter(function(j){ return j && j.nome && j.estado !== "pronto" && (Date.now() - (j.atualizadoEm || 0) < 3600000); })
+      .map(function(j){ return {nome: j.nome, pct: Math.max(0, Math.min(100, j.pct || 0)), estado: j.estado || "subindo"}; });
+  }).catch(function(){ return []; });
+}
 function buscarDados(){
   /* A listagem da API é a fonte principal; o galeria.json é a reserva e é
      ele que traz o nome do evento para o título. */
   var pApi = listarPorAPI().catch(function(){ return null; });
   var pJson = lerGaleriaJson().catch(function(){ return null; });
-  return Promise.all([pApi, pJson]);
+  var pSub = listarSubindo();
+  return Promise.all([pApi, pJson, pSub]);
 }
 function chaveLista(lista){
   return (lista || []).map(function(v){ return (v.caminho || "") + "|" + (v.tamanho || 0) + "|" + (v.criadoEm || ""); }).sort().join(";");
@@ -212,6 +237,7 @@ var listaChave = "";
    é redesenhada quando muda — e nunca no meio de um vídeo tocando. */
 function aplicarResultado(res){
   var porApi = res[0], porJson = res[1];
+  subindo = (res[2] || []).filter(function(sv){ return !((porApi || []).some(function(v){ return v.nome === sv.nome; })); }); /* v76 */
   if(porApi && porApi.length){
     todos = porApi;
     /* Nome do evento, quando o JSON existir: */
@@ -232,11 +258,11 @@ function aplicarResultado(res){
   var meta = [];
   if(porJson && porJson.cliente) meta.push("Cliente: " + porJson.cliente);
   if(porJson && porJson.data) meta.push("Data: " + porJson.data.split("-").reverse().join("/"));
-  meta.push(todos.length ? todos.length + (todos.length === 1 ? " vídeo" : " vídeos") : "Nenhum vídeo enviado ainda");
+  meta.push(todos.length ? todos.length + (todos.length === 1 ? " vídeo" : " vídeos") : (subindo.length ? subindo.length + " vídeo(s) subindo…" : "Nenhum vídeo enviado ainda")); /* v76 */
   $("evMeta").textContent = meta.join("  •  ");
   mostrarBanner();
   $("btnSlide").style.display = todos.length ? "" : "none";
-  var novaChave = chaveLista(todos);
+  var novaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome + sv.pct; }).join(","); /* v76 */
   var mudou = novaChave !== listaChave;
   return mudou; /* a chave só avança quando a grade é redesenhada (ver main/atualizarGaleria) */
 }
@@ -258,7 +284,7 @@ function atualizarGaleria(){
     var mudou = aplicarResultado(res);
     if(mudou && !algumVideoTocando() && !$("viewer").classList.contains("open") && !slideshowOn){
       render($("search").value);
-      listaChave = chaveLista(todos);
+      listaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome + sv.pct; }).join(","); /* v76 */
     }
     var ln = $("liveNote");
     if(ln){ ln.style.display = ""; ln.textContent = "🔄 Ao vivo — atualiza sozinha a cada 3 segundos • última atualização " + new Date().toLocaleTimeString("pt-BR"); }
@@ -383,7 +409,7 @@ function main(){
     $("search").style.display = "";
     $("liveNote").style.display = "";
     render("");
-    listaChave = chaveLista(todos);
+    listaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome + sv.pct; }).join(","); /* v76 */
     /* Atualização automática a cada 3 segundos + ao voltar para a aba. */
     setInterval(atualizarGaleria, 3000);
     document.addEventListener("visibilitychange", function(){ if(!document.hidden) atualizarGaleria(); });
