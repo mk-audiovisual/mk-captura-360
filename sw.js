@@ -1,8 +1,8 @@
-/* MK Captura 360 — Service Worker v66
+/* MK Captura 360 — Service Worker v67
    Rede-primeiro nas páginas, cache só reserva offline. Assets
    stale-while-revalidate. Range (vídeo) nunca passa pelo cache. */
-var CACHE = "mk-captura-360-v66";
-var FILES = ["./","index.html","mk-face-auth.js","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","./galeria.html","tutorial-mk360.mp4"];
+var CACHE = "mk-captura-360-v67";
+var FILES = ["./","index.html","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","./galeria.html","tutorial-mk360.mp4"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
     return Promise.all(FILES.map(function(f){ return c.add(f).catch(function(){}); }));
@@ -17,7 +17,7 @@ self.addEventListener("fetch", function(e){
   if(e.request.method !== "GET") return;
   var url = new URL(e.request.url);
   if(url.origin !== self.location.origin) return;
-  if(e.request.headers.get("range")) return; /* v66: streaming/range direto */
+  if(e.request.headers.get("range")) return; /* v67: streaming/range direto */
   var ehGaleria = /\/galeria\.html$/.test(url.pathname);
   var ehPagina = e.request.mode === "navigate" || /(\/|\/index\.html|\/galeria\.html)$/.test(url.pathname);
   if(ehPagina){
@@ -39,6 +39,6 @@ self.addEventListener("fetch", function(e){
       }
       return resp;
     }).catch(function(){ return cached; });
-    return cached || rede; /* v66: abre na hora, atualiza por trás */
+    return cached || rede; /* v67: abre na hora, atualiza por trás */
   }));
 });
