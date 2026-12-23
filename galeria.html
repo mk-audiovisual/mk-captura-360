@@ -232,6 +232,9 @@ function chaveLista(lista){
   return (lista || []).map(function(v){ return (v.caminho || "") + "|" + (v.tamanho || 0) + "|" + (v.criadoEm || ""); }).sort().join(";");
 }
 var listaChave = "";
+var _v96FilaTV = []; /* v96: videos novos entram como proximos do loop da TV */
+var _v96ListaInicial = true;
+var _v96TodosAntes = [];
 /* Aplica o resultado da busca e diz se a lista MUDOU (vídeo novo ou
    removido). O título, o contador e o banner atualizam sempre; a grade só
    é redesenhada quando muda — e nunca no meio de um vídeo tocando. */
@@ -262,6 +265,18 @@ function aplicarResultado(res){
   $("evMeta").textContent = meta.join("  •  ");
   mostrarBanner();
   $("btnSlide").style.display = todos.length ? "" : "none";
+  /* v96: no Modo TV, video que acabou de subir no servidor entra na fila
+     pra ser o proximo do loop (sem interromper o atual); depois o loop
+     segue passando TODOS os videos carregados, em sequencia. */
+  if(params.get("tv") === "1" && slideshowOn && !_v96ListaInicial){
+    var _antes = {};
+    (_v96TodosAntes || []).forEach(function(v){ _antes[v.caminho] = 1; });
+    todos.forEach(function(v){
+      if(v.caminho && !_antes[v.caminho] && _v96FilaTV.indexOf(v.caminho) < 0) _v96FilaTV.push(v.caminho);
+    });
+  }
+  _v96TodosAntes = todos.slice();
+  _v96ListaInicial = false;
   var novaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome; }).join(","); /* v94: pct nao redesenha a grade (rolagem nao pula); barra atualiza no lugar */
   var mudou = novaChave !== listaChave;
   return mudou; /* a chave só avança quando a grade é redesenhada (ver main/atualizarGaleria) */
@@ -335,6 +350,13 @@ function fecharViewer(){
 }
 function slideMostrar(i){
   if(!slideshowOn) return;
+  /* v96: se subiu video novo, ele e o proximo; senao segue a sequencia */
+  if(params.get("tv") === "1" && _v96FilaTV.length && todos.length){
+    var _cam = _v96FilaTV.shift();
+    var _pos = -1;
+    for(var _k=0;_k<todos.length;_k++){ if(todos[_k].caminho === _cam){ _pos = _k; break; } }
+    if(_pos >= 0) i = _pos;
+  }
   var lista = (new URLSearchParams(location.search).get("tv")==="1" && todos.length) ? todos : (visiveis.length ? visiveis : todos); /* v95: na TV o loop usa a lista fresca, video novo entra sozinho */
   if(!lista.length){ slideshowParar(); return; }
   slideIdx = ((i % lista.length) + lista.length) % lista.length;
@@ -537,6 +559,81 @@ function build(){
   /* Rotacao vale em cada video/foto que entra no loop */
   setInterval(aplicarRot,800);
   aplicarRot();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
+})();
+</script>
+
+<!-- v96: QR Code da galeria na tela da TV (segunda tela) — pequeno, canto
+     inferior direito, branco de alto contraste, legenda curta. Gerado uma
+     vez (sem piscar entre videos); aponta pra galeria do evento, onde a
+     pessoa baixa o video dela. -->
+<style>
+#v96TVQRG{position:fixed;right:18px;bottom:104px;z-index:75;background:#fff;color:#111;border-radius:16px;padding:12px 12px 8px;text-align:center;box-shadow:0 6px 28px rgba(0,0,0,.65);pointer-events:none;display:none}
+#v96TVQRG.on{display:block}
+#v96TVQRG .qrbox{width:min(24vmin,240px);height:min(24vmin,240px);min-width:150px;min-height:150px;margin:0 auto}
+#v96TVQRG .qrbox img,#v96TVQRG .qrbox canvas,#v96TVQRG .qrbox table{width:100%!important;height:100%!important}
+#v96TVQRG p{margin:8px 0 2px;font-weight:800;font-size:clamp(14px,2.2vmin,22px);line-height:1.25}
+</style>
+<script>
+(function(){
+"use strict";
+var params=new URLSearchParams(location.search);
+if(params.get("tv")!=="1")return;
+function $(id){return document.getElementById(id);}
+var gerado=false;
+function urlGaleria(){
+  var p=new URLSearchParams();
+  p.set("evento",params.get("evento")||"");
+  if(params.get("festa"))p.set("festa",params.get("festa"));
+  if(params.get("cor"))p.set("cor",params.get("cor"));
+  p.set("mk","1");
+  return location.origin+location.pathname+"?"+p.toString();
+}
+function desenhar(){
+  if(gerado||!window.QRCode)return;
+  var box=$("v96TVQRBoxG"); if(!box)return;
+  box.innerHTML="";
+  new QRCode(box,{text:urlGaleria(),width:480,height:480,correctLevel:QRCode.CorrectLevel.M});
+  gerado=true;
+}
+function carregarQR(){
+  if(window.QRCode){desenhar();return;}
+  var s=document.createElement("script");
+  s.src="qrcode.min.js";
+  s.onload=desenhar;
+  s.onerror=function(){
+    var s2=document.createElement("script");
+    s2.crossOrigin="anonymous";
+    s2.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+    s2.onload=desenhar;
+    document.head.appendChild(s2);
+  };
+  document.head.appendChild(s);
+}
+function build(){
+  if($("v96TVQRG"))return;
+  var card=document.createElement("div"); card.id="v96TVQRG";
+  card.innerHTML='<div class="qrbox" id="v96TVQRBoxG"></div><p>📱 Escaneie e baixe seu vídeo</p>';
+  document.body.appendChild(card);
+  carregarQR();
+  /* QR so com o video reproduzindo (visualizador aberto); some ao parar.
+     Acompanha a rotacao da tela pra ficar em pe pra quem escaneia. */
+  setInterval(function(){
+    var viewer=$("viewer");
+    var aberto=viewer&&viewer.classList.contains("open");
+    card.classList.toggle("on",!!aberto);
+    var rot=0;
+    try{rot=parseInt(localStorage.getItem("mk360_tv_rot"),10)||0;}catch(e){}
+    var pr=parseInt(params.get("rot"),10);
+    if([0,90,180,270].indexOf(pr)>=0 && !card._rotMexeu) rot=pr;
+    card.style.transform="rotate("+rot+"deg)";
+  },600);
+  [0,90,180,270].forEach(function(d){
+    document.addEventListener("click",function(e){
+      if(e.target&&e.target.id==="v95GRot"+d){card._rotMexeu=true;}
+    });
+  });
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
 })();
