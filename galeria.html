@@ -639,5 +639,207 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 
+<!-- v97: Modo TV/apresentacao na galeria — QR SEMPRE visivel + modelos.
+     Correcao do teste dele (23/12 00:38): o QR/modelos da v95/v96 so
+     existiam com tv=1 no link; na APRESENTACAO automatica da galeria
+     (sem tv=1) nao aparecia QR nenhum nem opcao de modelo. E "mosaico"
+     era so a borda da faixa. Agora QR + seletor aparecem na apresentacao
+     E no Modo TV, e mosaico/grade mostram varios videos tocando. -->
+<style>
+#v96TVQRG{display:none!important}
+#v97TVQRG{position:fixed;right:14px;bottom:118px;z-index:95;background:#fff;color:#111;border-radius:16px;padding:12px 12px 8px;text-align:center;box-shadow:0 6px 28px rgba(0,0,0,.7);pointer-events:none;display:none;max-width:270px}
+#v97TVQRG.on{display:block}
+#v97TVQRG .qrbox{width:min(24vmin,240px);height:min(24vmin,240px);min-width:150px;min-height:150px;margin:0 auto}
+#v97TVQRG .qrbox img,#v97TVQRG .qrbox canvas,#v97TVQRG .qrbox table{width:100%!important;height:100%!important}
+#v97TVQRG p{margin:8px 0 2px;font-weight:800;font-size:clamp(14px,2.2vmin,22px);line-height:1.25}
+#v97TVQRG .aviso{font-size:14px;font-weight:700;line-height:1.4;max-width:220px}
+#v97ModelBarG{position:fixed;left:50%;transform:translateX(-50%);top:10px;z-index:96;display:none;gap:6px;flex-wrap:wrap;justify-content:center;background:rgba(0,0,0,.72);border:1px solid #d4af37;border-radius:14px;padding:8px;max-width:96vw}
+#v97ModelBarG.on{display:flex}
+#v97ModelBarG b{color:#f0b429;align-self:center;font-size:14px}
+#v97ModelBarG button{background:#222;color:#fff;border:1px solid #d4af37;border-radius:10px;padding:9px 12px;font-weight:700;cursor:pointer;font-size:14px}
+#v97ModelBarG button.on{background:#f0b429;color:#111}
+#v97GridG{position:fixed;inset:0;z-index:60;background:#000;display:none;padding:64px 10px 110px;gap:8px}
+#v97GridG.on{display:grid}
+#v97GridG.mosaico{grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr}
+#v97GridG.grade{grid-template-columns:2fr 1fr;grid-template-rows:1fr 1fr 1fr}
+#v97GridG.grade .cel:first-child{grid-row:1/4}
+#v97GridG .cel{position:relative;overflow:hidden;border-radius:12px;background:#111;border:2px solid #d4af37;min-height:0}
+#v97GridG .cel video,#v97GridG .cel img{width:100%;height:100%;object-fit:cover;display:block;background:#000}
+#v97GridG .cel span{position:absolute;left:8px;bottom:6px;color:#f0b429;font-weight:800;text-shadow:0 1px 6px #000;font-size:13px}
+</style>
+<script>
+(function(){
+"use strict";
+var params=new URLSearchParams(location.search);
+function $(id){return document.getElementById(id);}
+var MODELOS=[["destaque","⭐ Destaque"],["mosaico","🧩 Mosaico"],["grade","🖼 Grade + destaque"],["neon","💠 Neon"],["limpo","✨ Limpo"]];
+function modeloInicial(){
+  var m=params.get("modelo")||"";
+  if(!MODELOS.some(function(x){return x[0]===m;})){try{m=localStorage.getItem("mk360_tv_modelo")||"";}catch(e){m="";}}
+  return MODELOS.some(function(x){return x[0]===m;})?m:"destaque";
+}
+var modelo=modeloInicial();
+function ehTV(){return params.get("tv")==="1";}
+function apresentando(){
+  var b=$("btnSlide");
+  return !!(b&&/Parar/.test(b.textContent||""));
+}
+function ativo(){
+  var viewer=$("viewer");
+  var aberto=viewer&&viewer.classList.contains("open");
+  return ehTV()||apresentando()||!!aberto;
+}
+function rotAtual(){
+  var r=0; try{r=parseInt(localStorage.getItem("mk360_tv_rot"),10)||0;}catch(e){}
+  var pr=parseInt(params.get("rot"),10);
+  if([0,90,180,270].indexOf(pr)>=0&&!window.__v97RotMexeu)r=pr;
+  return r;
+}
+function urlGaleria(){
+  var p=new URLSearchParams();
+  p.set("evento",params.get("evento")||"");
+  if(params.get("festa"))p.set("festa",params.get("festa"));
+  if(params.get("cor"))p.set("cor",params.get("cor"));
+  p.set("mk","1");
+  return location.origin+location.pathname+"?"+p.toString();
+}
+/* ---------- QR sempre visivel ---------- */
+var qrTentando=false;
+function garantirQR(){
+  var card=$("v97TVQRG");
+  if(!card){
+    card=document.createElement("div"); card.id="v97TVQRG";
+    card.innerHTML='<div class="qrbox" id="v97TVQRBoxG"></div><p>📱 Escaneie e baixe seu vídeo</p>';
+    document.body.appendChild(card);
+  }
+  var box=$("v97TVQRBoxG");
+  if(box&&!box.querySelector("canvas,img,table")&&!qrTentando){
+    qrTentando=true;
+    var desenhar=function(){
+      qrTentando=false;
+      var b=$("v97TVQRBoxG"); if(!b)return;
+      if(window.QRCode){b.innerHTML="";new QRCode(b,{text:urlGaleria(),width:480,height:480,correctLevel:QRCode.CorrectLevel.M});}
+      else b.innerHTML='<p class="aviso">QR Code indisponível sem internet. Link da galeria:<br>'+urlGaleria()+'</p>';
+    };
+    if(window.QRCode)desenhar();
+    else{
+      var s=document.createElement("script"); s.src="qrcode.min.js"; s.onload=desenhar;
+      s.onerror=function(){
+        var s2=document.createElement("script"); s2.crossOrigin="anonymous";
+        s2.src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+        s2.onload=desenhar; s2.onerror=desenhar;
+        document.head.appendChild(s2);
+      };
+      document.head.appendChild(s);
+    }
+  }
+  return card;
+}
+/* ---------- lista de videos do evento (servidor) ---------- */
+var SB_URL="https://pxgseazqbdsiqinrosio.supabase.co";
+var SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+var listaTV=[],buscando=false;
+function publicUrl(path){return SB_URL+"/storage/v1/object/public/videos-360/"+path.split("/").map(encodeURIComponent).join("/");}
+function buscarLista(){
+  var evento=params.get("evento")||"";
+  if(!evento||buscando)return;
+  buscando=true;
+  fetch(SB_URL+"/storage/v1/object/list/videos-360",{
+    method:"POST",
+    headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},
+    body:JSON.stringify({prefix:evento+"/",limit:500,offset:0,sortBy:{column:"created_at",order:"asc"}})
+  }).then(function(r){return r.ok?r.json():[];}).then(function(files){
+    listaTV=(files||[]).filter(function(f){return f&&f.name&&f.name!=="galeria.json";}).map(function(f){
+      return {src:publicUrl(evento+"/"+f.name),nome:f.name,foto:/\.(jpe?g|png|gif)$/i.test(f.name)};
+    });
+  }).catch(function(){}).then(function(){buscando=false;});
+}
+/* ---------- grade/mosaico de verdade ---------- */
+var gridSig="",gridOffset=0;
+function renderGrid(){
+  var grid=$("v97GridG"); if(!grid)return;
+  var lista=listaTV,celulas=4;
+  var chave=lista.map(function(v){return v.src;}).join(";");
+  var antes=gridSig.split("|").slice(2).join("|");
+  if(antes&&chave!==antes&&lista.length>celulas)gridOffset=Math.max(0,lista.length-celulas);
+  var sig=modelo+"|"+gridOffset+"|"+chave;
+  if(sig===gridSig)return;
+  gridSig=sig;
+  grid.className="on "+modelo;
+  grid.innerHTML="";
+  if(!lista.length){grid.innerHTML='<div class="cel" style="grid-column:1/-1;grid-row:1/-1;display:flex;align-items:center;justify-content:center;color:#f0b429;font-weight:800;font-size:22px;text-align:center;padding:20px">Aguardando o primeiro vídeo do evento…<br>Assim que subir, ele aparece aqui.</div>';return;}
+  for(var c=0;c<celulas;c++){
+    var v=lista[(gridOffset+c)%lista.length];
+    var cel=document.createElement("div"); cel.className="cel";
+    if(v.foto){var im=document.createElement("img");im.src=v.src;im.alt="";cel.appendChild(im);}
+    else{var vd=document.createElement("video");vd.src=v.src;vd.muted=true;vd.loop=true;vd.playsInline=true;vd.autoplay=true;vd.setAttribute("playsinline","");cel.appendChild(vd);
+      (function(el){var p=el.play();if(p&&p.catch)p.catch(function(){});})(vd);}
+    var sp=document.createElement("span");sp.textContent="MK AUDIOVISUAL";cel.appendChild(sp);
+    grid.appendChild(cel);
+  }
+}
+function pararGrid(){
+  var grid=$("v97GridG"); if(!grid)return;
+  grid.querySelectorAll("video").forEach(function(v){try{v.pause();}catch(e){}});
+  grid.classList.remove("on"); gridSig="";
+}
+function aplicarModelo(){
+  MODELOS.forEach(function(m){var b=$("v97ModG_"+m[0]);if(b)b.classList.toggle("on",m[0]===modelo);});
+  var fx=$("v95Faixa");
+  if(fx)fx.className=(fx.classList.contains("on")?"on ":"")+(modelo==="grade"?"destaque":modelo);
+  var ehGrade=(modelo==="mosaico"||modelo==="grade");
+  if(ehGrade&&ativo()){
+    var vv=$("viewerVideo"); if(vv&&!vv.paused)try{vv.pause();}catch(e){}
+    buscarLista(); renderGrid();
+  }else{
+    pararGrid();
+    if(ativo()&&apresentando()){var vv2=$("viewerVideo"); if(vv2&&vv2.src&&vv2.paused&&vv2.style.display!=="none"){var p=vv2.play();if(p&&p.catch)p.catch(function(){});}}
+  }
+}
+function setModelo(m){
+  modelo=m;
+  try{localStorage.setItem("mk360_tv_modelo",m);}catch(e){}
+  try{
+    var u=new URL(location.href); u.searchParams.set("modelo",m);
+    history.replaceState(null,"",u.toString());
+  }catch(e){}
+  gridSig=""; aplicarModelo();
+}
+function build(){
+  if($("v97ModelBarG"))return;
+  var bar=document.createElement("div"); bar.id="v97ModelBarG";
+  bar.innerHTML="<b>📺 Modelo da TV:</b>"+MODELOS.map(function(m){return '<button type="button" id="v97ModG_'+m[0]+'">'+m[1]+"</button>";}).join("");
+  document.body.appendChild(bar);
+  MODELOS.forEach(function(m){$("v97ModG_"+m[0]).onclick=function(){setModelo(m[0]);};});
+  var grid=document.createElement("div"); grid.id="v97GridG"; document.body.appendChild(grid);
+  garantirQR(); buscarLista();
+  setInterval(buscarLista,3000);
+  setInterval(function(){
+    if(!ativo()||(modelo!=="mosaico"&&modelo!=="grade"))return;
+    if(listaTV.length>4){gridOffset=(gridOffset+4)%listaTV.length;gridSig="";renderGrid();}
+  },12000);
+  [0,90,180,270].forEach(function(d){
+    document.addEventListener("click",function(e){if(e.target&&e.target.id==="v95GRot"+d)window.__v97RotMexeu=true;});
+  });
+  setInterval(tick,500); tick();
+}
+function tick(){
+  var on=ativo();
+  var bar=$("v97ModelBarG"); if(bar)bar.classList.toggle("on",on);
+  var card=garantirQR();
+  if(card){card.classList.toggle("on",on);card.style.transform="rotate("+rotAtual()+"deg)";}
+  if(on)aplicarModelo(); else pararGrid();
+  var grid=$("v97GridG");
+  if(grid&&grid.classList.contains("on")){
+    var r=rotAtual();
+    if(r===90||r===270){grid.style.width="100vh";grid.style.height="100vw";grid.style.left="50%";grid.style.top="50%";grid.style.right="auto";grid.style.bottom="auto";grid.style.transform="translate(-50%,-50%) rotate("+r+"deg)";}
+    else{grid.style.width="";grid.style.height="";grid.style.left="";grid.style.top="";grid.style.right="";grid.style.bottom="";grid.style.transform=r===180?"rotate(180deg)":"";}
+  }
+}
+window.__v97TVG={setModelo:setModelo,modelo:function(){return modelo;},MODELOS:MODELOS};
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
+})();
+</script>
+
 </body>
 </html>
