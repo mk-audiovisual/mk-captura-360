@@ -421,5 +421,6 @@ $("search").addEventListener("input", function(){ render(this.value); });
 main();
 })();
 </script>
+<script>/* v90 link personalizado */(function(){try{var p=new URLSearchParams(location.search);var cor=p.get("cor");if(cor&&/^#[0-9a-f]{6}$/i.test(cor)){document.documentElement.style.setProperty("--gold",cor);document.documentElement.style.setProperty("--gold2",cor);}var festa=p.get("festa");if(festa){var nome=festa.replace(/-/g," ").replace(/\b\w/g,function(c){return c.toUpperCase();});document.title=nome+" — MK Audiovisual";var h=document.querySelector("header h1");if(h)h.textContent=nome;}}catch(e){}})();</script>
 </body>
 </html>

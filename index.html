@@ -484,7 +484,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v89";
+window.MK360_VERSION = "v90";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -9465,6 +9465,392 @@ body.totem #screen-capture #btnRec{display:none!important}
   /* Um arquivo so: nada de segunda codificacao para servidor/QR.
      Os bytes que sobem sao os mesmos do WhatsApp/AirDrop. */
   try{ reencodificarLeve = async function(blob){ return blob; }; }catch(e){}
+})();
+</script>
+
+<!-- v90: extras inspirados no Vizz360 (modulo aditivo, nao altera gravacao) -->
+<style>
+#v90Panel{margin:14px 0}
+#v90Panel .v90row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+#v90Panel input[type=text],#v90Panel select{flex:1;min-width:140px;padding:11px;border-radius:10px;border:1px solid #555;background:#111;color:#fff;font-size:15px}
+#v90Panel input[type=color]{width:52px;height:44px;border:1px solid #d4af37;border-radius:10px;background:#111}
+.v90thumbs{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.v90thumbs button{background:#1a1a1a;border:1px solid #d4af37;border-radius:10px;color:#fff;padding:6px;cursor:pointer;max-width:110px}
+.v90thumbs img{width:72px;height:128px;object-fit:contain;background:#222;border-radius:6px;display:block}
+.v90thumbs span{font-size:11px;display:block;margin-top:4px;word-break:break-word}
+#v90TVOverlay{position:fixed;inset:0;pointer-events:none;z-index:60;display:none}
+#v90TVOverlay.on{display:block}
+#v90TVOverlay .faixa{position:absolute;left:0;right:0;bottom:0;padding:14px;text-align:center;background:linear-gradient(transparent,rgba(0,0,0,.85));color:#f0b429;font-weight:800;letter-spacing:2px;font-size:clamp(18px,4vw,40px)}
+#v90TVOverlay.mosaico{border:10px solid #d4af37}
+#v90TVOverlay.neon .faixa{color:#0ff;text-shadow:0 0 18px #0ff}
+#v90TVOverlay.limpo .faixa{background:none;font-size:clamp(14px,2.5vw,24px)}
+#v90Sig{position:fixed;inset:0;z-index:90;background:#000;display:none;flex-direction:column}
+#v90Sig.on{display:flex}
+#v90SigCanvas{flex:1;touch-action:none;background:#111}
+</style>
+<script>
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function evId(){try{return (typeof currentEventId!=="undefined"&&currentEventId)||"geral";}catch(e){return "geral";}}
+function slug(t){return (t||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"minha-festa";}
+function store(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||"null");localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+var musicas=[],musicaIdx=-1;
+function build(){
+  var host=$("screen-settings"); if(!host||$("v90Panel"))return;
+  var d=document.createElement("div"); d.id="v90Panel"; d.className="setcard";
+  d.innerHTML=
+  '<h3>✨ Extras do evento (v90)</h3>'+
+  '<p class="mut">Link personalizado, várias molduras, criador de moldura por descrição, várias músicas, modelos de TV e taxa de envio.</p>'+
+  '<h4>🔗 Link personalizado do evento</h4>'+
+  '<div class="v90row"><input type="text" id="v90Nome" placeholder="Nome da festa (ex.: Casamento Ana e João)"><input type="color" id="v90Cor" value="#d4af37"></div>'+
+  '<div class="v90row"><button class="btn sec" id="v90LinkBtn">Gerar e copiar link</button></div>'+
+  '<p class="mut" id="v90LinkOut" style="word-break:break-all"></p>'+
+  '<h4>🖼 Várias molduras neste evento</h4>'+
+  '<p class="mut">Adicione quantas molduras quiser e toque numa para usar na próxima gravação.</p>'+
+  '<div class="v90row"><button class="btn sec" id="v90FramesBtn">Adicionar molduras PNG</button><input type="file" id="v90FramesFile" accept="image/png,image/*" multiple style="display:none"></div>'+
+  '<div class="v90thumbs" id="v90Frames"></div>'+
+  '<h4>🎨 Criar moldura pela descrição</h4>'+
+  '<p class="mut">Gerador local por temas (não é IA na nuvem): descreva e ele monta a moldura 720×1280 com meio transparente.</p>'+
+  '<div class="v90row"><input type="text" id="v90Desc" placeholder="Ex.: moldura de Natal com Papai Noel, rena e neve"></div>'+
+  '<div class="v90row"><button class="btn sec" id="v90CriarBtn">Criar e usar esta moldura</button><button class="btn ghost" id="v90BaixarBtn">Baixar PNG</button></div>'+
+  '<h4>🎵 Várias músicas</h4>'+
+  '<div class="v90row"><button class="btn sec" id="v90MusBtn">Adicionar músicas</button><input type="file" id="v90MusFile" accept="audio/*" multiple style="display:none"><button class="btn ghost" id="v90MusNext">Próxima música</button></div>'+
+  '<div class="v90thumbs" id="v90MusList"></div>'+
+  '<h4>📺 Modelo do Modo TV</h4>'+
+  '<div class="v90row"><select id="v90TVSel"><option value="destaque">Destaque dourado MK</option><option value="mosaico">Mosaico com borda</option><option value="neon">Neon</option><option value="limpo">Limpo, só o nome</option></select></div>'+
+  '<p class="mut">Pode trocar o modelo com o Modo TV ligado, no meio do evento.</p>'+
+  '<h4>📶 Taxa de envio</h4><p class="mut" id="v90Taxa">Medindo…</p>';
+  host.appendChild(d);
+  var ov=document.createElement("div"); ov.id="v90TVOverlay"; ov.innerHTML='<div class="faixa" id="v90TVNome">MK AUDIOVISUAL</div>'; document.body.appendChild(ov);
+  var sig=document.createElement("div"); sig.id="v90Sig";
+  sig.innerHTML='<div style="padding:12px;display:flex;gap:8px;flex-wrap:wrap"><b style="color:#f0b429;flex:1">✍️ Assinatura / autógrafo</b><button class="btn sec" id="v90SigClear">Limpar</button><button class="btn sec" id="v90SigSave">Salvar PNG</button><button class="btn ghost" id="v90SigClose">Fechar</button></div><canvas id="v90SigCanvas"></canvas>';
+  document.body.appendChild(sig);
+  var mt=$("btnModeTotem");
+  if(mt&&!$("btnModeTunel")){
+    var b1=document.createElement("button"); b1.className="btn big sec"; b1.id="btnModeTunel"; b1.style.marginTop="10px"; b1.textContent="🌈 Túnel de LED — vídeo com moldura neon";
+    var b2=document.createElement("button"); b2.className="btn big sec"; b2.id="btnModeSig"; b2.style.marginTop="10px"; b2.textContent="✍️ Assinatura / Autógrafo";
+    mt.parentNode.insertBefore(b2,mt.nextSibling); mt.parentNode.insertBefore(b1,mt.nextSibling);
+    b1.onclick=function(){ gerarMoldura("tunel de led neon colorido",true); if(typeof setCaptureMode==="function")setCaptureMode("360"); if(typeof showScreen==="function")showScreen("screen-capture"); };
+    b2.onclick=function(){ abrirAssinatura(); };
+  }
+  ligar(); renderFrames(); taxa(); setInterval(taxa,5000);
+}
+function ligar(){
+  $("v90LinkBtn").onclick=function(){
+    var nome=$("v90Nome").value||"Minha festa", cor=$("v90Cor").value;
+    var url=location.origin+location.pathname.replace(/index\.html$/,"")+"galeria.html?evento="+encodeURIComponent(evId())+"&festa="+slug(nome)+"&cor="+encodeURIComponent(cor)+"&mk=1";
+    $("v90LinkOut").textContent=url;
+    store("v90link_"+evId(),{nome:nome,cor:cor,url:url});
+    if(navigator.clipboard)navigator.clipboard.writeText(url).catch(function(){});
+    alert("Link personalizado copiado:\n"+url);
+  };
+  var ff=$("v90FramesFile");
+  $("v90FramesBtn").onclick=function(){ff.click();};
+  ff.onchange=function(){
+    var lista=store("v90frames_"+evId())||[]; var files=[].slice.call(ff.files); var pend=files.length;
+    files.forEach(function(f){var r=new FileReader();r.onload=function(){lista.push({nome:f.name,data:r.result});if(--pend===0){store("v90frames_"+evId(),lista);renderFrames();}};r.readAsDataURL(f);});
+    ff.value="";
+  };
+  $("v90CriarBtn").onclick=function(){gerarMoldura($("v90Desc").value||"festa dourada",true);};
+  $("v90BaixarBtn").onclick=function(){var c=gerarMoldura($("v90Desc").value||"festa dourada",false);var a=document.createElement("a");a.href=c.toDataURL("image/png");a.download="moldura-mk.png";a.click();};
+  var mf=$("v90MusFile");
+  $("v90MusBtn").onclick=function(){mf.click();};
+  mf.onchange=function(){musicas=musicas.concat([].slice.call(mf.files));renderMusicas();mf.value="";};
+  $("v90MusNext").onclick=function(){if(musicas.length)tocarMusica((musicaIdx+1)%musicas.length);};
+  $("v90TVSel").onchange=function(){aplicarTV();store("v90tv",this.value);};
+  var tvSalvo=store("v90tv"); if(tvSalvo)$("v90TVSel").value=tvSalvo;
+  var btnTV=$("btnTV"); if(btnTV)btnTV.addEventListener("click",function(){setTimeout(aplicarTV,300);});
+  document.addEventListener("click",function(e){if(e.target&&e.target.id==="btnCloseEvent")$("v90TVOverlay").className="";});
+  $("v90SigClose").onclick=function(){$("v90Sig").className="";};
+  $("v90SigClear").onclick=function(){var c=$("v90SigCanvas");c.getContext("2d").clearRect(0,0,c.width,c.height);};
+  $("v90SigSave").onclick=function(){var a=document.createElement("a");a.href=$("v90SigCanvas").toDataURL("image/png");a.download="assinatura-mk.png";a.click();};
+}
+function aplicarTV(){
+  var ov=$("v90TVOverlay"); if(!ov)return;
+  var modelo=($("v90TVSel")||{}).value||"destaque";
+  ov.className="on "+modelo;
+  var link=store("v90link_"+evId());
+  $("v90TVNome").textContent=((link&&link.nome)||"MK AUDIOVISUAL").toUpperCase();
+}
+function renderFrames(){
+  var box=$("v90Frames"); if(!box)return; box.innerHTML="";
+  (store("v90frames_"+evId())||[]).forEach(function(fr){
+    var b=document.createElement("button"); b.innerHTML='<img alt=""><span></span>';
+    b.querySelector("img").src=fr.data; b.querySelector("span").textContent=fr.nome;
+    b.onclick=function(){ if(typeof aplicarArteNormalizada==="function"){aplicarArteNormalizada(fr.data,fr.nome,true);alert("Moldura aplicada: "+fr.nome);} };
+    box.appendChild(b);
+  });
+}
+function renderMusicas(){
+  var box=$("v90MusList"); box.innerHTML="";
+  musicas.forEach(function(f,i){var b=document.createElement("button");b.innerHTML="<span></span>";b.querySelector("span").textContent=(i===musicaIdx?"▶ ":"🎵 ")+f.name;b.onclick=function(){tocarMusica(i);};box.appendChild(b);});
+}
+function tocarMusica(i){musicaIdx=i;if(typeof setMusicFile==="function")setMusicFile(musicas[i]);renderMusicas();}
+function taxa(){
+  var el=$("v90Taxa"); if(!el)return;
+  var c=navigator.connection||{}; var up=$("evUploadStatus");
+  el.textContent="Conexão: "+(navigator.onLine?(c.effectiveType||"online"):"offline")+(c.downlink?" • velocidade estimada "+c.downlink+" Mbps":"")+(up&&up.textContent?" • Envio: "+up.textContent:"");
+}
+var TEMAS=[
+ {k:["natal","papai noel","rena","neve"],cores:["#b3232a","#0a6b2d","#f0b429"],deco:["🎄","🎅","🦌","❄️","⭐"]},
+ {k:["casamento","noiva","noivo","alianca"],cores:["#d4af37","#fff3d6","#8a6d1f"],deco:["💍","🤍","✨","🌹"]},
+ {k:["aniversario","15 anos","debutante","bolo"],cores:["#ff5fa2","#7b2ff7","#f0b429"],deco:["🎂","🎉","🎈","✨"]},
+ {k:["corporativo","empresa","feira"],cores:["#00aaff","#112233","#d4af37"],deco:["🏢","✨","💼"]},
+ {k:["neon","tunel","led","balada"],cores:["#00ffff","#ff00ff","#ffff00"],deco:["🌈","✨","💡"]},
+ {k:["junina","sao joao"],cores:["#ee3333","#ffcc00","#22aa22"],deco:["🎪","🌽","🔥","🎈"]},
+ {k:["carnaval","folia"],cores:["#ff00ff","#00ffff","#ffff00"],deco:["🎭","🎉","✨"]}];
+function gerarMoldura(desc,usar){
+  var t=(desc||"").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"");
+  var tema=TEMAS.filter(function(x){return x.k.some(function(k){return t.indexOf(k)>=0;});})[0]||{cores:["#d4af37","#111111","#f0b429"],deco:["✨","🎉","⭐"]};
+  var c=document.createElement("canvas"); c.width=720; c.height=1280; var x=c.getContext("2d");
+  var g=x.createLinearGradient(0,0,720,1280); g.addColorStop(0,tema.cores[0]); g.addColorStop(.5,tema.cores[1]); g.addColorStop(1,tema.cores[2]);
+  x.strokeStyle=g; x.lineWidth=46; x.strokeRect(23,23,674,1234);
+  x.lineWidth=6; x.strokeRect(58,58,604,1164);
+  x.font="64px serif"; x.textAlign="center";
+  tema.deco.forEach(function(e,i){x.fillText(e,90+i*135,120);x.fillText(e,90+i*135,1210);});
+  var titulo=(desc||"MK Audiovisual").replace(/moldura( de)?/i,"").trim().slice(0,42)||"MK Audiovisual";
+  x.fillStyle=tema.cores[2]; x.font="bold 44px system-ui"; x.fillText(titulo,360,190);
+  x.font="bold 30px system-ui"; x.fillText("MK AUDIOVISUAL",360,1150);
+  if(usar&&typeof aplicarArteNormalizada==="function"){aplicarArteNormalizada(c.toDataURL("image/png"),"moldura-criada.png",true);alert("Moldura criada e aplicada!");}
+  return c;
+}
+function abrirAssinatura(){
+  var sig=$("v90Sig"); sig.className="on";
+  var c=$("v90SigCanvas"); c.width=innerWidth; c.height=innerHeight-90;
+  var x=c.getContext("2d"); x.strokeStyle="#173a9e"; x.lineWidth=3; x.lineCap="round";
+  var desenhando=false,px=0,py=0;
+  c.onpointerdown=function(e){desenhando=true;px=e.offsetX;py=e.offsetY;};
+  c.onpointermove=function(e){if(!desenhando)return;x.beginPath();x.moveTo(px,py);x.lineTo(e.offsetX,e.offsetY);x.stroke();px=e.offsetX;py=e.offsetY;};
+  c.onpointerup=c.onpointerleave=function(){desenhando=false;};
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
+})();
+</script>
+
+<!-- v90+: Modo Cabine de Fotos (modulo aditivo, nao altera gravacao 360) -->
+<style>
+#cabine{position:fixed;inset:0;z-index:95;background:#000;display:none;flex-direction:column;color:#fff}
+#cabine.on{display:flex}
+#cabineVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#cabineTop{position:relative;z-index:2;display:flex;align-items:center;gap:8px;padding:12px;background:linear-gradient(rgba(0,0,0,.75),transparent)}
+#cabineTop b{flex:1;color:#f0b429;letter-spacing:1px}
+#cabineExit{background:rgba(0,0,0,.55);color:#fff;border:1px solid #d4af37;border-radius:999px;padding:8px 14px;font-size:14px;cursor:pointer}
+#cabineCount{position:absolute;inset:0;z-index:3;display:none;align-items:center;justify-content:center;font-size:34vw;font-weight:900;color:#fff;text-shadow:0 0 40px #d4af37;pointer-events:none}
+#cabineFlash{position:absolute;inset:0;z-index:4;background:#fff;opacity:0;pointer-events:none;transition:opacity .35s}
+#cabineMsg{position:relative;z-index:2;text-align:center;font-size:clamp(18px,4.5vw,30px);font-weight:800;text-shadow:0 2px 12px #000;padding:6px 14px}
+#cabineBar{position:relative;z-index:2;margin-top:auto;padding:16px;display:flex;flex-direction:column;gap:10px;align-items:center;background:linear-gradient(transparent,rgba(0,0,0,.85))}
+#cabineBar .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+#cabineShoot{width:92px;height:92px;border-radius:50%;border:5px solid #d4af37;background:#c0392b;color:#fff;font-size:38px;cursor:pointer}
+#cabineShoot:disabled{opacity:.45}
+.cabine-chip{background:#1a1a1a;color:#fff;border:1px solid #d4af37;border-radius:999px;padding:9px 16px;cursor:pointer;font-size:15px}
+.cabine-chip.on{background:#d4af37;color:#000;font-weight:800}
+#cabineResult{position:absolute;inset:0;z-index:5;background:#000;display:none;flex-direction:column;align-items:center;padding:14px;overflow:auto}
+#cabineResult.on{display:flex}
+#cabineStrip{max-height:62vh;max-width:92vw;border:2px solid #d4af37;border-radius:10px}
+#cabineResult .row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:12px}
+#cabineStatus{color:#f0b429;text-align:center;margin-top:10px;font-size:15px}
+</style>
+<script>
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+var fotos=[], qtd=3, ocupado=false, blobFinal=null, canvasFinal=null, nomeEvento="MK Audiovisual", dataEvento="";
+function esperar(ms){return new Promise(function(r){setTimeout(r,ms);});}
+function build(){
+  if($("cabine"))return;
+  var d=document.createElement("div"); d.id="cabine";
+  d.innerHTML=
+  '<video id="cabineVideo" playsinline autoplay muted></video>'+
+  '<div id="cabineTop"><b>🎞 CABINE DE FOTOS</b><button id="cabineExit">✕ Sair</button></div>'+
+  '<div id="cabineMsg">Junte a turma e toque no botão vermelho!</div>'+
+  '<div id="cabineCount"></div><div id="cabineFlash"></div>'+
+  '<div id="cabineBar"><div class="row">'+
+  '<button class="cabine-chip on" data-cabine-qtd="3">3 fotos</button>'+
+  '<button class="cabine-chip" data-cabine-qtd="4">4 fotos</button></div>'+
+  '<button id="cabineShoot" aria-label="Tirar as fotos">📸</button>'+
+  '<div style="color:#ddd;font-size:14px">Contagem 3-2-1 em cada foto • sai a tira da cabine</div></div>'+
+  '<div id="cabineResult"><b style="color:#f0b429;font-size:20px;margin-bottom:10px">🎞 Sua tira da cabine ficou pronta!</b>'+
+  '<img id="cabineStrip" alt="Tira de fotos da cabine">'+
+  '<div class="row"><button class="btn big" id="cabineShare">📤 Compartilhar (WhatsApp / AirDrop)</button></div>'+
+  '<div class="row"><button class="btn sec" id="cabineJpg">⬇ Baixar JPG</button>'+
+  '<button class="btn sec" id="cabinePng">⬇ Baixar PNG</button>'+
+  '<button class="btn sec" id="cabineQR">🔳 QR da galeria</button></div>'+
+  '<div class="row"><button class="btn ghost" id="cabineAgain">↺ Nova sessão</button>'+
+  '<button class="btn ghost" id="cabineExit2">✕ Sair da cabine</button></div>'+
+  '<p id="cabineStatus"></p></div>';
+  document.body.appendChild(d);
+  var mt=$("btnModeTotem");
+  if(mt&&!$("btnModeCabine")){
+    var b=document.createElement("button"); b.className="btn big sec"; b.id="btnModeCabine"; b.style.marginTop="10px";
+    b.textContent="🎞 Cabine de Fotos — tira com 3 fotos";
+    mt.parentNode.insertBefore(b,mt.nextSibling);
+    b.onclick=abrir;
+  }
+  d.querySelectorAll("[data-cabine-qtd]").forEach(function(c){
+    c.onclick=function(){ qtd=parseInt(c.getAttribute("data-cabine-qtd"),10)||3;
+      d.querySelectorAll("[data-cabine-qtd]").forEach(function(x){x.classList.toggle("on",x===c);}); };
+  });
+  $("cabineExit").onclick=fechar; $("cabineExit2").onclick=fechar;
+  $("cabineShoot").onclick=sessao;
+  $("cabineAgain").onclick=function(){ $("cabineResult").className=""; $("cabineMsg").textContent="Junte a turma e toque no botão vermelho!"; };
+  $("cabineShare").onclick=compartilhar;
+  $("cabineJpg").onclick=function(){ baixar("image/jpeg","jpg"); };
+  $("cabinePng").onclick=function(){ baixar("image/png","png"); };
+  $("cabineQR").onclick=function(){ fechar(); if(typeof showScreen==="function")showScreen("screen-share"); };
+}
+async function abrir(){
+  build();
+  try{ if(typeof setCaptureMode==="function")setCaptureMode("totem"); }catch(e){}
+  nomeEvento="MK Audiovisual"; dataEvento="";
+  try{
+    var link=JSON.parse(localStorage.getItem("v90link_"+((typeof currentEventId!=="undefined"&&currentEventId)||"geral"))||"null");
+    if(link&&link.nome)nomeEvento=link.nome;
+  }catch(e){}
+  try{
+    if(typeof currentEventId!=="undefined"&&currentEventId&&typeof idbGet==="function"){
+      var ev=await idbGet("events",currentEventId);
+      if(ev){ if(ev.name)nomeEvento=ev.name; if(ev.date)dataEvento=ev.date.split("-").reverse().join("/"); }
+    }
+  }catch(e){}
+  $("cabine").className="on";
+  $("cabineResult").className="";
+  $("cabineMsg").textContent="Abrindo a câmera…";
+  try{ if(typeof stream==="undefined"||!stream){ if(typeof openCamera==="function")await openCamera(); } }catch(e){}
+  for(var i=0;i<40;i++){ if(typeof stream!=="undefined"&&stream)break; await esperar(250); }
+  if(typeof stream!=="undefined"&&stream){
+    var v=$("cabineVideo"); v.srcObject=stream;
+    try{ await v.play(); }catch(e){}
+    $("cabineMsg").textContent="Junte a turma e toque no botão vermelho!";
+  }else{
+    $("cabineMsg").textContent="Não consegui abrir a câmera. Toque em Sair e abra a câmera na tela do Totem primeiro.";
+  }
+}
+function fechar(){ if(ocupado)return; var c=$("cabine"); if(c)c.className=""; }
+async function contagem(){
+  var el=$("cabineCount"); el.style.display="flex";
+  var total=(typeof countdownSecs!=="undefined"&&countdownSecs>0)?countdownSecs:3;
+  for(var n=total;n>=1;n--){
+    el.textContent=String(n);
+    try{ if(typeof falarContagem==="function")falarContagem(n); }catch(e){}
+    try{ if(typeof beep==="function")beep(880,120); }catch(e){}
+    await esperar(1000);
+  }
+  el.textContent="📸";
+  var f=$("cabineFlash"); f.style.transition="none"; f.style.opacity="1";
+  try{ if(typeof beep==="function")beep(1320,300); }catch(e){}
+  await esperar(120);
+  f.style.transition="opacity .35s"; f.style.opacity="0";
+  el.style.display="none";
+}
+function capturar(){
+  var v=$("cam");
+  if(typeof stream==="undefined"||!stream||!v||v.readyState<2)return null;
+  var c=document.createElement("canvas"); c.width=648; c.height=864;
+  var x=c.getContext("2d");
+  if(typeof drawVideoCover==="function")drawVideoCover(x,v,648,864);
+  else x.drawImage(v,0,0,648,864);
+  if(typeof drawFrame==="function")drawFrame(x,648,864,0); /* moldura do evento em cada foto */
+  return c;
+}
+var FRASES=["Arrasou! Mais uma pose!","Faz uma careta!","Todo mundo junto agora!","Pose de capa de revista!","Capricha na pose!"];
+async function sessao(){
+  if(ocupado)return;
+  if(typeof stream==="undefined"||!stream){ $("cabineMsg").textContent="Câmera fechada. Saia e abra a câmera primeiro."; return; }
+  ocupado=true; $("cabineShoot").disabled=true; fotos=[];
+  try{
+    for(var i=0;i<qtd;i++){
+      $("cabineMsg").textContent=(i===0?"Prepare a pose!":FRASES[Math.floor(Math.random()*FRASES.length)])+"  Foto "+(i+1)+" de "+qtd;
+      await esperar(i===0?600:1100);
+      await contagem();
+      var shot=capturar();
+      if(!shot){ $("cabineMsg").textContent="Não consegui tirar a foto "+(i+1)+". Tente de novo."; return; }
+      fotos.push(shot);
+    }
+    await montarTira();
+  }finally{ ocupado=false; $("cabineShoot").disabled=false; }
+}
+function montarTira(){
+  var W=720, cab=150, rodape=170, margem=36, gap=24, celW=W-margem*2, celH=864;
+  var H=cab+fotos.length*celH+(fotos.length-1)*gap+rodape;
+  var c=document.createElement("canvas"); c.width=W; c.height=H;
+  var x=c.getContext("2d");
+  x.fillStyle="#111111"; x.fillRect(0,0,W,H);
+  x.strokeStyle="#d4af37"; x.lineWidth=10; x.strokeRect(8,8,W-16,H-16);
+  x.textAlign="center"; x.fillStyle="#f0b429";
+  x.font="800 46px sans-serif";
+  x.fillText(nomeEvento.toUpperCase(),W/2,72,W-90);
+  x.fillStyle="#ffffff"; x.font="600 32px sans-serif";
+  x.fillText(dataEvento||new Date().toLocaleDateString("pt-BR"),W/2,122);
+  fotos.forEach(function(shot,i){
+    var y=cab+i*(celH+gap);
+    x.drawImage(shot,margem,y,celW,celH);
+    x.strokeStyle="#d4af37"; x.lineWidth=4; x.strokeRect(margem,y,celW,celH);
+  });
+  x.fillStyle="#f0b429"; x.font="800 44px sans-serif";
+  x.fillText("MK AUDIOVISUAL",W/2,H-92,W-90);
+  x.fillStyle="#ffffff"; x.font="600 28px sans-serif";
+  x.fillText("Cabine de Fotos • "+nomeEvento,W/2,H-44,W-90);
+  canvasFinal=c;
+  return new Promise(function(res){
+    var done=function(blob){
+      blobFinal=blob;
+      $("cabineStrip").src=c.toDataURL("image/jpeg",0.85);
+      $("cabineResult").className="on";
+      $("cabineStatus").textContent="Salvando na galeria do evento…";
+      salvarNaGaleria(blob);
+      res();
+    };
+    if(c.toBlob)c.toBlob(done,"image/jpeg",0.92);
+    else{ try{ var p=c.toDataURL("image/jpeg",0.92).split(","); var bin=atob(p[1]); var arr=new Uint8Array(bin.length);
+      for(var i=0;i<bin.length;i++)arr[i]=bin.charCodeAt(i); done(new Blob([arr],{type:"image/jpeg"})); }catch(e){ done(null); } }
+  });
+}
+async function salvarNaGaleria(blob){
+  /* Mesmo fluxo da foto do Totem: salva no aparelho (IndexedDB), sobe pra
+     galeria do evento quando online e o QR espera o servidor. */
+  try{
+    if(!blob)throw new Error("sem arquivo");
+    photoBlob=blob; finalBlob=blob; finalBlobLight=null;
+    if(photoURL)URL.revokeObjectURL(photoURL);
+    photoURL=URL.createObjectURL(blob);
+    if(finalURL&&finalURL!==photoURL)URL.revokeObjectURL(finalURL);
+    finalURL=photoURL;
+    var rec=null;
+    if(typeof saveFinalPhoto==="function")rec=await saveFinalPhoto({count:fotos.length,layoutName:"tira da cabine"});
+    lastSavedVideo=rec||null;
+    if(rec){
+      if(typeof sbAutoEnviar==="function")sbAutoEnviar(rec);
+      if(typeof agendarSyncGaleria==="function")agendarSyncGaleria();
+      if(typeof updateSbBox==="function")updateSbBox();
+      $("cabineStatus").textContent=navigator.onLine
+        ?"✅ Salva na galeria do evento e subindo — o QR libera quando terminar."
+        :"✅ Salva no aparelho. Sem internet agora: sobe sozinha pra galeria quando a internet voltar.";
+    }else{
+      $("cabineStatus").textContent="⚠️ Não consegui salvar na galeria, mas a tira está aqui: baixe ou compartilhe agora.";
+    }
+  }catch(e){
+    $("cabineStatus").textContent="⚠️ Não consegui salvar na galeria, mas a tira está aqui: baixe ou compartilhe agora.";
+  }
+}
+function baixar(tipo,ext){
+  if(!canvasFinal)return;
+  var a=document.createElement("a");
+  a.href=canvasFinal.toDataURL(tipo,0.92);
+  a.download="tira-cabine-mk-audiovisual."+ext;
+  a.click();
+}
+async function compartilhar(){
+  if(!blobFinal){ baixar("image/jpeg","jpg"); return; }
+  var file=new File([blobFinal],"tira-cabine-mk-audiovisual.jpg",{type:"image/jpeg"});
+  if(navigator.share&&(!navigator.canShare||navigator.canShare({files:[file]}))){
+    try{ await navigator.share({files:[file],title:"Cabine de Fotos MK Audiovisual",text:nomeEvento}); return; }
+    catch(e){ if(e&&e.name==="AbortError")return; }
+  }
+  baixar("image/jpeg","jpg");
+  $("cabineStatus").textContent="Baixei a tira no aparelho — agora é só enviar no WhatsApp/AirDrop pelo arquivo baixado.";
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
 })();
 </script>
 
