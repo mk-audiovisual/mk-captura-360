@@ -120,9 +120,10 @@ function render(filtro){
   var htmlSub = "";
   if(subindo.length){ /* v76: cliente ve o video subindo com porcentagem, nao galeria vazia */
     htmlSub = '<div class="grid">' + subindo.map(function(sv){
-      return '<div class="card"><p class="nm">⏳ ' + esc(sv.nome) + '</p><p class="meta">Subindo para o servidor… ' + sv.pct + '% — aguarde nesta tela, ele aparece sozinho aqui.</p><div style="height:10px;background:#333;border-radius:6px;overflow:hidden"><div style="height:100%;width:' + sv.pct + '%;background:linear-gradient(90deg,#d4af37,#2ecc71)"></div></div></div>';
+      return '<div class="card" data-sub="' + esc(sv.nome) + '"><p class="nm">⏳ ' + esc(sv.nome) + '</p><p class="meta">Subindo para o servidor… <span class="sub-pct">' + sv.pct + '%</span> — aguarde nesta tela, ele aparece sozinho aqui.</p><div style="height:10px;background:#333;border-radius:6px;overflow:hidden"><div class="sub-bar" style="height:100%;width:' + sv.pct + '%;background:linear-gradient(90deg,#d4af37,#2ecc71)"></div></div></div>';
     }).join("") + '</div>';
   }
+  visiveis = vis; /* v94: busca sem resultado nao deixa indice velho pro copiar/visualizador */
   if(!todos.length){
     list.innerHTML = htmlSub || '<div class="center"><p>Nenhum vídeo neste evento ainda.</p><p class="mut">Os vídeos aparecem aqui sozinhos assim que subirem para o servidor — esta página atualiza sozinha a cada 3 segundos, sem precisar recarregar.</p></div>';
     return;
@@ -131,7 +132,6 @@ function render(filtro){
     list.innerHTML = '<div class="center"><p>Nenhum vídeo com esse nome.</p><p class="mut">Tente outro nome ou limpe a busca.</p></div>';
     return;
   }
-  visiveis = vis;
   var html = htmlSub + '<div class="grid">'; /* v76 */
   vis.forEach(function(v){
     var isFoto = (v.tipo || "").indexOf("image/") === 0 || /\.jpe?g$|\.png$/i.test(v.nome || "");
@@ -149,7 +149,7 @@ function render(filtro){
       '<p class="meta">' + esc(fmtData(v.criadoEm)) + (v.tamanho ? ' • ' + esc(fmtMB(v.tamanho)) : "") + (v.leve ? ' • versão leve' : "") + '</p>' +
       '<p style="margin:0 0 4px">' + tagDias + (v.convidado ? '<span class="tag">👤 ' + esc(v.convidado) + '</span>' : "") + '</p>' +
       '<a class="btn" href="' + esc(v.download) + '">⬇ Baixar ' + (isFoto ? "foto" : "vídeo") + '</a>' +
-      '<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent("Seu " + (isFoto ? "foto" : "vídeo") + " da Plataforma 360 — MK Audiovisual: " + v.download) + '">💬 WhatsApp</a>' +
+      '<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent((isFoto ? "Sua foto" : "Seu vídeo") + " da Plataforma 360 — MK Audiovisual: " + v.download) + '">💬 WhatsApp</a>' +
       '<button class="btn sec" type="button" data-copy="' + vis.indexOf(v) + '">🔗 Copiar link</button>' +
       '</div>';
   });
@@ -172,7 +172,7 @@ function listarPorAPI(){
   return fetch(SB_URL + "/storage/v1/object/list/" + BUCKET, {
     method: "POST",
     headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"},
-    body: JSON.stringify({prefix: evento + "/", limit: 200, offset: 0, sortBy: {column: "created_at", order: "asc"}})
+    body: JSON.stringify({prefix: evento + "/", limit: 500, offset: 0, sortBy: {column: "created_at", order: "asc"}}) /* v94: evento grande nao corta em 200 */
   }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
   .then(function(files){
     var out = [];
@@ -195,7 +195,7 @@ function lerGaleriaJson(){
       var vids = (j && j.videos) || [];
       var out = vids.map(function(v){
         return {nome: v.nome, caminho: v.caminho, link: v.link || publicUrl(v.caminho), download: v.download || downloadUrl(v.caminho, v.nome),
-          criadoEm: v.criadoEm || "", diasRestantes: (v.diasRestantes !== undefined ? v.diasRestantes : diasRestantes(v.criadoEm)),
+          criadoEm: v.criadoEm || "", diasRestantes: (v.expiraEm ? Math.ceil((Date.parse(v.expiraEm) - Date.now()) / MS_DIA) : (diasRestantes(v.criadoEm) !== null ? diasRestantes(v.criadoEm) : (v.diasRestantes !== undefined ? v.diasRestantes : null))), /* v94: recalcula; o gravado no JSON envelhece */
           tamanho: v.tamanho || 0, tipo: /\.jpe?g$|\.png$/i.test(v.nome || "") ? "image/jpeg" : "video/mp4",
           leve: !!v.leve, convidado: v.convidado || ""};
       });
@@ -262,7 +262,7 @@ function aplicarResultado(res){
   $("evMeta").textContent = meta.join("  •  ");
   mostrarBanner();
   $("btnSlide").style.display = todos.length ? "" : "none";
-  var novaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome + sv.pct; }).join(","); /* v76 */
+  var novaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome; }).join(","); /* v94: pct nao redesenha a grade (rolagem nao pula); barra atualiza no lugar */
   var mudou = novaChave !== listaChave;
   return mudou; /* a chave só avança quando a grade é redesenhada (ver main/atualizarGaleria) */
 }
@@ -284,8 +284,14 @@ function atualizarGaleria(){
     var mudou = aplicarResultado(res);
     if(mudou && !algumVideoTocando() && !$("viewer").classList.contains("open") && !slideshowOn){
       render($("search").value);
-      listaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome + sv.pct; }).join(","); /* v76 */
+      listaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome; }).join(",");
     }
+    subindo.forEach(function(sv){ /* v94: porcentagem no lugar, sem remontar a lista */
+      var card = document.querySelector('[data-sub="' + sv.nome.replace(/"/g, "") + '"]');
+      if(!card) return;
+      var pc = card.querySelector(".sub-pct"); if(pc) pc.textContent = sv.pct + "%";
+      var bar = card.querySelector(".sub-bar"); if(bar) bar.style.width = sv.pct + "%";
+    });
     var ln = $("liveNote");
     if(ln){ ln.style.display = ""; ln.textContent = "🔄 Ao vivo — atualiza sozinha a cada 3 segundos • última atualização " + new Date().toLocaleTimeString("pt-BR"); }
   }).catch(function(){ /* sem internet nesta volta: tenta de novo em 3 s */ })
@@ -313,7 +319,7 @@ function abrirViewer(v){
     vv.src = v.link; vv.style.display = "";
     try{ var _pr = vv.play(); if(_pr && _pr.catch) _pr.catch(function(){}); }catch(e){}
   }
-  var waTxt = "Seu " + (foto ? "foto" : "vídeo") + " da Plataforma 360 — MK Audiovisual: " + v.download;
+  var waTxt = (foto ? "Sua foto" : "Seu vídeo") + " da Plataforma 360 — MK Audiovisual: " + v.download;
   $("viewerWhats").href = "https://wa.me/?text=" + encodeURIComponent(waTxt);
   var dl = $("viewerDl"); dl.href = v.download; dl.setAttribute("download", v.nome || "");
   $("viewer").classList.add("open");
@@ -336,6 +342,13 @@ function slideMostrar(i){
   abrirViewer(v);
   if(slideTimer){ clearTimeout(slideTimer); slideTimer = null; }
   if(ehFoto(v)){ slideTimer = setTimeout(function(){ slideMostrar(slideIdx + 1); }, 5000); }
+  else { /* v94: video que nao carrega/toca nao trava a apresentacao pra sempre */
+    var _idx = slideIdx;
+    slideTimer = setTimeout(function(){
+      var vv = $("viewerVideo");
+      if(slideshowOn && slideIdx === _idx && (vv.readyState < 2 || vv.paused)) slideMostrar(slideIdx + 1);
+    }, 12000);
+  }
 }
 function slideshowIniciar(){
   var lista = visiveis.length ? visiveis : todos;
@@ -382,6 +395,7 @@ $("viewerCopy").addEventListener("click", function(){
 });
 $("viewerClose").addEventListener("click", fecharViewer);
 $("viewerVideo").addEventListener("ended", function(){ if(slideshowOn) slideMostrar(slideIdx + 1); });
+$("viewerVideo").addEventListener("error", function(){ if(slideshowOn) setTimeout(function(){ if(slideshowOn) slideMostrar(slideIdx + 1); }, 800); }, true); /* v94 */
 $("btnSlide").addEventListener("click", function(){
   if(slideshowOn){ slideshowParar(); fecharViewer(); }
   else { slideshowIniciar(); }
@@ -409,7 +423,7 @@ function main(){
     $("search").style.display = "";
     $("liveNote").style.display = "";
     render("");
-    listaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome + sv.pct; }).join(","); /* v76 */
+    listaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome; }).join(",");
     /* Atualização automática a cada 3 segundos + ao voltar para a aba. */
     setInterval(atualizarGaleria, 3000);
     document.addEventListener("visibilitychange", function(){ if(!document.hidden) atualizarGaleria(); });
@@ -421,6 +435,6 @@ $("search").addEventListener("input", function(){ render(this.value); });
 main();
 })();
 </script>
-<script>/* v90 link personalizado */(function(){try{var p=new URLSearchParams(location.search);var cor=p.get("cor");if(cor&&/^#[0-9a-f]{6}$/i.test(cor)){document.documentElement.style.setProperty("--gold",cor);document.documentElement.style.setProperty("--gold2",cor);}var festa=p.get("festa");if(festa){var nome=festa.replace(/-/g," ").replace(/\b\w/g,function(c){return c.toUpperCase();});document.title=nome+" — MK Audiovisual";var h=document.querySelector("header h1");if(h)h.textContent=nome;}}catch(e){}})();</script>
+<script>/* v90 link personalizado */(function(){try{var p=new URLSearchParams(location.search);var cor=p.get("cor");if(cor&&/^#[0-9a-f]{6}$/i.test(cor)){var _r=parseInt(cor.slice(1,3),16),_g=parseInt(cor.slice(3,5),16),_b=parseInt(cor.slice(5,7),16);if((0.2126*_r+0.7152*_g+0.0722*_b)>46){document.documentElement.style.setProperty("--gold",cor);document.documentElement.style.setProperty("--gold2",cor);}} /* v94: cor quase preta nao some com texto e botoes */var festa=p.get("festa");if(festa){var nome=festa.replace(/-/g," ").replace(/\b\w/g,function(c){return c.toUpperCase();});document.title=nome+" — MK Audiovisual";var h=document.querySelector("header h1");if(h)h.textContent=nome;}}catch(e){}})();</script>
 </body>
 </html>
