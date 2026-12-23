@@ -484,7 +484,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v90";
+window.MK360_VERSION = "v91";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -9070,7 +9070,7 @@ body.totem #screen-capture #btnRec{display:none!important}
       var asc = (a.asc && a.asc.length >= 2) ? a.asc : new Uint8Array([0x11, 0x90]);
       var esds = fullBox("esds", 0, 0, u8concat([
         new Uint8Array([0x03, 23 + asc.length, 0x00, 0x02, 0x00]),
-        new Uint8Array([0x04, 17, 0x40, 0x15, 0x00, 0x00, 0x00]),
+        new Uint8Array([0x04, 13, 0x40, 0x15, 0x00, 0x00, 0x00]), /* v91: era 17 (errado) e quebrava a leitura da trilha de audio */
         u32(192000), u32(128000),
         new Uint8Array([0x05, asc.length]), asc,
         new Uint8Array([0x06, 0x01, 0x02])
@@ -9250,12 +9250,12 @@ body.totem #screen-capture #btnRec{display:none!important}
   async function codificarVideo89(order, fpsOrigem){
     if(!window.VideoEncoder || typeof VideoFrame === "undefined") throw new Error("sem-webcodecs");
     var fps = fpsOrigem * 2; /* 12->24fps: cada quadro do efeito entra 2x, amostra real */
-    var W = 540, H = 960;
+    var W = 720, H = 1280; /* v91: final no tamanho cheio da doutrina */
     var codecs = ["avc1.640028", "avc1.64001f", "avc1.42001f", "avc1.42E01E"];
     var cfg = null;
     for(var c = 0; c < codecs.length; c++){
-      var cand = {codec:codecs[c], width:W, height:H, bitrate:3500000, framerate:fps,
-                  avc:{format:"avc"}, latencyMode:"quality"};
+      var cand = {codec:codecs[c], width:W, height:H, bitrate:6000000, framerate:fps,
+                  avc:{format:"avc"}, latencyMode:"realtime"} /* v91: realtime = sem B-frames; ctts/elst nao confundem WhatsApp/AirDrop */;
       try{
         if(window.VideoEncoder.isConfigSupported){
           var sup = await VideoEncoder.isConfigSupported(cand);
@@ -9307,14 +9307,14 @@ body.totem #screen-capture #btnRec{display:none!important}
   /* Reserva sem WebCodecs: MediaRecorder, mas a liberacao depende da
      CONTAGEM de amostras do MP4 gerado — esparso nao sai. */
   async function reservaMediaRecorder89(order, fpsOrigem){
-    var fps = fpsOrigem;
-    var canvas = document.createElement("canvas"); canvas.width = 360; canvas.height = 640;
+    var fps = fpsOrigem * 2; /* v91: reserva DENSA (24fps, cada quadro 2x) igual ao caminho WebCodecs */
+    var canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
     var ctx = canvas.getContext("2d");
     var cs = canvas.captureStream(fps);
     var vtrack = cs.getVideoTracks()[0];
     var mime = (typeof pickMime === "function") ? pickMime() : "";
     if(mime.indexOf("mp4") < 0) throw new Error("reserva-sem-mp4");
-    var mr = new MediaRecorder(cs, {mimeType:mime, videoBitsPerSecond:2500000});
+    var mr = new MediaRecorder(cs, {mimeType:mime, videoBitsPerSecond:6000000});
     var pedacos = [];
     var fim = new Promise(function(res, rej){
       mr.ondataavailable = function(e){ if(e.data && e.data.size) pedacos.push(e.data); };
@@ -9327,25 +9327,25 @@ body.totem #screen-capture #btnRec{display:none!important}
       var iv = setInterval(function(){
         var el = performance.now() - t0;
         var idx = Math.floor(el / msQuadro);
-        if(idx >= order.length){
+        if(idx >= order.length * 2){
           clearInterval(iv);
           try{ mr.stop(); }catch(e){}
           res(); return;
         }
-        var im = order[idx];
-        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 360, 640);
-        if(im) ctx.drawImage(im, 0, 0, 360, 640);
+        var im = order[Math.floor(idx / 2)];
+        ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 720, 1280);
+        if(im) ctx.drawImage(im, 0, 0, 720, 1280);
         /* variacao visivel em faixa inteira: quadro novo de verdade */
         ctx.fillStyle = "rgba(255,255,255," + (0.02 + (idx % 7) * 0.01) + ")";
-        ctx.fillRect(0, 636, 360, 4);
+        ctx.fillRect(0, 1272, 720, 8);
         if(vtrack && vtrack.requestFrame) try{ vtrack.requestFrame(); }catch(e){}
-        if(typeof setProg === "function") setProg(15 + Math.round(idx / order.length * 80), "Gerando vídeo final... " + Math.round(idx / order.length * 100) + "%");
+        if(typeof setProg === "function") setProg(15 + Math.round(idx / (order.length * 2) * 80), "Gerando vídeo final... " + Math.round(idx / (order.length * 2) * 100) + "%");
       }, Math.max(20, msQuadro / 2));
     });
     var blob = await fim;
     var info = parseMp4Info(new Uint8Array(await blob.arrayBuffer()));
     window._mk89UltimaInfo = info;
-    if(!arquivoDenso(info, order.length, order.length / fps))
+    if(!arquivoDenso(info, order.length * 2, order.length / fpsOrigem))
       throw new Error("reserva-esparsa:" + info.videoSamples + " quadros");
     return blob;
   }
@@ -9437,8 +9437,8 @@ body.totem #screen-capture #btnRec{display:none!important}
       blob.arrayBuffer().then(function(buf){
         var info = parseMp4Info(new Uint8Array(buf));
         window._mk89UltimaInfo = info;
-        if(arquivoDenso(info, 756, 31.5) || (info.videoSamples >= 600 && info.durationSec >= 25)){
-          window._mk89FinalVerificado = blob;
+        if(info.durationSec >= 25 && info.videoSamples >= info.durationSec * 20){ /* v91: densidade de amostras prova os ~31s */
+          window._mk89FinalVerificado = blob; window._mk91FinalVerificado = blob; window._mk91Info = info;
           finalBlob = blob;
           showFinalAnterior89.apply(self, args);
           return;
@@ -9854,5 +9854,77 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 
+<script>
+/* ===== v91: UM arquivo final canonico, verificado, em TODOS os canais =====
+   Defeito (Claudinho, 22/12 23:41): WhatsApp/AirDrop chegando com 3-4s
+   em vez de ~30/31s. Causas achadas na auditoria:
+   1) WhatsApp com numero ia pelo LINK do servidor quando o video ja
+      tinha subido — outro caminho, outra copia (podia ser copia antiga/
+      leve/esparsa), nao o arquivo verificado do aparelho.
+   2) Reserva sem WebCodecs (iPhone) gravava 12fps 360x640 e o portao
+      fixo de 600 amostras barrava sempre; e o encoder WebCodecs em
+      latencyMode quality gerava B-frames (ctts/elst) que transcodificador
+      de WhatsApp/AirDrop pode ler cortado. Corrigido no nucleo v89
+      (realtime, 720x1280, reserva densa 24fps, portao por densidade,
+      esds do audio com comprimento certo).
+   3) Modulos antigos religavam botoes de enviar durante a geracao.
+   Regra v91: compartilhar (WhatsApp, AirDrop, Baixar, Enviar) so sai
+   com o finalBlob VERIFICADO por contagem de amostras+durecao
+   (window._mk91FinalVerificado, mesmo objeto). Sem verificacao, o
+   toque nao manda nada: avisa e gera de novo. WhatsApp sempre recebe
+   o ARQUIVO canonico em anexo; link fica so pro QR/galeria. */
+(function(){
+  function ehPreset(){
+    try{ return !!(window._v55 && window._v55.fx && window._v55.fx.indexOf("preset") >= 0); }catch(e){ return false; }
+  }
+  function verificado(){
+    try{
+      return !!(typeof finalBlob !== "undefined" && finalBlob &&
+        finalBlob.type && finalBlob.type.indexOf("video/") === 0 &&
+        window._mk91FinalVerificado === finalBlob);
+    }catch(e){ return false; }
+  }
+  function avisarGerando(){
+    var bd = document.getElementById("processingBadge");
+    if(bd){ bd.style.display = "block";
+      bd.textContent = "⏳ O vídeo de ~31 segundos ainda está fechando no aparelho. O envio libera sozinho quando ele estiver pronto e conferido — não sai vídeo curto."; }
+    try{ if(typeof setProg === "function") setProg(5, "Fechando o vídeo de ~31s…"); }catch(e){}
+  }
+  /* Portao sincrono (nao perde o gesto do toque): sem arquivo
+     verificado, nenhum canal de envio dispara. */
+  document.addEventListener("click", function(e){
+    var t = e.target && e.target.closest ? e.target.closest("#btnSharePrev,#btnShare,#btnWhatsPrev,#btnSendClient,#btnDownload,#btnNearbyShare") : null;
+    if(!t || !ehPreset()) return;
+    if(verificado()) return; /* fluxo normal, arquivo canonico */
+    e.preventDefault(); e.stopImmediatePropagation();
+    avisarGerando();
+    try{
+      if(typeof origBlob !== "undefined" && origBlob && typeof renderingFinal !== "undefined" && !renderingFinal &&
+         typeof renderFinalVideo === "function") renderFinalVideo();
+    }catch(err){}
+  }, true);
+  /* WhatsApp = arquivo em anexo, sempre o mesmo finalBlob verificado.
+     O link do servidor continua existindo so pro QR Code/galeria. */
+  try{
+    if(typeof sendVideoWhatsApp === "function"){
+      var _sendOrig91 = sendVideoWhatsApp;
+      sendVideoWhatsApp = function(blob, name, linkDireto){
+        if(blob) return _sendOrig91(blob, name, ""); /* forca anexo, nunca link */
+        return _sendOrig91(blob, name, linkDireto);
+      };
+    }
+  }catch(e){}
+  /* Selo de conferencia na tela: duracao e quadros do arquivo que sai. */
+  setInterval(function(){
+    try{
+      if(!verificado() || !window._mk91Info) return;
+      var sr = document.getElementById("shareReady");
+      if(sr && sr.textContent.indexOf("conferido") < 0)
+        sr.textContent = "✅ Vídeo pronto e conferido: " + window._mk91Info.durationSec.toFixed(0) +
+          " segundos, " + window._mk91Info.videoSamples + " quadros — é esse arquivo que vai pro WhatsApp e pro AirDrop.";
+    }catch(e){}
+  }, 500);
+})();
+</script>
 </body>
 </html>

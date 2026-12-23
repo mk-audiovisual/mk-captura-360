@@ -1,7 +1,7 @@
-/* MK Captura 360 — Service Worker v90
+/* MK Captura 360 — Service Worker v91
    Rede-primeiro nas páginas, cache só reserva offline. Assets
    stale-while-revalidate. Range (vídeo) nunca passa pelo cache. */
-var CACHE = "mk-captura-360-v90";
+var CACHE = "mk-captura-360-v91";
 var FILES = ["./","index.html","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","./galeria.html","tutorial-mk360.mp4"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
