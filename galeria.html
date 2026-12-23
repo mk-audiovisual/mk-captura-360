@@ -841,5 +841,89 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 })();
 </script>
 
+
+<!-- v102: tela da TV limpa (print real dele, 23/12 01:02: mosaico e QR
+     funcionando, mas o seletor "Modelo da TV" ficava aberto tampando o
+     meio da tela e o QR grande tampava um video inteiro do mosaico).
+     Agora: botao pequeno "Modelo" no canto abre o seletor, escolheu
+     fecha sozinho, e sem tocar ele some em poucos segundos. Os
+     controles da TV somem durante o video e voltam ao tocar/mover.
+     QR pequeno no canto inferior, sobre a borda, escaneavel, legenda
+     curta — sem tampar video nenhum. -->
+<style>
+#v97TVQRG{right:10px;bottom:58px;border-radius:12px;padding:8px 8px 5px;max-width:170px}
+#v97TVQRG .qrbox{width:clamp(104px,16vmin,150px);height:clamp(104px,16vmin,150px);min-width:104px;min-height:104px}
+#v97TVQRG p{margin:5px 0 1px;font-size:clamp(11px,1.7vmin,15px);white-space:nowrap}
+#v97TVQRG .aviso{font-size:12px;max-width:150px;white-space:normal}
+#v97ModelBarG.on{display:none}
+#v97ModelBarG.on.aberto{display:flex;flex-direction:column;align-items:stretch;left:10px;right:auto;top:52px;transform:none;max-width:240px;z-index:96}
+#v97ModelBarG button{padding:10px 12px;text-align:left}
+#v97GridG{padding:10px 10px 64px}
+#v102ModeloBtn{position:fixed;left:10px;top:10px;z-index:97;display:none;background:rgba(0,0,0,.62);color:#f0b429;border:1px solid rgba(212,175,55,.85);border-radius:999px;padding:8px 14px;font-weight:800;font-size:14px;cursor:pointer;transition:opacity .35s}
+#v102ModeloBtn.on{display:block}
+#v95TVBarG{transition:opacity .35s}
+body.v102-sem-controles #v102ModeloBtn,body.v102-sem-controles #v95TVBarG.on{opacity:0;pointer-events:none}
+</style>
+<script>
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+var idleTimer=null;
+function bar(){return $("v97ModelBarG");}
+function fechar(){var b=bar(); if(b)b.classList.remove("aberto");}
+function aberto(){var b=bar(); return !!(b&&b.classList.contains("aberto"));}
+function mostrarControles(){
+  document.body.classList.remove("v102-sem-controles");
+  if(idleTimer)clearTimeout(idleTimer);
+  /* seletor aberto: 6s sem tocar fecha e some; fechado: controles
+     somem em 4s durante o video */
+  idleTimer=setTimeout(function(){
+    fechar();
+    document.body.classList.add("v102-sem-controles");
+  },aberto()?6000:4000);
+}
+function build(){
+  if($("v102ModeloBtn"))return;
+  var btn=document.createElement("button");
+  btn.type="button"; btn.id="v102ModeloBtn"; btn.textContent="📺 Modelo";
+  btn.setAttribute("aria-label","Escolher o modelo da TV");
+  document.body.appendChild(btn);
+  btn.onclick=function(e){
+    e.stopPropagation();
+    var b=bar(); if(!b)return;
+    b.classList.toggle("aberto");
+    mostrarControles();
+  };
+  /* escolheu o modelo: fecha sozinho na hora */
+  document.addEventListener("click",function(e){
+    var b=bar();
+    if(b&&aberto()&&b.contains(e.target)&&e.target.tagName==="BUTTON"){
+      setTimeout(function(){fechar();mostrarControles();},120);
+    }
+  },true);
+  /* tocar/mover/tecla traz os controles de volta */
+  ["pointerdown","touchstart","mousemove","keydown"].forEach(function(ev){
+    document.addEventListener(ev,function(){mostrarControles();},{passive:true});
+  });
+  /* botao so aparece com o Modo TV/apresentacao ligado (barra .on da v97);
+     legenda do QR curta */
+  setInterval(function(){
+    var b=bar();
+    var ligado=!!(b&&b.classList.contains("on"));
+    btn.classList.toggle("on",ligado);
+    if(!ligado){fechar();document.body.classList.remove("v102-sem-controles");}
+    var card=$("v97TVQRG");
+    if(card){
+      var p=card.querySelector("p:not(.aviso)");
+      if(p&&p.textContent.indexOf("Baixe seu vídeo")<0)p.textContent="📱 Baixe seu vídeo";
+    }
+  },500);
+  mostrarControles();
+}
+window.__v102TV={abrir:function(){var b=bar();if(b)b.classList.add("aberto");mostrarControles();},
+  fechar:fechar,mostrarControles:mostrarControles};
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
+})();
+</script>
 </body>
 </html>
