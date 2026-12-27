@@ -1,8 +1,8 @@
-/* MK Captura 360 — Service Worker v124
+/* MK Captura 360 — Service Worker v125
    Rede-primeiro nas páginas, cache só reserva offline. Assets
    stale-while-revalidate. Range (vídeo) nunca passa pelo cache. */
-var CACHE = "mk-captura-360-v124";
-var FILES = ["./","index.html","voz/contagem-1.mp3","voz/contagem-2.mp3","voz/contagem-3.mp3","voz/contagem-4.mp3","voz/contagem-5.mp3","voz/obrigado.mp3","voz/prepare-se.mp3","voz/cabine-geral.mp3","voz/cabine-casal.mp3","voz/cabine-familia.mp3","voz/cabine-amigas.mp3","voz/cabine-amigos.mp3","voz/cabine-colegas.mp3","voz/cabine-lgbt.mp3","voz/cabine-mais-uma.mp3","voz/cabine-ultima.mp3","voz/cabine-perfeito.mp3","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","./galeria.html","tutorial-mk360.mp4"];
+var CACHE = "mk-captura-360-v125";
+var FILES = ["./","index.html","voz/contagem-1.mp3","voz/contagem-2.mp3","voz/contagem-3.mp3","voz/contagem-4.mp3","voz/contagem-5.mp3","voz/obrigado.mp3","voz/prepare-se.mp3","voz/cabine-geral.mp3","voz/cabine-homem.mp3","voz/cabine-mulher.mp3","voz/cabine-casal.mp3","voz/cabine-familia.mp3","voz/cabine-amigas.mp3","voz/cabine-amigos.mp3","voz/cabine-colegas.mp3","voz/cabine-lgbt.mp3","voz/cabine-mais-uma.mp3","voz/cabine-ultima.mp3","voz/cabine-perfeito.mp3","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","./galeria.html","tutorial-mk360.mp4"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
     return Promise.all(FILES.map(function(f){ return c.add(f).catch(function(){}); }));
