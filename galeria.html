@@ -246,7 +246,7 @@ var listaChave = "";
 var _v96FilaTV = []; /* v96: videos novos entram como proximos do loop da TV */
 var _v96ListaInicial = true;
 var _v96TodosAntes = [];
-var _v121Retorno = -1, _v121MostrandoNovo = false; /* v121: depois do novo, volta pra fila */
+var _v122Retorno = -1, _v122MostrandoNovo = false; /* v122: depois do novo, volta pra fila */
 /* Aplica o resultado da busca e diz se a lista MUDOU (vídeo novo ou
    removido). O título, o contador e o banner atualizam sempre; a grade só
    é redesenhada quando muda — e nunca no meio de um vídeo tocando. */
@@ -268,7 +268,7 @@ function aplicarResultado(res){
   } else {
     todos = [];
   }
-  todos.sort(function(a,b){ return String(a.criadoEm||"").localeCompare(String(b.criadoEm||"")) || String(a.nome||"").localeCompare(String(b.nome||"")); }); /* v121: fila na ordem que chegou */
+  todos.sort(function(a,b){ return String(a.criadoEm||"").localeCompare(String(b.criadoEm||"")) || String(a.nome||"").localeCompare(String(b.nome||"")); }); /* v122: fila na ordem que chegou */
   var nomeEv = (porJson && porJson.nome) || "";
   $("evName").textContent = (area==="totem"?"📸 Totem/Cabine — ":area==="360"?"🎥 Plataforma 360 — ":"") + (nomeEv ? "Evento: " + nomeEv : "Evento MK Audiovisual");
   var meta = [];
@@ -290,7 +290,7 @@ function aplicarResultado(res){
   }
   _v96TodosAntes = todos.slice();
   _v96ListaInicial = false;
-  if(window.__v121GaleriaChegou) try{ window.__v121GaleriaChegou(todos.length, _v96FilaTV.length, todos.map(function(v){ return v.link; })); }catch(e){} /* v121 */
+  if(window.__v122GaleriaChegou) try{ window.__v122GaleriaChegou(todos.length, _v96FilaTV.length, todos.map(function(v){ return v.link; })); }catch(e){} /* v122 */
   var novaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome; }).join(","); /* v94: pct nao redesenha a grade (rolagem nao pula); barra atualiza no lugar */
   var mudou = novaChave !== listaChave;
   return mudou; /* a chave só avança quando a grade é redesenhada (ver main/atualizarGaleria) */
@@ -364,7 +364,7 @@ function fecharViewer(){
 }
 function slideMostrar(i){
   if(!slideshowOn) return;
-  /* v121: video novo e mostrado assim que o atual termina (todos os
+  /* v122: video novo e mostrado assim que o atual termina (todos os
      novos, na ordem); depois a fila VOLTA pra posicao onde estava. */
   if(params.get("tv") === "1" && todos.length){
     var _achouNovo = false;
@@ -373,22 +373,22 @@ function slideMostrar(i){
       var _pos = -1;
       for(var _k=0;_k<todos.length;_k++){ if(todos[_k].caminho === _cam){ _pos = _k; break; } }
       if(_pos >= 0){
-        if(!_v121MostrandoNovo){ _v121Retorno = ((i % todos.length) + todos.length) % todos.length; _v121MostrandoNovo = true; }
+        if(!_v122MostrandoNovo){ _v122Retorno = ((i % todos.length) + todos.length) % todos.length; _v122MostrandoNovo = true; }
         i = _pos; _achouNovo = true; break;
       }
     }
-    if(!_achouNovo && _v121MostrandoNovo){
-      _v121MostrandoNovo = false;
-      if(_v121Retorno >= 0 && _v121Retorno < todos.length && _v121Retorno !== slideIdx) i = _v121Retorno;
-      _v121Retorno = -1;
+    if(!_achouNovo && _v122MostrandoNovo){
+      _v122MostrandoNovo = false;
+      if(_v122Retorno >= 0 && _v122Retorno < todos.length && _v122Retorno !== slideIdx) i = _v122Retorno;
+      _v122Retorno = -1;
     }
   }
   var lista = (new URLSearchParams(location.search).get("tv")==="1" && todos.length) ? todos : (visiveis.length ? visiveis : todos); /* v95: na TV o loop usa a lista fresca, video novo entra sozinho */
   if(!lista.length){ slideshowParar(); return; }
   slideIdx = ((i % lista.length) + lista.length) % lista.length;
   var v = lista[slideIdx];
-  window.__v121Slide = {idx: slideIdx, total: lista.length, novos: _v96FilaTV.length,
-    retorno: _v121Retorno, mostrandoNovo: _v121MostrandoNovo, nome: v.nome || ""}; /* v121: barra da fila */
+  window.__v122Slide = {idx: slideIdx, total: lista.length, novos: _v96FilaTV.length,
+    retorno: _v122Retorno, mostrandoNovo: _v122MostrandoNovo, nome: v.nome || ""}; /* v122: barra da fila */
   abrirViewer(v);
   if(slideTimer){ clearTimeout(slideTimer); slideTimer = null; }
   if(ehFoto(v)){ slideTimer = setTimeout(function(){ slideMostrar(slideIdx + 1); }, 5000); }
@@ -404,7 +404,7 @@ function slideshowIniciar(){
   var lista = (new URLSearchParams(location.search).get("tv")==="1" && todos.length) ? todos : (visiveis.length ? visiveis : todos); /* v95: na TV o loop usa a lista fresca, video novo entra sozinho */
   if(!lista.length) return;
   slideshowOn = true;
-  _v96FilaTV.length = 0; _v121Retorno = -1; _v121MostrandoNovo = false; /* v121 */
+  _v96FilaTV.length = 0; _v122Retorno = -1; _v122MostrandoNovo = false; /* v122 */
   $("btnSlide").textContent = "⏸ Parar apresentação";
   slideMostrar(0);
 }
@@ -412,7 +412,7 @@ function slideshowParar(){
   if(slideTimer){ clearTimeout(slideTimer); slideTimer = null; }
   if(!slideshowOn) return;
   slideshowOn = false;
-  _v96FilaTV.length = 0; _v121Retorno = -1; _v121MostrandoNovo = false; /* v121 */
+  _v96FilaTV.length = 0; _v122Retorno = -1; _v122MostrandoNovo = false; /* v122 */
   $("btnSlide").textContent = "▶ Apresentação automática";
 }
 /* Copia o link direto de download (o mesmo do botão Baixar): o cliente cola
@@ -518,7 +518,7 @@ if([0,90,180,270].indexOf(rot)<0){try{rot=parseInt(localStorage.getItem("mk360_t
 var modelo=params.get("modelo")||"destaque";
 var festa=params.get("festa")||"MK AUDIOVISUAL";
 function aplicarRot(){
-  if(window.__v121AplicarRotG && window.__v121AplicarRotG(rot)) return; /* v121 */
+  if(window.__v122AplicarRotG && window.__v122AplicarRotG(rot)) return; /* v122 */
   [$("viewerVideo"),$("viewerImg")].forEach(function(el){
     if(!el)return;
     el.style.transform="rotate("+rot+"deg)";
@@ -572,7 +572,7 @@ function build(){
     }catch(e){}
   };
   $("v95TVGo").onclick=function(){
-    try{ sessionStorage.setItem("mk121_tv_ligada","1"); }catch(e){} /* v121: se nao tiver video ainda, liga sozinha quando o primeiro chegar */
+    try{ sessionStorage.setItem("mk121_tv_ligada","1"); }catch(e){} /* v122: se nao tiver video ainda, liga sozinha quando o primeiro chegar */
     st.classList.remove("on");
     try{
       if(document.documentElement.requestFullscreen){var p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(function(){});}
@@ -620,7 +620,7 @@ function urlGaleria(){
   if(params.get("festa"))p.set("festa",params.get("festa"));
   if(params.get("cor"))p.set("cor",params.get("cor"));
   p.set("mk","1");
-  if(params.get("area"))p.set("area",params.get("area")); /* v121 */
+  if(params.get("area"))p.set("area",params.get("area")); /* v122 */
   if(params.get("fonte"))p.set("fonte",params.get("fonte"));
   return location.origin+location.pathname+"?"+p.toString();
 }
@@ -735,7 +735,7 @@ function urlGaleria(){
   if(params.get("festa"))p.set("festa",params.get("festa"));
   if(params.get("cor"))p.set("cor",params.get("cor"));
   p.set("mk","1");
-  if(params.get("area"))p.set("area",params.get("area")); /* v121 */
+  if(params.get("area"))p.set("area",params.get("area")); /* v122 */
   if(params.get("fonte"))p.set("fonte",params.get("fonte"));
   return location.origin+location.pathname+"?"+p.toString();
 }
@@ -969,7 +969,7 @@ window.__v102TV={abrir:function(){var b=bar();if(b)b.classList.add("aberto");mos
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
 })();
 </script>
-<!-- v121: Modo TV na segunda tela compartilhada — fila visivel, video
+<!-- v122: Modo TV na segunda tela compartilhada — fila visivel, video
      novo mostra e volta pra fila, orientacao (em pe / deitada / cabeca
      pra baixo), tela cheia PREENCHENDO (ou inteiro), controles que
      somem, tela que nao apaga e liga sozinha quando o primeiro video
@@ -981,21 +981,21 @@ body.mk121-tv.mk121-preencher #viewerVideo,body.mk121-tv.mk121-preencher #viewer
 body.mk121-tv.mk121-inteiro #viewerVideo,body.mk121-tv.mk121-inteiro #viewerImg{object-fit:contain!important}
 body.mk121-tv #viewer .v-top,body.mk121-tv #viewer .v-actions{position:relative;z-index:3;transition:opacity .35s;padding:10px 12px}
 body.mk121-tv.mk121-oculto #viewer .v-top,body.mk121-tv.mk121-oculto #viewer .v-actions,
-body.mk121-tv.mk121-oculto #v121BarG,body.mk121-tv.mk121-oculto #v97ModelBarG,
+body.mk121-tv.mk121-oculto #v122BarG,body.mk121-tv.mk121-oculto #v97ModelBarG,
 body.mk121-tv.mk121-oculto #v95TVBarG{opacity:0!important;pointer-events:none!important}
-#v121BarG{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:97;display:none;flex-direction:column;gap:7px;align-items:center;background:rgba(0,0,0,.78);border:1px solid #d4af37;border-radius:16px;padding:9px 12px;max-width:97vw;transition:opacity .35s}
-#v121BarG.on{display:flex}
-#v121FilaG{color:#fff;font-weight:800;font-size:clamp(14px,2.4vmin,20px);text-align:center;line-height:1.3}
-#v121FilaG .novo{color:#f0b429}
-#v121ChipsG{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:94vw}
-#v121ChipsG span{min-width:30px;text-align:center;padding:4px 7px;border-radius:9px;background:#222;color:#ccc;border:1px solid #555;font-weight:800;font-size:14px}
-#v121ChipsG span.atual{background:#f0b429;color:#111;border-color:#f0b429}
-#v121ChipsG span.retorno{border-color:#2ecc71;color:#2ecc71}
-#v121BtnsG{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
-#v121BtnsG button{background:#222;color:#fff;border:1px solid #d4af37;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer;font-size:15px}
-#v121BtnsG button.on{background:#f0b429;color:#111}
-#v121ToastG{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:98;background:rgba(0,0,0,.85);border:2px solid #f0b429;color:#fff;border-radius:16px;padding:14px 20px;font-weight:800;font-size:clamp(17px,3.4vmin,28px);text-align:center;display:none;pointer-events:none;max-width:92vw}
-#v121ToastG.on{display:block}
+#v122BarG{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:97;display:none;flex-direction:column;gap:7px;align-items:center;background:rgba(0,0,0,.78);border:1px solid #d4af37;border-radius:16px;padding:9px 12px;max-width:97vw;transition:opacity .35s}
+#v122BarG.on{display:flex}
+#v122FilaG{color:#fff;font-weight:800;font-size:clamp(14px,2.4vmin,20px);text-align:center;line-height:1.3}
+#v122FilaG .novo{color:#f0b429}
+#v122ChipsG{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:94vw}
+#v122ChipsG span{min-width:30px;text-align:center;padding:4px 7px;border-radius:9px;background:#222;color:#ccc;border:1px solid #555;font-weight:800;font-size:14px}
+#v122ChipsG span.atual{background:#f0b429;color:#111;border-color:#f0b429}
+#v122ChipsG span.retorno{border-color:#2ecc71;color:#2ecc71}
+#v122BtnsG{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#v122BtnsG button{background:#222;color:#fff;border:1px solid #d4af37;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer;font-size:15px}
+#v122BtnsG button.on{background:#f0b429;color:#111}
+#v122ToastG{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:98;background:rgba(0,0,0,.85);border:2px solid #f0b429;color:#fff;border-radius:16px;padding:14px 20px;font-weight:800;font-size:clamp(17px,3.4vmin,28px);text-align:center;display:none;pointer-events:none;max-width:92vw}
+#v122ToastG.on{display:block}
 </style>
 <script>
 (function(){
@@ -1041,13 +1041,13 @@ function aplicarRotG(rotParam){
   }
   [0,90,180,270].forEach(function(d){
     var b=$("v95GRot"+d);if(b)b.classList.toggle("on",d===rot);
-    var x=$("v121GRot"+d);if(x)x.classList.toggle("on",d===rot);
+    var x=$("v122GRot"+d);if(x)x.classList.toggle("on",d===rot);
   });
-  var bp=$("v121GPreencher");if(bp){bp.classList.toggle("on",preencher);
+  var bp=$("v122GPreencher");if(bp){bp.classList.toggle("on",preencher);
     bp.textContent=preencher?"⛶ Preenchendo a tela":"🖼 Inteiro (sem cortar)";}
   return true;
 }
-window.__v121AplicarRotG=aplicarRotG;
+window.__v122AplicarRotG=aplicarRotG;
 function setRot(d){
   rot=d;
   try{localStorage.setItem("mk360_tv_rot",String(d));}catch(e){}
@@ -1096,10 +1096,10 @@ function mostrarControles(){
 });
 /* aviso + liga sozinha quando o primeiro chegar (segundo plano) */
 var toastTimer=null,ultimosNovos=0,links=[];
-window.__v121GaleriaChegou=function(total,novos,listaLinks){
+window.__v122GaleriaChegou=function(total,novos,listaLinks){
   if(listaLinks)links=listaLinks;
   if(novos>ultimosNovos&&apresentando()){
-    var t=$("v121ToastG");
+    var t=$("v122ToastG");
     if(t){t.innerHTML="✨ Vídeo novo entrou!<br><small>Mostra assim que o atual terminar e volta pra fila"+
       (novos>1?" ("+novos+" novos esperando)":"")+"</small>";
       t.classList.add("on");
@@ -1120,7 +1120,7 @@ window.__v121GaleriaChegou=function(total,novos,listaLinks){
 /* pre-carrega o proximo da fila */
 var preVideo=null,preSrc="";
 function preCarregar(){
-  var est=window.__v121Slide;if(!est||!links.length)return;
+  var est=window.__v122Slide;if(!est||!links.length)return;
   var prox=links[(est.idx+1)%links.length];
   if(!prox||prox===preSrc)return;
   if(!preVideo){preVideo=document.createElement("video");
@@ -1129,15 +1129,15 @@ function preCarregar(){
   preSrc=prox;preVideo.src=prox;try{preVideo.load();}catch(e){}
 }
 function atualizarBarra(){
-  var bar=$("v121BarG");if(!bar)return;
+  var bar=$("v122BarG");if(!bar)return;
   var ligada=apresentando();
   bar.classList.toggle("on",ligada);
   if(!ligada){document.body.classList.remove("mk121-tv","mk121-oculto");
     if(wakeLock){try{wakeLock.release();}catch(e){}wakeLock=null;}
     return;}
   pedirWake();aplicarRotG();preCarregar();
-  var est=window.__v121Slide||{idx:0,total:0,novos:0,retorno:-1,mostrandoNovo:false};
-  var fila=$("v121FilaG"),chips=$("v121ChipsG");
+  var est=window.__v122Slide||{idx:0,total:0,novos:0,retorno:-1,mostrandoNovo:false};
+  var fila=$("v122FilaG"),chips=$("v122ChipsG");
   if(est.mostrandoNovo){
     fila.innerHTML="✨ <span class='novo'>Mostrando vídeo novo</span> — depois volta pra fila"+
       (est.retorno>=0?" na posição "+(est.retorno+1):"")+
@@ -1157,32 +1157,32 @@ function atualizarBarra(){
   if(chips._html!==html){chips._html=html;chips.innerHTML=html;}
 }
 function build(){
-  if($("v121BarG"))return;
-  var bar=document.createElement("div");bar.id="v121BarG";
-  bar.innerHTML='<div id="v121FilaG">📺 Fila do Modo TV</div><div id="v121ChipsG"></div>'+
-   '<div id="v121BtnsG">'+
-   '<button id="v121GRot0">⬆ Em pé</button>'+
-   '<button id="v121GRot90">➡ Deitada</button>'+
-   '<button id="v121GRot180">⬇ Cabeça pra baixo</button>'+
-   '<button id="v121GRot270">⬅ Deitada</button>'+
-   '<button id="v121GPreencher">⛶ Preenchendo a tela</button>'+
-   '<button id="v121GFull">⛶ Tela cheia</button>'+
+  if($("v122BarG"))return;
+  var bar=document.createElement("div");bar.id="v122BarG";
+  bar.innerHTML='<div id="v122FilaG">📺 Fila do Modo TV</div><div id="v122ChipsG"></div>'+
+   '<div id="v122BtnsG">'+
+   '<button id="v122GRot0">⬆ Em pé</button>'+
+   '<button id="v122GRot90">➡ Deitada</button>'+
+   '<button id="v122GRot180">⬇ Cabeça pra baixo</button>'+
+   '<button id="v122GRot270">⬅ Deitada</button>'+
+   '<button id="v122GPreencher">⛶ Preenchendo a tela</button>'+
+   '<button id="v122GFull">⛶ Tela cheia</button>'+
    '</div>';
   document.body.appendChild(bar);
-  var toast=document.createElement("div");toast.id="v121ToastG";document.body.appendChild(toast);
-  [0,90,180,270].forEach(function(d){$("v121GRot"+d).onclick=function(){setRot(d);};});
-  $("v121GPreencher").onclick=function(){
+  var toast=document.createElement("div");toast.id="v122ToastG";document.body.appendChild(toast);
+  [0,90,180,270].forEach(function(d){$("v122GRot"+d).onclick=function(){setRot(d);};});
+  $("v122GPreencher").onclick=function(){
     preencher=!preencher;
     try{localStorage.setItem("mk360_tv_preencher",preencher?"1":"0");}catch(e){}
     aplicarRotG();mostrarControles();
   };
-  $("v121GFull").onclick=function(){telaCheia();mostrarControles();};
+  $("v122GFull").onclick=function(){telaCheia();mostrarControles();};
   window.addEventListener("resize",function(){aplicarRotG();});
   setInterval(atualizarBarra,700);
   atualizarBarra();
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
-window.__v121TVG={setRot:setRot,telaCheia:telaCheia,aplicarRotG:aplicarRotG};
+window.__v122TVG={setRot:setRot,telaCheia:telaCheia,aplicarRotG:aplicarRotG};
 })();
 </script>
 </body>
