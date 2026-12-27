@@ -97,6 +97,9 @@ var DIAS = 5;
 var MS_DIA = 86400000;
 var params = new URLSearchParams(location.search);
 var evento = params.get("evento") || "";
+var area = params.get("area")==="totem" ? "totem" : (params.get("area")==="360" ? "360" : "");
+var pastaEvento = area ? ((area==="totem"?"totem":"plataforma-360")+"/"+evento) : evento; /* v120 */
+var pastaLegada = evento;
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function publicUrl(path){ return SB_URL + "/storage/v1/object/public/" + BUCKET + "/" + path.split("/").map(function(p){ return encodeURIComponent(p); }).join("/"); }
@@ -169,17 +172,17 @@ function mostrarBanner(){
   b.textContent = "Este link fica válido por mais " + min + " dias. Baixe seus vídeos antes do prazo.";
   b.className = "banner";
 }
-function listarPorAPI(){
+function listarPastaAPI(pasta){
   return fetch(SB_URL + "/storage/v1/object/list/" + BUCKET, {
     method: "POST",
     headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"},
-    body: JSON.stringify({prefix: evento + "/", limit: 500, offset: 0, sortBy: {column: "created_at", order: "asc"}}) /* v94: evento grande nao corta em 200 */
+    body: JSON.stringify({prefix: pasta + "/", limit: 500, offset: 0, sortBy: {column: "created_at", order: "asc"}})
   }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
   .then(function(files){
     var out = [];
     (files || []).forEach(function(f){
-      if(!f || !f.name || f.name === "galeria.json") return; /* galeria.json não é vídeo */
-      var path = evento + "/" + f.name;
+      if(!f || !f.name || f.name === "galeria.json" || !f.id) return;
+      var path = pasta + "/" + f.name;
       var criado = f.created_at || (f.metadata && f.metadata.lastModified) || "";
       out.push({nome: f.name, caminho: path, link: publicUrl(path), download: downloadUrl(path, f.name),
         criadoEm: criado, diasRestantes: diasRestantes(criado),
@@ -188,8 +191,15 @@ function listarPorAPI(){
     return out;
   });
 }
+function listarPorAPI(){
+  /* v120: pasta da area primeiro; link antigo cai na pasta legada. */
+  return listarPastaAPI(pastaEvento).then(function(out){
+    if(out.length || pastaEvento===pastaLegada) return out;
+    return listarPastaAPI(pastaLegada);
+  });
+}
 function lerGaleriaJson(){
-  return fetch(publicUrl(evento + "/galeria.json"), {cache: "no-store"})
+  return fetch(publicUrl(pastaEvento + "/galeria.json"), {cache: "no-store"}).then(function(r){ return r.ok?r:fetch(publicUrl(pastaLegada + "/galeria.json"), {cache: "no-store"}); })
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(j){
       var nome = j && j.nome ? j.nome : "";
@@ -208,12 +218,12 @@ function listarSubindo(){
   return fetch(SB_URL + "/storage/v1/object/list/" + BUCKET, {
     method: "POST",
     headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"},
-    body: JSON.stringify({prefix: "_progresso/" + evento + "/", limit: 50, offset: 0})
+    body: JSON.stringify({prefix: "_progresso/" + pastaEvento + "/", limit: 50, offset: 0})
   }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
   .then(function(files){
     var nomes = (files || []).filter(function(f){ return f && f.name && /\.json$/.test(f.name); }).map(function(f){ return f.name; });
     return Promise.all(nomes.map(function(n){
-      return fetch(publicUrl("_progresso/" + evento + "/" + n), {cache: "no-store"})
+      return fetch(publicUrl("_progresso/" + pastaEvento + "/" + n), {cache: "no-store"})
         .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
     }));
   }).then(function(lista){
@@ -236,6 +246,7 @@ var listaChave = "";
 var _v96FilaTV = []; /* v96: videos novos entram como proximos do loop da TV */
 var _v96ListaInicial = true;
 var _v96TodosAntes = [];
+var _v121Retorno = -1, _v121MostrandoNovo = false; /* v121: depois do novo, volta pra fila */
 /* Aplica o resultado da busca e diz se a lista MUDOU (vídeo novo ou
    removido). O título, o contador e o banner atualizam sempre; a grade só
    é redesenhada quando muda — e nunca no meio de um vídeo tocando. */
@@ -257,8 +268,9 @@ function aplicarResultado(res){
   } else {
     todos = [];
   }
+  todos.sort(function(a,b){ return String(a.criadoEm||"").localeCompare(String(b.criadoEm||"")) || String(a.nome||"").localeCompare(String(b.nome||"")); }); /* v121: fila na ordem que chegou */
   var nomeEv = (porJson && porJson.nome) || "";
-  $("evName").textContent = nomeEv ? "Evento: " + nomeEv : "Evento MK Audiovisual";
+  $("evName").textContent = (area==="totem"?"📸 Totem/Cabine — ":area==="360"?"🎥 Plataforma 360 — ":"") + (nomeEv ? "Evento: " + nomeEv : "Evento MK Audiovisual");
   var meta = [];
   if(porJson && porJson.cliente) meta.push("Cliente: " + porJson.cliente);
   if(porJson && porJson.data) meta.push("Data: " + porJson.data.split("-").reverse().join("/"));
@@ -278,6 +290,7 @@ function aplicarResultado(res){
   }
   _v96TodosAntes = todos.slice();
   _v96ListaInicial = false;
+  if(window.__v121GaleriaChegou) try{ window.__v121GaleriaChegou(todos.length, _v96FilaTV.length, todos.map(function(v){ return v.link; })); }catch(e){} /* v121 */
   var novaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome; }).join(","); /* v94: pct nao redesenha a grade (rolagem nao pula); barra atualiza no lugar */
   var mudou = novaChave !== listaChave;
   return mudou; /* a chave só avança quando a grade é redesenhada (ver main/atualizarGaleria) */
@@ -351,17 +364,31 @@ function fecharViewer(){
 }
 function slideMostrar(i){
   if(!slideshowOn) return;
-  /* v96: se subiu video novo, ele e o proximo; senao segue a sequencia */
-  if(params.get("tv") === "1" && _v96FilaTV.length && todos.length){
-    var _cam = _v96FilaTV.shift();
-    var _pos = -1;
-    for(var _k=0;_k<todos.length;_k++){ if(todos[_k].caminho === _cam){ _pos = _k; break; } }
-    if(_pos >= 0) i = _pos;
+  /* v121: video novo e mostrado assim que o atual termina (todos os
+     novos, na ordem); depois a fila VOLTA pra posicao onde estava. */
+  if(params.get("tv") === "1" && todos.length){
+    var _achouNovo = false;
+    while(_v96FilaTV.length){
+      var _cam = _v96FilaTV.shift();
+      var _pos = -1;
+      for(var _k=0;_k<todos.length;_k++){ if(todos[_k].caminho === _cam){ _pos = _k; break; } }
+      if(_pos >= 0){
+        if(!_v121MostrandoNovo){ _v121Retorno = ((i % todos.length) + todos.length) % todos.length; _v121MostrandoNovo = true; }
+        i = _pos; _achouNovo = true; break;
+      }
+    }
+    if(!_achouNovo && _v121MostrandoNovo){
+      _v121MostrandoNovo = false;
+      if(_v121Retorno >= 0 && _v121Retorno < todos.length && _v121Retorno !== slideIdx) i = _v121Retorno;
+      _v121Retorno = -1;
+    }
   }
   var lista = (new URLSearchParams(location.search).get("tv")==="1" && todos.length) ? todos : (visiveis.length ? visiveis : todos); /* v95: na TV o loop usa a lista fresca, video novo entra sozinho */
   if(!lista.length){ slideshowParar(); return; }
   slideIdx = ((i % lista.length) + lista.length) % lista.length;
   var v = lista[slideIdx];
+  window.__v121Slide = {idx: slideIdx, total: lista.length, novos: _v96FilaTV.length,
+    retorno: _v121Retorno, mostrandoNovo: _v121MostrandoNovo, nome: v.nome || ""}; /* v121: barra da fila */
   abrirViewer(v);
   if(slideTimer){ clearTimeout(slideTimer); slideTimer = null; }
   if(ehFoto(v)){ slideTimer = setTimeout(function(){ slideMostrar(slideIdx + 1); }, 5000); }
@@ -377,6 +404,7 @@ function slideshowIniciar(){
   var lista = (new URLSearchParams(location.search).get("tv")==="1" && todos.length) ? todos : (visiveis.length ? visiveis : todos); /* v95: na TV o loop usa a lista fresca, video novo entra sozinho */
   if(!lista.length) return;
   slideshowOn = true;
+  _v96FilaTV.length = 0; _v121Retorno = -1; _v121MostrandoNovo = false; /* v121 */
   $("btnSlide").textContent = "⏸ Parar apresentação";
   slideMostrar(0);
 }
@@ -384,6 +412,7 @@ function slideshowParar(){
   if(slideTimer){ clearTimeout(slideTimer); slideTimer = null; }
   if(!slideshowOn) return;
   slideshowOn = false;
+  _v96FilaTV.length = 0; _v121Retorno = -1; _v121MostrandoNovo = false; /* v121 */
   $("btnSlide").textContent = "▶ Apresentação automática";
 }
 /* Copia o link direto de download (o mesmo do botão Baixar): o cliente cola
@@ -489,6 +518,7 @@ if([0,90,180,270].indexOf(rot)<0){try{rot=parseInt(localStorage.getItem("mk360_t
 var modelo=params.get("modelo")||"destaque";
 var festa=params.get("festa")||"MK AUDIOVISUAL";
 function aplicarRot(){
+  if(window.__v121AplicarRotG && window.__v121AplicarRotG(rot)) return; /* v121 */
   [$("viewerVideo"),$("viewerImg")].forEach(function(el){
     if(!el)return;
     el.style.transform="rotate("+rot+"deg)";
@@ -542,6 +572,7 @@ function build(){
     }catch(e){}
   };
   $("v95TVGo").onclick=function(){
+    try{ sessionStorage.setItem("mk121_tv_ligada","1"); }catch(e){} /* v121: se nao tiver video ainda, liga sozinha quando o primeiro chegar */
     st.classList.remove("on");
     try{
       if(document.documentElement.requestFullscreen){var p=document.documentElement.requestFullscreen();if(p&&p.catch)p.catch(function(){});}
@@ -553,7 +584,7 @@ function build(){
       var btn=$("btnSlide");
       if(btn&&btn.style.display!=="none"){btn.click();bar.classList.add("on");fx.classList.add("on");aplicarRot();return;}
       if(++tentativas<40){setTimeout(ligar,500);return;}
-      alert("Ainda não há vídeos neste evento. Assim que o primeiro subir, toque em Apresentação automática — os próximos entram sozinhos.");
+      alert("Ainda não há vídeos neste evento. Deixe esta tela aberta: assim que o primeiro subir, o Modo TV liga sozinho e os próximos entram na fila.");
       bar.classList.add("on");fx.classList.add("on");aplicarRot();
     })();
   };
@@ -589,6 +620,8 @@ function urlGaleria(){
   if(params.get("festa"))p.set("festa",params.get("festa"));
   if(params.get("cor"))p.set("cor",params.get("cor"));
   p.set("mk","1");
+  if(params.get("area"))p.set("area",params.get("area")); /* v121 */
+  if(params.get("fonte"))p.set("fonte",params.get("fonte"));
   return location.origin+location.pathname+"?"+p.toString();
 }
 function desenhar(){
@@ -702,6 +735,8 @@ function urlGaleria(){
   if(params.get("festa"))p.set("festa",params.get("festa"));
   if(params.get("cor"))p.set("cor",params.get("cor"));
   p.set("mk","1");
+  if(params.get("area"))p.set("area",params.get("area")); /* v121 */
+  if(params.get("fonte"))p.set("fonte",params.get("fonte"));
   return location.origin+location.pathname+"?"+p.toString();
 }
 /* ---------- QR sempre visivel ---------- */
@@ -745,15 +780,23 @@ function buscarLista(){
   var evento=params.get("evento")||"";
   if(!evento||buscando)return;
   buscando=true;
-  fetch(SB_URL+"/storage/v1/object/list/videos-360",{
-    method:"POST",
-    headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},
-    body:JSON.stringify({prefix:evento+"/",limit:500,offset:0,sortBy:{column:"created_at",order:"asc"}})
-  }).then(function(r){return r.ok?r.json():[];}).then(function(files){
-    listaTV=(files||[]).filter(function(f){return f&&f.name&&f.name!=="galeria.json";}).map(function(f){
-      return {src:publicUrl(evento+"/"+f.name),nome:f.name,foto:/\.(jpe?g|png|gif)$/i.test(f.name)};
+  var areaTV=params.get("area")==="totem"?"totem":(params.get("area")==="360"?"360":"");
+  var pastaTV=areaTV?((areaTV==="totem"?"totem":"plataforma-360")+"/"+evento):evento;
+  function listar(pasta){
+    return fetch(SB_URL+"/storage/v1/object/list/videos-360",{
+      method:"POST",
+      headers:{apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"},
+      body:JSON.stringify({prefix:pasta+"/",limit:500,offset:0,sortBy:{column:"created_at",order:"asc"}})
+    }).then(function(r){return r.ok?r.json():[];}).then(function(files){
+      return (files||[]).filter(function(f){return f&&f.name&&f.name!=="galeria.json"&&f.id;}).map(function(f){
+        return {src:publicUrl(pasta+"/"+f.name),nome:f.name,foto:/\.(jpe?g|png|gif)$/i.test(f.name)};
+      });
     });
-  }).catch(function(){}).then(function(){buscando=false;});
+  }
+  listar(pastaTV).then(function(lista){
+    if(lista.length||pastaTV===evento) return lista;
+    return listar(evento); /* legado */
+  }).then(function(lista){ listaTV=lista||[]; }).catch(function(){}).then(function(){buscando=false;});
 }
 /* ---------- grade/mosaico de verdade ---------- */
 var gridSig="",gridOffset=0;
@@ -924,6 +967,222 @@ function build(){
 window.__v102TV={abrir:function(){var b=bar();if(b)b.classList.add("aberto");mostrarControles();},
   fechar:fechar,mostrarControles:mostrarControles};
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
+})();
+</script>
+<!-- v121: Modo TV na segunda tela compartilhada — fila visivel, video
+     novo mostra e volta pra fila, orientacao (em pe / deitada / cabeca
+     pra baixo), tela cheia PREENCHENDO (ou inteiro), controles que
+     somem, tela que nao apaga e liga sozinha quando o primeiro video
+     chegar. A lista ja confere de 3 em 3s em segundo plano. -->
+<style>
+body.mk121-tv #viewer{padding:0!important;background:#000}
+body.mk121-tv #viewerVideo,body.mk121-tv #viewerImg{position:absolute!important;z-index:1;background:#000;margin:0!important;flex:none!important;min-height:0!important}
+body.mk121-tv.mk121-preencher #viewerVideo,body.mk121-tv.mk121-preencher #viewerImg{object-fit:cover!important}
+body.mk121-tv.mk121-inteiro #viewerVideo,body.mk121-tv.mk121-inteiro #viewerImg{object-fit:contain!important}
+body.mk121-tv #viewer .v-top,body.mk121-tv #viewer .v-actions{position:relative;z-index:3;transition:opacity .35s;padding:10px 12px}
+body.mk121-tv.mk121-oculto #viewer .v-top,body.mk121-tv.mk121-oculto #viewer .v-actions,
+body.mk121-tv.mk121-oculto #v121BarG,body.mk121-tv.mk121-oculto #v97ModelBarG,
+body.mk121-tv.mk121-oculto #v95TVBarG{opacity:0!important;pointer-events:none!important}
+#v121BarG{position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:97;display:none;flex-direction:column;gap:7px;align-items:center;background:rgba(0,0,0,.78);border:1px solid #d4af37;border-radius:16px;padding:9px 12px;max-width:97vw;transition:opacity .35s}
+#v121BarG.on{display:flex}
+#v121FilaG{color:#fff;font-weight:800;font-size:clamp(14px,2.4vmin,20px);text-align:center;line-height:1.3}
+#v121FilaG .novo{color:#f0b429}
+#v121ChipsG{display:flex;gap:5px;flex-wrap:wrap;justify-content:center;max-width:94vw}
+#v121ChipsG span{min-width:30px;text-align:center;padding:4px 7px;border-radius:9px;background:#222;color:#ccc;border:1px solid #555;font-weight:800;font-size:14px}
+#v121ChipsG span.atual{background:#f0b429;color:#111;border-color:#f0b429}
+#v121ChipsG span.retorno{border-color:#2ecc71;color:#2ecc71}
+#v121BtnsG{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+#v121BtnsG button{background:#222;color:#fff;border:1px solid #d4af37;border-radius:10px;padding:9px 12px;font-weight:800;cursor:pointer;font-size:15px}
+#v121BtnsG button.on{background:#f0b429;color:#111}
+#v121ToastG{position:fixed;left:50%;top:12%;transform:translateX(-50%);z-index:98;background:rgba(0,0,0,.85);border:2px solid #f0b429;color:#fff;border-radius:16px;padding:14px 20px;font-weight:800;font-size:clamp(17px,3.4vmin,28px);text-align:center;display:none;pointer-events:none;max-width:92vw}
+#v121ToastG.on{display:block}
+</style>
+<script>
+(function(){
+"use strict";
+var params=new URLSearchParams(location.search);
+function $(id){return document.getElementById(id);}
+var preencher=true;
+try{preencher=localStorage.getItem("mk360_tv_preencher")!=="0";}catch(e){}
+var rot=parseInt(params.get("rot"),10);
+if([0,90,180,270].indexOf(rot)<0){try{rot=parseInt(localStorage.getItem("mk360_tv_rot"),10)||0;}catch(e){rot=0;}}
+function apresentando(){
+  var b=$("btnSlide"),viewer=$("viewer");
+  return !!(b&&/Parar/.test(b.textContent||"")&&viewer&&viewer.classList.contains("open"));
+}
+function aplicarRotG(rotParam){
+  if(typeof rotParam==="number"&&[0,90,180,270].indexOf(rotParam)>=0)rot=rotParam;
+  var ligada=apresentando();
+  document.body.classList.toggle("mk121-tv",ligada);
+  document.body.classList.toggle("mk121-preencher",preencher);
+  document.body.classList.toggle("mk121-inteiro",!preencher);
+  [$("viewerVideo"),$("viewerImg")].forEach(function(el){
+    if(!el)return;
+    if(!ligada){el.style.position="";el.style.left="";el.style.top="";el.style.width="";el.style.height="";
+      el.style.maxWidth="";el.style.maxHeight="";el.style.transform=rot?"rotate("+rot+"deg)":"";return;}
+    el.style.position="absolute";el.style.maxWidth="none";el.style.maxHeight="none";
+    if(rot===90||rot===270){
+      el.style.width="100dvh";el.style.height="100dvw";
+      el.style.left="50%";el.style.top="50%";
+      el.style.transform="translate(-50%,-50%) rotate("+rot+"deg)";
+    }else{
+      el.style.width="100%";el.style.height="100%";
+      el.style.left="0";el.style.top="0";
+      el.style.transform=rot?"rotate("+rot+"deg)":"";
+    }
+  });
+  var fx=$("v95Faixa");
+  if(fx){
+    if(rot===90||rot===270){
+      fx.style.width="100dvh";fx.style.left="50%";fx.style.right="auto";fx.style.bottom="auto";fx.style.top="50%";
+      fx.style.transform="translate(-50%,-50%) rotate("+rot+"deg) translateY(42dvh)";
+    }else if(rot===180){fx.style.width="";fx.style.left="";fx.style.right="";fx.style.bottom="";fx.style.top="";fx.style.transform="rotate(180deg)";}
+    else{fx.style.width="";fx.style.left="";fx.style.right="";fx.style.bottom="";fx.style.top="";fx.style.transform="";}
+  }
+  [0,90,180,270].forEach(function(d){
+    var b=$("v95GRot"+d);if(b)b.classList.toggle("on",d===rot);
+    var x=$("v121GRot"+d);if(x)x.classList.toggle("on",d===rot);
+  });
+  var bp=$("v121GPreencher");if(bp){bp.classList.toggle("on",preencher);
+    bp.textContent=preencher?"⛶ Preenchendo a tela":"🖼 Inteiro (sem cortar)";}
+  return true;
+}
+window.__v121AplicarRotG=aplicarRotG;
+function setRot(d){
+  rot=d;
+  try{localStorage.setItem("mk360_tv_rot",String(d));}catch(e){}
+  var b=$("v95GRot"+d);
+  if(b&&b.onclick){b.onclick();} /* mantem a rotacao do modulo da TV em sincronia */
+  aplicarRotG(d);mostrarControles();
+  try{
+    if(screen.orientation&&screen.orientation.lock){
+      var p=screen.orientation.lock((d===90||d===270)?"landscape":"portrait");
+      if(p&&p.catch)p.catch(function(){});
+    }
+  }catch(e){}
+}
+function telaCheia(){
+  try{
+    if(document.fullscreenElement)document.exitFullscreen().catch(function(){});
+    else if(document.documentElement.requestFullscreen){
+      var p=document.documentElement.requestFullscreen();
+      if(p&&p.catch)p.catch(function(){alert("Este navegador não liberou a tela cheia. Use o botão de tela cheia do próprio aparelho/TV.");});
+    }else alert("Este navegador não tem tela cheia. Na TV, use o zoom/tela cheia do controle.");
+  }catch(e){}
+  setTimeout(function(){aplicarRotG();},350);
+}
+/* tela nao apaga */
+var wakeLock=null;
+function pedirWake(){
+  try{
+    if(navigator.wakeLock&&navigator.wakeLock.request&&!wakeLock){
+      navigator.wakeLock.request("screen").then(function(w){wakeLock=w;
+        w.addEventListener("release",function(){wakeLock=null;});}).catch(function(){});
+    }
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden&&apresentando()){pedirWake();aplicarRotG();}
+});
+/* controles somem sozinhos */
+var ocultaTimer=null;
+function mostrarControles(){
+  document.body.classList.remove("mk121-oculto");
+  if(ocultaTimer)clearTimeout(ocultaTimer);
+  if(apresentando())ocultaTimer=setTimeout(function(){document.body.classList.add("mk121-oculto");},4500);
+}
+["pointerdown","mousemove","touchstart","keydown"].forEach(function(ev){
+  document.addEventListener(ev,function(){if(apresentando())mostrarControles();},{passive:true});
+});
+/* aviso + liga sozinha quando o primeiro chegar (segundo plano) */
+var toastTimer=null,ultimosNovos=0,links=[];
+window.__v121GaleriaChegou=function(total,novos,listaLinks){
+  if(listaLinks)links=listaLinks;
+  if(novos>ultimosNovos&&apresentando()){
+    var t=$("v121ToastG");
+    if(t){t.innerHTML="✨ Vídeo novo entrou!<br><small>Mostra assim que o atual terminar e volta pra fila"+
+      (novos>1?" ("+novos+" novos esperando)":"")+"</small>";
+      t.classList.add("on");
+      if(toastTimer)clearTimeout(toastTimer);
+      toastTimer=setTimeout(function(){t.classList.remove("on");},5000);}
+    mostrarControles();
+  }
+  ultimosNovos=novos;
+  if(total>0&&params.get("tv")==="1"&&!apresentando()){
+    var ligada=false;try{ligada=sessionStorage.getItem("mk121_tv_ligada")==="1";}catch(e){}
+    var btn=$("btnSlide");
+    if(ligada&&btn&&btn.style.display!=="none"&&!/Parar/.test(btn.textContent||"")){
+      btn.click(); /* primeiro video chegou: a TV liga sozinha */
+      setTimeout(function(){aplicarRotG();mostrarControles();pedirWake();},400);
+    }
+  }
+};
+/* pre-carrega o proximo da fila */
+var preVideo=null,preSrc="";
+function preCarregar(){
+  var est=window.__v121Slide;if(!est||!links.length)return;
+  var prox=links[(est.idx+1)%links.length];
+  if(!prox||prox===preSrc)return;
+  if(!preVideo){preVideo=document.createElement("video");
+    preVideo.muted=true;preVideo.playsInline=true;preVideo.preload="auto";
+    preVideo.style.display="none";document.body.appendChild(preVideo);}
+  preSrc=prox;preVideo.src=prox;try{preVideo.load();}catch(e){}
+}
+function atualizarBarra(){
+  var bar=$("v121BarG");if(!bar)return;
+  var ligada=apresentando();
+  bar.classList.toggle("on",ligada);
+  if(!ligada){document.body.classList.remove("mk121-tv","mk121-oculto");
+    if(wakeLock){try{wakeLock.release();}catch(e){}wakeLock=null;}
+    return;}
+  pedirWake();aplicarRotG();preCarregar();
+  var est=window.__v121Slide||{idx:0,total:0,novos:0,retorno:-1,mostrandoNovo:false};
+  var fila=$("v121FilaG"),chips=$("v121ChipsG");
+  if(est.mostrandoNovo){
+    fila.innerHTML="✨ <span class='novo'>Mostrando vídeo novo</span> — depois volta pra fila"+
+      (est.retorno>=0?" na posição "+(est.retorno+1):"")+
+      (est.novos?" • "+est.novos+" novo(s) esperando":"");
+  }else{
+    fila.innerHTML="📺 Fila: vídeo "+(est.idx+1)+" de "+est.total+
+      (est.novos?" • <span class='novo'>✨ "+est.novos+" novo(s) entra(m) em seguida</span>":" • vídeo novo entra sozinho");
+  }
+  var ini=0,fim=est.total;
+  if(est.total>24){ini=Math.max(0,Math.min(est.idx-8,est.total-24));fim=ini+24;}
+  var html=ini>0?"<span>…</span>":"";
+  for(var i=ini;i<fim;i++){
+    var cls=i===est.idx?"atual":(i===est.retorno?"retorno":"");
+    html+="<span class='"+cls+"'>"+(i+1)+(i===est.retorno&&i!==est.idx?"↩":"")+"</span>";
+  }
+  if(fim<est.total)html+="<span>…</span>";
+  if(chips._html!==html){chips._html=html;chips.innerHTML=html;}
+}
+function build(){
+  if($("v121BarG"))return;
+  var bar=document.createElement("div");bar.id="v121BarG";
+  bar.innerHTML='<div id="v121FilaG">📺 Fila do Modo TV</div><div id="v121ChipsG"></div>'+
+   '<div id="v121BtnsG">'+
+   '<button id="v121GRot0">⬆ Em pé</button>'+
+   '<button id="v121GRot90">➡ Deitada</button>'+
+   '<button id="v121GRot180">⬇ Cabeça pra baixo</button>'+
+   '<button id="v121GRot270">⬅ Deitada</button>'+
+   '<button id="v121GPreencher">⛶ Preenchendo a tela</button>'+
+   '<button id="v121GFull">⛶ Tela cheia</button>'+
+   '</div>';
+  document.body.appendChild(bar);
+  var toast=document.createElement("div");toast.id="v121ToastG";document.body.appendChild(toast);
+  [0,90,180,270].forEach(function(d){$("v121GRot"+d).onclick=function(){setRot(d);};});
+  $("v121GPreencher").onclick=function(){
+    preencher=!preencher;
+    try{localStorage.setItem("mk360_tv_preencher",preencher?"1":"0");}catch(e){}
+    aplicarRotG();mostrarControles();
+  };
+  $("v121GFull").onclick=function(){telaCheia();mostrarControles();};
+  window.addEventListener("resize",function(){aplicarRotG();});
+  setInterval(atualizarBarra,700);
+  atualizarBarra();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",build);else build();
+window.__v121TVG={setRot:setRot,telaCheia:telaCheia,aplicarRotG:aplicarRotG};
 })();
 </script>
 </body>
