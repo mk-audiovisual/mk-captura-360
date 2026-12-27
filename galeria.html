@@ -1300,5 +1300,28 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 window.__v122TVG={setRot:setRot,telaCheia:telaCheia,aplicarRotG:aplicarRotG};
 })();
 </script>
+<script>
+/* v148: foto do Totem baixa como imagem .jpg, nunca como video.
+   O bucket guarda a foto com Content-Type de video; aqui os bytes
+   sao baixados e salvos com tipo e extensao de imagem. */
+document.addEventListener("click", function(ev){
+  var a = ev.target.closest ? ev.target.closest("a") : null;
+  if(!a) return;
+  var ehBaixarFoto = /Baixar foto/.test(a.textContent || "") || (a.id === "viewerDl" && /\.(jpe?g|png|webp)$/i.test(a.getAttribute("download") || ""));
+  if(!ehBaixarFoto) return;
+  var href = a.href || ""; if(!/^https?:/.test(href)) return;
+  ev.preventDefault();
+  var nome = a.getAttribute("download") || decodeURIComponent((href.split("download=")[1] || "").split("&")[0]) || "foto-totem-mk-audiovisual.jpg";
+  if(!/\.(jpe?g|png|webp)$/i.test(nome)) nome = nome.replace(/\.[^.]*$/,"") + ".jpg";
+  var limpo = href.split("?")[0];
+  fetch(limpo).then(function(r){ if(!r.ok) throw new Error("http"); return r.blob(); }).then(function(bl){
+    var tipo = /\.png$/i.test(nome) ? "image/png" : /\.webp$/i.test(nome) ? "image/webp" : "image/jpeg";
+    var url = URL.createObjectURL(new Blob([bl], {type:tipo}));
+    var d = document.createElement("a"); d.href = url; d.download = nome;
+    document.body.appendChild(d); d.click(); d.remove();
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+  }).catch(function(){ location.href = limpo + "?download=" + encodeURIComponent(nome); });
+}, true);
+</script>
 </body>
 </html>
