@@ -44,6 +44,18 @@ main{max-width:720px;margin:0 auto;padding:10px 14px 40px}
 .spin{width:34px;height:34px;border:3px solid #333;border-top-color:var(--gold);border-radius:50%;margin:14px auto;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
+/* v130: chegada bonita MK — logo, mensagem e contagem do carregamento */
+#mkSplash{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 90% at 50% 0%,#241a02 0%,#000 60%);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 22px}
+#mkSplash.on{display:flex}
+#mkSplash .mklogo{width:132px;height:132px;border-radius:50%;border:3px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:52px;font-weight:900;letter-spacing:2px;color:var(--gold2);background:radial-gradient(circle at 50% 35%,#2a2005,#000 75%);box-shadow:0 0 44px rgba(212,175,55,.45),inset 0 0 26px rgba(212,175,55,.25);animation:mkPulse 1.6s ease-in-out infinite}
+@keyframes mkPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}
+#mkSplash .mkbrand{margin-top:16px;color:var(--gold);letter-spacing:4px;font-weight:800;font-size:15px}
+#mkSplash h2{margin:14px 0 6px;font-size:26px;color:#fff}
+#mkSplash p{margin:0;color:var(--mut);font-size:15px;line-height:1.55;max-width:420px}
+#mkSplash .mkbar{width:min(420px,86vw);height:14px;border-radius:10px;background:#2a2a2a;border:1px solid var(--gold);overflow:hidden;margin:22px 0 10px}
+#mkSplash .mkfill{height:100%;width:0%;border-radius:10px;background:linear-gradient(90deg,var(--gold),#2ecc71);transition:width .6s ease}
+#mkSplash .mkpct{font-size:20px;font-weight:900;color:var(--gold2);min-height:26px}
+.heroFoto{width:100%;border-radius:16px;border:2px solid var(--gold);display:block;margin:12px 0 4px}
 /* Visualizador em tela cheia (segundo dispositivo): toca o vídeo clicado
    ocupando a tela toda, com fechar + WhatsApp + Baixar. */
 #viewer{position:fixed;inset:0;background:#000;z-index:50;display:none;flex-direction:column;padding:calc(10px + env(safe-area-inset-top)) 12px calc(14px + env(safe-area-inset-bottom))}
@@ -57,9 +69,17 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
 </style>
 </head>
 <body>
+<div id="mkSplash" role="status" aria-label="Carregando sua mídia MK Audiovisual">
+  <div class="mklogo">MK</div>
+  <div class="mkbrand">MK AUDIOVISUAL</div>
+  <h2 id="mkSplashTitulo">Sua foto está chegando! 📸</h2>
+  <p id="mkSplashSub">Aguarde nesta tela — ela aparece sozinha aqui, sem precisar recarregar. Já já você baixa e compartilha. ✨</p>
+  <div class="mkbar"><div class="mkfill" id="mkSplashFill"></div></div>
+  <div class="mkpct" id="mkSplashPct">Preparando…</div>
+</div>
 <header>
   <div class="logo">MK AUDIOVISUAL</div>
-  <h1>Baixe aqui seus vídeos</h1>
+  <h1 id="tituloGaleria">Baixe aqui seus vídeos</h1>
   <p class="ev" id="evName">Carregando evento…</p>
   <p class="sub" id="evMeta"></p>
 </header>
@@ -89,9 +109,17 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
 <script>
 (function(){
 "use strict";
-var _fonteCsmm = new URLSearchParams(location.search).get("fonte")==="csmm"; /* v119 */
-var SB_URL = _fonteCsmm ? "https://nghaaqjnaqtnullqrcxl.supabase.co" : "https://pxgseazqbdsiqinrosio.supabase.co";
-var SB_KEY = _fonteCsmm ? "sb_publishable_k3x1epVbedbUQSluG26POQ_yrHKWa3V" : "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+/* v130: QR antigo/sem area/sem fonte NAO pode cair em galeria vazia.
+   A galeria se encontra sozinha: tenta CSMM e MK, pasta Totem, pasta
+   Plataforma 360 e pasta legada, ate achar os arquivos do evento. */
+var _FONTE_CSMM = {nome:"csmm", url:"https://nghaaqjnaqtnullqrcxl.supabase.co", key:"sb_publishable_k3x1epVbedbUQSluG26POQ_yrHKWa3V"};
+var _FONTE_MK = {nome:"servidor", url:"https://pxgseazqbdsiqinrosio.supabase.co", key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo"};
+var _fonteParam = new URLSearchParams(location.search).get("fonte");
+var FONTES_TENTAR = _fonteParam==="servidor" ? [_FONTE_MK,_FONTE_CSMM] : [_FONTE_CSMM,_FONTE_MK];
+var _fonteCsmm = FONTES_TENTAR[0].nome==="csmm";
+var SB_URL = FONTES_TENTAR[0].url;
+var SB_KEY = FONTES_TENTAR[0].key;
+var _vencedor = null; /* {fonte, pasta} onde os arquivos realmente estao */
 var BUCKET = "videos-360";
 var DIAS = 5;
 var MS_DIA = 86400000;
@@ -100,6 +128,15 @@ var evento = params.get("evento") || "";
 var area = params.get("area")==="totem" ? "totem" : (params.get("area")==="360" ? "360" : "");
 var pastaEvento = area ? ((area==="totem"?"totem":"plataforma-360")+"/"+evento) : evento; /* v120 */
 var pastaLegada = evento;
+var PASTAS_TENTAR = [];
+(function(){
+  var ordem = area==="totem" ? ["totem/"+evento,"plataforma-360/"+evento,evento]
+            : area==="360" ? ["plataforma-360/"+evento,"totem/"+evento,evento]
+            : ["totem/"+evento,"plataforma-360/"+evento,evento]; /* v130 sem area: procura nas duas */
+  ordem.forEach(function(p){ if(PASTAS_TENTAR.indexOf(p)<0) PASTAS_TENTAR.push(p); });
+})();
+function ehFotoArea(){ return area==="totem" || (_vencedor && _vencedor.pasta.indexOf("totem/")===0); }
+function rotuloMidia(plural){ return ehFotoArea() ? (plural?"fotos":"foto") : (plural?"vídeos":"vídeo"); }
 function $(id){ return document.getElementById(id); }
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 function publicUrl(path){ return SB_URL + "/storage/v1/object/public/" + BUCKET + "/" + path.split("/").map(function(p){ return encodeURIComponent(p); }).join("/"); }
@@ -129,14 +166,20 @@ function render(filtro){
   }
   visiveis = vis; /* v94: busca sem resultado nao deixa indice velho pro copiar/visualizador */
   if(!todos.length){
-    list.innerHTML = htmlSub || '<div class="center"><p>Nenhum vídeo neste evento ainda.</p><p class="mut">Os vídeos aparecem aqui sozinhos assim que subirem para o servidor — esta página atualiza sozinha a cada 3 segundos, sem precisar recarregar.</p></div>';
+    list.innerHTML = htmlSub || '<div class="center"><p>Suas ' + rotuloMidia(true) + ' estão chegando… ✨</p><p class="mut">Aguarde nesta tela: aparece sozinho aqui assim que terminar de subir, sem precisar recarregar.</p></div>';
     return;
   }
   if(!vis.length){
     list.innerHTML = '<div class="center"><p>Nenhum vídeo com esse nome.</p><p class="mut">Tente outro nome ou limpe a busca.</p></div>';
     return;
   }
-  var html = htmlSub + '<div class="grid">'; /* v76 */
+  var html = htmlSub;
+  /* v130: imagem instantanea leve — a foto mais nova grande, na hora */
+  if(ehFotoArea() && vis.length){
+    var _ult = vis[vis.length-1];
+    if(/\.jpe?g$|\.png$/i.test(_ult.nome || "")) html += '<img class="heroFoto" src="' + esc(_ult.link) + '" alt="Sua foto MK Audiovisual">';
+  }
+  html += '<div class="grid">'; /* v76 */
   vis.forEach(function(v){
     var isFoto = (v.tipo || "").indexOf("image/") === 0 || /\.jpe?g$|\.png$/i.test(v.nome || "");
     var midia = isFoto
@@ -169,13 +212,15 @@ function mostrarBanner(){
   if(min === null){ b.textContent = "Os vídeos desta galeria ficam no ar por 5 dias a partir do envio. Baixe logo para não perder."; b.className = "banner"; return; }
   if(min <= 0){ b.textContent = "⚠ Este link expirou — os vídeos já saíram do ar. Fale com a MK Audiovisual para gerar um link novo."; b.className = "banner warn"; return; }
   if(min <= 1){ b.textContent = "⚠ Este link fica válido por mais 1 dia — baixe seus vídeos logo!"; b.className = "banner warn"; return; }
-  b.textContent = "Este link fica válido por mais " + min + " dias. Baixe seus vídeos antes do prazo.";
+  b.textContent = "Este link fica válido por mais " + min + " dias. Baixe suas " + rotuloMidia(true) + " antes do prazo.";
   b.className = "banner";
 }
-function listarPastaAPI(pasta){
-  return fetch(SB_URL + "/storage/v1/object/list/" + BUCKET, {
+function publicUrlFonte(fonte,path){ return fonte.url + "/storage/v1/object/public/" + BUCKET + "/" + path.split("/").map(function(p){ return encodeURIComponent(p); }).join("/"); }
+function listarPastaAPI(pasta, fonte){
+  fonte = fonte || FONTES_TENTAR[0];
+  return fetch(fonte.url + "/storage/v1/object/list/" + BUCKET, {
     method: "POST",
-    headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"},
+    headers: {apikey: fonte.key, Authorization: "Bearer " + fonte.key, "Content-Type": "application/json"},
     body: JSON.stringify({prefix: pasta + "/", limit: 500, offset: 0, sortBy: {column: "created_at", order: "asc"}})
   }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
   .then(function(files){
@@ -184,7 +229,7 @@ function listarPastaAPI(pasta){
       if(!f || !f.name || f.name === "galeria.json" || !f.id) return;
       var path = pasta + "/" + f.name;
       var criado = f.created_at || (f.metadata && f.metadata.lastModified) || "";
-      out.push({nome: f.name, caminho: path, link: publicUrl(path), download: downloadUrl(path, f.name),
+      out.push({nome: f.name, caminho: path, link: publicUrlFonte(fonte,path), download: publicUrlFonte(fonte,path) + "?download=" + encodeURIComponent(f.name),
         criadoEm: criado, diasRestantes: diasRestantes(criado),
         tamanho: (f.metadata && f.metadata.size) || 0, tipo: (f.metadata && f.metadata.mimetype) || "", leve: false, convidado: ""});
     });
@@ -192,20 +237,48 @@ function listarPastaAPI(pasta){
   });
 }
 function listarPorAPI(){
-  /* v120: pasta da area primeiro; link antigo cai na pasta legada. */
-  return listarPastaAPI(pastaEvento).then(function(out){
-    if(out.length || pastaEvento===pastaLegada) return out;
-    return listarPastaAPI(pastaLegada);
-  });
+  /* v130: descobre fonte+pasta reais (QR sem area/fonte nao fica vazio).
+     Depois de achar, as proximas buscas vao direto no vencedor. */
+  var combos = [];
+  if(_vencedor) combos.push(_vencedor);
+  FONTES_TENTAR.forEach(function(fonte){ PASTAS_TENTAR.forEach(function(pasta){
+    if(!_vencedor || _vencedor.fonte!==fonte || _vencedor.pasta!==pasta) combos.push({fonte:fonte,pasta:pasta});
+  });});
+  var i = 0;
+  function tentar(){
+    if(i >= combos.length) return Promise.resolve([]);
+    var c = combos[i++];
+    return listarPastaAPI(c.pasta, c.fonte).then(function(out){
+      if(out.length){
+        _vencedor = c; SB_URL = c.fonte.url; SB_KEY = c.fonte.key; pastaEvento = c.pasta;
+        if(c.pasta.indexOf("totem/")===0) area = "totem";
+        else if(c.pasta.indexOf("plataforma-360/")===0) area = "360";
+        return out;
+      }
+      return tentar();
+    }).catch(function(){ return tentar(); });
+  }
+  return tentar();
 }
 function lerGaleriaJson(){
-  return fetch(publicUrl(pastaEvento + "/galeria.json"), {cache: "no-store"}).then(function(r){ return r.ok?r:fetch(publicUrl(pastaLegada + "/galeria.json"), {cache: "no-store"}); })
+  var urls = [];
+  if(_vencedor) urls.push(publicUrlFonte(_vencedor.fonte, _vencedor.pasta + "/galeria.json"));
+  FONTES_TENTAR.forEach(function(fonte){ PASTAS_TENTAR.forEach(function(pasta){
+    var u = publicUrlFonte(fonte, pasta + "/galeria.json");
+    if(urls.indexOf(u)<0) urls.push(u);
+  });});
+  var i = 0;
+  function tentar(){
+    if(i >= urls.length) return Promise.reject(new Error("sem galeria.json"));
+    return fetch(urls[i++], {cache: "no-store"}).then(function(r){ return r.ok ? r : tentar(); }).catch(function(){ return tentar(); });
+  }
+  return tentar()
     .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
     .then(function(j){
       var nome = j && j.nome ? j.nome : "";
       var vids = (j && j.videos) || [];
       var out = vids.map(function(v){
-        return {nome: v.nome, caminho: v.caminho, link: v.link || publicUrl(v.caminho), download: v.download || downloadUrl(v.caminho, v.nome),
+        return {nome: v.nome, caminho: v.caminho, link: v.link || publicUrlFonte(_vencedor?_vencedor.fonte:FONTES_TENTAR[0], v.caminho), download: v.download || (publicUrlFonte(_vencedor?_vencedor.fonte:FONTES_TENTAR[0], v.caminho) + "?download=" + encodeURIComponent(v.nome)),
           criadoEm: v.criadoEm || "", diasRestantes: (v.expiraEm ? Math.ceil((Date.parse(v.expiraEm) - Date.now()) / MS_DIA) : (diasRestantes(v.criadoEm) !== null ? diasRestantes(v.criadoEm) : (v.diasRestantes !== undefined ? v.diasRestantes : null))), /* v94: recalcula; o gravado no JSON envelhece */
           tamanho: v.tamanho || 0, tipo: /\.jpe?g$|\.png$/i.test(v.nome || "") ? "image/jpeg" : "video/mp4",
           leve: !!v.leve, convidado: v.convidado || ""};
@@ -214,30 +287,65 @@ function lerGaleriaJson(){
     });
 }
 var subindo = []; /* v76: videos ainda subindo (_progresso/<evento>/*.json) */
-function listarSubindo(){
-  return fetch(SB_URL + "/storage/v1/object/list/" + BUCKET, {
+function listarSubindoPasta(fonte, pasta){
+  return fetch(fonte.url + "/storage/v1/object/list/" + BUCKET, {
     method: "POST",
-    headers: {apikey: SB_KEY, Authorization: "Bearer " + SB_KEY, "Content-Type": "application/json"},
-    body: JSON.stringify({prefix: "_progresso/" + pastaEvento + "/", limit: 50, offset: 0})
+    headers: {apikey: fonte.key, Authorization: "Bearer " + fonte.key, "Content-Type": "application/json"},
+    body: JSON.stringify({prefix: "_progresso/" + pasta + "/", limit: 50, offset: 0})
   }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
   .then(function(files){
     var nomes = (files || []).filter(function(f){ return f && f.name && /\.json$/.test(f.name); }).map(function(f){ return f.name; });
     return Promise.all(nomes.map(function(n){
-      return fetch(publicUrl("_progresso/" + pastaEvento + "/" + n), {cache: "no-store"})
+      return fetch(publicUrlFonte(fonte, "_progresso/" + pasta + "/" + n), {cache: "no-store"})
         .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
     }));
+  });
+}
+function listarSubindo(){
+  var combos = [];
+  if(_vencedor) combos.push(_vencedor);
+  FONTES_TENTAR.forEach(function(fonte){ PASTAS_TENTAR.forEach(function(pasta){
+    if(!_vencedor || _vencedor.fonte!==fonte || _vencedor.pasta!==pasta) combos.push({fonte:fonte,pasta:pasta});
+  });});
+  return Promise.all(combos.map(function(c){ return listarSubindoPasta(c.fonte,c.pasta).catch(function(){ return []; }); }))
+  .then(function(todas){
+    var lista = [];
+    todas.forEach(function(l){ (l||[]).forEach(function(j){ if(j) lista.push(j); }); });
+    return lista;
   }).then(function(lista){
     return (lista || []).filter(function(j){ return j && j.nome && j.estado !== "pronto" && (Date.now() - (j.atualizadoEm || 0) < 3600000); })
       .map(function(j){ return {nome: j.nome, pct: Math.max(0, Math.min(100, j.pct || 0)), estado: j.estado || "subindo"}; });
   }).catch(function(){ return []; });
 }
+/* v130: tela de chegada MK — logo bonito, mensagem e contagem */
+var _splashInicio = Date.now(), _splashTimer = null;
+function atualizarSplashMK(){
+  var sp = $("mkSplash"); if(!sp) return;
+  var mostrar = !todos.length && params.get("tv") !== "1" && !!evento;
+  sp.classList.toggle("on", mostrar);
+  if(!mostrar){ if(_splashTimer){ clearInterval(_splashTimer); _splashTimer = null; } return; }
+  $("mkSplashTitulo").textContent = ehFotoArea() ? "Sua foto está chegando! 📸" : "Seu vídeo está chegando! 🎥";
+  function pintar(){
+    var pct = null;
+    subindo.forEach(function(sv){ if(pct === null || sv.pct > pct) pct = sv.pct; });
+    var fill = $("mkSplashFill"), txt = $("mkSplashPct");
+    if(pct !== null && pct > 0){
+      fill.style.width = pct + "%";
+      txt.textContent = "Subindo… " + pct + "% — já já aparece aqui ✨";
+    } else {
+      var seg = Math.max(1, Math.round((Date.now() - _splashInicio) / 1000));
+      fill.style.width = Math.min(92, 12 + seg * 4) + "%";
+      txt.textContent = "Preparando… " + seg + "s — aguarde nesta tela 💛";
+    }
+  }
+  pintar();
+  if(!_splashTimer) _splashTimer = setInterval(pintar, 1000);
+}
 function buscarDados(){
-  /* A listagem da API é a fonte principal; o galeria.json é a reserva e é
-     ele que traz o nome do evento para o título. */
-  var pApi = listarPorAPI().catch(function(){ return null; });
-  var pJson = lerGaleriaJson().catch(function(){ return null; });
-  var pSub = listarSubindo();
-  return Promise.all([pApi, pJson, pSub]);
+  /* v130 sequencial: primeiro descobre onde esta, depois le o indice. */
+  return listarPorAPI().catch(function(){ return null; }).then(function(api){
+    return Promise.all([Promise.resolve(api), lerGaleriaJson().catch(function(){ return null; }), listarSubindo()]);
+  });
 }
 function chaveLista(lista){
   return (lista || []).map(function(v){ return (v.caminho || "") + "|" + (v.tamanho || 0) + "|" + (v.criadoEm || ""); }).sort().join(";");
@@ -274,7 +382,7 @@ function aplicarResultado(res){
   var meta = [];
   if(porJson && porJson.cliente) meta.push("Cliente: " + porJson.cliente);
   if(porJson && porJson.data) meta.push("Data: " + porJson.data.split("-").reverse().join("/"));
-  meta.push(todos.length ? todos.length + (todos.length === 1 ? " vídeo" : " vídeos") : (subindo.length ? subindo.length + " vídeo(s) subindo…" : "Nenhum vídeo enviado ainda")); /* v76 */
+  meta.push(todos.length ? todos.length + " " + rotuloMidia(todos.length!==1) : (subindo.length ? subindo.length + " " + rotuloMidia(true) + " subindo…" : "Preparando suas " + rotuloMidia(true) + "…")); /* v130 */
   $("evMeta").textContent = meta.join("  •  ");
   mostrarBanner();
   $("btnSlide").style.display = todos.length ? "" : "none";
@@ -291,6 +399,13 @@ function aplicarResultado(res){
   _v96TodosAntes = todos.slice();
   _v96ListaInicial = false;
   if(window.__v122GaleriaChegou) try{ window.__v122GaleriaChegou(todos.length, _v96FilaTV.length, todos.map(function(v){ return v.link; })); }catch(e){} /* v122 */
+  /* v130: titulo certo (fotos no Totem) + tela bonita MK enquanto carrega */
+  try{
+    $("tituloGaleria").textContent = ehFotoArea() ? "Baixe aqui suas fotos" : "Baixe aqui seus vídeos";
+    document.title = $("tituloGaleria").textContent + " — MK Audiovisual";
+    var _busca = $("search"); if(_busca) _busca.placeholder = ehFotoArea() ? "🔍 Procurar foto pelo nome…" : "🔍 Procurar vídeo pelo nome…";
+    atualizarSplashMK();
+  }catch(e){}
   var novaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome; }).join(","); /* v94: pct nao redesenha a grade (rolagem nao pula); barra atualiza no lugar */
   var mudou = novaChave !== listaChave;
   return mudou; /* a chave só avança quando a grade é redesenhada (ver main/atualizarGaleria) */
