@@ -96,7 +96,7 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
      vídeo em vídeo em sequência (em loop) até parar. -->
 <div id="viewer" role="dialog" aria-label="Ver vídeo em tela cheia">
   <div class="v-top"><span class="v-name" id="viewerName"></span><button class="v-close" id="viewerClose" aria-label="Fechar">✕</button></div>
-  <video id="viewerVideo" playsinline controls style="display:none"></video>
+  <video id="viewerVideo" playsinline webkit-playsinline preload="auto" controls style="display:none"></video>
   <img id="viewerImg" alt="" style="display:none">
   <div class="v-actions">
     <a class="btn" id="viewerWhats" target="_blank" rel="noopener">💬 WhatsApp</a>
@@ -460,8 +460,10 @@ function abrirViewer(v){
     vi.src = v.link; vi.style.display = "";
   } else {
     vi.removeAttribute("src"); vi.style.display = "none";
-    vv.src = v.link; vv.style.display = "";
-    try{ var _pr = vv.play(); if(_pr && _pr.catch) _pr.catch(function(){}); }catch(e){}
+    vv.src = v.link; vv.style.display = ""; vv.playsInline = true; vv.preload = "auto";
+    try{ vv.load(); }catch(e){}
+    /* v150 iPhone: Safari bloqueia som sem toque — reserva muda */
+    try{ var _pr = vv.play(); if(_pr && _pr.catch) _pr.catch(function(){ try{ vv.muted = true; var _p2 = vv.play(); if(_p2 && _p2.catch) _p2.catch(function(){}); }catch(e){} }); }catch(e){}
   }
   var waTxt = (foto ? "Sua foto do Totem" : "Seu vídeo da Plataforma 360") + " — MK Audiovisual: " + v.download; /* v139 */
   $("viewerWhats").href = "https://wa.me/?text=" + encodeURIComponent(waTxt);
