@@ -89,8 +89,9 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
 <script>
 (function(){
 "use strict";
-var SB_URL = "https://pxgseazqbdsiqinrosio.supabase.co";
-var SB_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+var _fonteCsmm = new URLSearchParams(location.search).get("fonte")==="csmm"; /* v119 */
+var SB_URL = _fonteCsmm ? "https://nghaaqjnaqtnullqrcxl.supabase.co" : "https://pxgseazqbdsiqinrosio.supabase.co";
+var SB_KEY = _fonteCsmm ? "sb_publishable_k3x1epVbedbUQSluG26POQ_yrHKWa3V" : "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
 var BUCKET = "videos-360";
 var DIAS = 5;
 var MS_DIA = 86400000;
@@ -736,8 +737,8 @@ function garantirQR(){
   return card;
 }
 /* ---------- lista de videos do evento (servidor) ---------- */
-var SB_URL="https://pxgseazqbdsiqinrosio.supabase.co";
-var SB_KEY="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
+var SB_URL=(new URLSearchParams(location.search).get("fonte")==="csmm")?"https://nghaaqjnaqtnullqrcxl.supabase.co":"https://pxgseazqbdsiqinrosio.supabase.co"; /* v119 */
+var SB_KEY=(new URLSearchParams(location.search).get("fonte")==="csmm")?"sb_publishable_k3x1epVbedbUQSluG26POQ_yrHKWa3V":"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo";
 var listaTV=[],buscando=false;
 function publicUrl(path){return SB_URL+"/storage/v1/object/public/videos-360/"+path.split("/").map(encodeURIComponent).join("/");}
 function buscarLista(){
