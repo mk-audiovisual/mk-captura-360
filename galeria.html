@@ -378,7 +378,7 @@ function aplicarResultado(res){
   }
   todos.sort(function(a,b){ return String(a.criadoEm||"").localeCompare(String(b.criadoEm||"")) || String(a.nome||"").localeCompare(String(b.nome||"")); }); /* v122: fila na ordem que chegou */
   var nomeEv = (porJson && porJson.nome) || "";
-  $("evName").textContent = (area==="totem"?"📸 Totem/Cabine — ":area==="360"?"🎥 Plataforma 360 — ":"") + (nomeEv ? "Evento: " + nomeEv : "Evento MK Audiovisual");
+  $("evName").textContent = (area==="totem"?"📸 Totem — ":area==="360"?"🎥 Plataforma 360 — ":"") + (nomeEv ? "Evento: " + nomeEv : "Evento MK Audiovisual");
   var meta = [];
   if(porJson && porJson.cliente) meta.push("Cliente: " + porJson.cliente);
   if(porJson && porJson.data) meta.push("Data: " + porJson.data.split("-").reverse().join("/"));
