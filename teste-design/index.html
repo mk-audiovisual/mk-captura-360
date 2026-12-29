@@ -2122,7 +2122,7 @@ async function countdownAndRecord(){
   if(countdownSecs > 0){
     showOverlay("📸", "Prepare-se...");
     await wait(700);
-    for(var n=countdownSecs; n>=1; n--){ showOverlay(String(n), "Prepare-se... (toque para pular)"); await falarContagem(n); await contagemEspera(250) /* v40: 3... 2... 1 com pausa de verdade */; if(window._contagemPular) break; }
+    for(var n=1; n<=countdownSecs; n++){ showOverlay(String(n), "Prepare-se... (toque para pular)"); await falarContagem(n); await contagemEspera(250) /* v40: 3... 2... 1 com pausa de verdade */; if(window._contagemPular) break; }
     showOverlay("Vai!", "Gravando..."); beep(1320, 350); await wait(550); /* v40: respiro apos o 1 */
     hideOverlay();
   } else {
@@ -2539,7 +2539,7 @@ function stopRecording(forceStop){
      velho. Quem encerra e o watchdog/auto-stop aos 15s. */
   var _fx82 = (window._v55 && window._v55.fx) ? window._v55.fx : (typeof fxList !== "undefined" ? fxList : []);
   var _dur82 = (window._v55 && window._v55.durSeg) ? window._v55.durSeg : 15;
-  if(_fx82.indexOf("preset") >= 0 && rec && rec.state === "recording" && recStart && (Date.now()-recStart) < (_dur82*1000 - 200)){
+  if(forceStop && _fx82.indexOf("preset") >= 0 && rec && rec.state === "recording" && recStart && (Date.now()-recStart) < (_dur82*1000 - 200)){
     try{ $("camStatus").textContent = "Gravando o Efeito do vídeo: aguarde os 15 segundos para sair o vídeo de ~31 segundos."; }catch(e){}
     return;
   }
@@ -7365,11 +7365,12 @@ function totemCfgKey(){ return "mk360TotemCfg:" + (currentEventId || "sem-evento
 function loadTotemCfg(){
   var cfg = null;
   try{ cfg = JSON.parse(localStorage.getItem(totemCfgKey()) || "null"); }catch(e){} /* v118: sem fallback global — cada projeto Totem tem o seu */
-  var n = cfg && cfg.count ? parseInt(cfg.count, 10) : 1;
-  if(!(n >= 1 && n <= 4)) n = 1;
+  if(!cfg){ syncTotemChips(); return; } /* teste 29/12: sem cfg local, mantem o do projeto (tira nao volta reta) */
+  var n = cfg.count ? parseInt(cfg.count, 10) : totemCount;
+  if(!(n >= 1 && n <= 4)) n = totemCount;
   totemCount = n;
   var ok = totemLayoutsFor(n);
-  totemLayout = (cfg && cfg.layout && ok.indexOf(cfg.layout) >= 0) ? cfg.layout : totemDefaultLayout(n); totemMedida = (cfg && cfg.medida === "tira") ? "tira" : "normal"; totemEditor = (cfg && cfg.editor) ? totemEditorNormalizar(cfg.editor) : null; /* v117 */
+  totemLayout = (cfg.layout && ok.indexOf(cfg.layout) >= 0) ? cfg.layout : totemLayout; totemMedida = (cfg.medida === "tira" || cfg.medida === "normal") ? cfg.medida : totemMedida; totemEditor = cfg.editor ? totemEditorNormalizar(cfg.editor) : totemEditor; /* v117+teste */
   totemShots = []; totemSelShot = 0;
   syncTotemChips();
 }
@@ -9260,7 +9261,7 @@ if(typeof applyEventConfig === "function"){
       if(st._watchdog82){ clearInterval(st._watchdog82); st._watchdog82 = null; }
       encerrarAudio();
       recDurReal = recStart ? (Date.now() - recStart) / 1000 : 0;
-      if(fx.indexOf("preset") >= 0 && recDurReal < 14){
+      if(fx.indexOf("preset") >= 0 && recDurReal < 14 && !window.__mk2ParadaManual){
         /* v82: gravacao interrompida antes dos 15s (trilha/camera caiu)
            NAO vira final curto sem efeito: avisa e volta pra camera. */
         finalBlob = null;
@@ -9270,7 +9271,7 @@ if(typeof applyEventConfig === "function"){
         try{ $("camStatus").textContent = "A gravação parou antes dos 15 segundos (" + recDurReal.toFixed(1) + "s) e não foi enviada curta. Toque no botão vermelho e grave de novo, deixando terminar sozinho."; var _cs82=$("camStatus"); if(_cs82) _cs82.classList.add("mk56-erro"); }catch(e){}
         return;
       }
-      var blob = new Blob(chunks, {type: baseMime(mime || (rec && rec.mimeType) || "")});
+      window.__mk2ParadaManual=false; var blob = new Blob(chunks, {type: baseMime(mime || (rec && rec.mimeType) || "")});
       chunks = [];
       $("btnRec").disabled = false; $("btnStopRec").disabled = true;
       var rb2 = $("recBar"); if(rb2) rb2.classList.remove("recording");
@@ -9366,7 +9367,7 @@ if(typeof applyEventConfig === "function"){
       if(!rec || rec.state !== "recording"){ clearInterval(st._watchdog82); st._watchdog82 = null; return; }
       if(performance.now() - t0 >= durSeg * 1000){ clearInterval(st._watchdog82); st._watchdog82 = null; stopRecording(true); }
     }, 100);
-    $("btnRec").disabled = true; $("btnStopRec").disabled = (fx.indexOf("preset") >= 0); /* v79: no preset nao para na mao, so o auto-stop dos 15s */
+    $("btnRec").disabled = true; $("btnStopRec").disabled = false; /* teste 29/12: parar para de verdade */ /* v79: no preset nao para na mao, so o auto-stop dos 15s */
     $("camStatus").textContent = (fx.indexOf("preset") >= 0) ? "Gravando 15 segundos com o Efeito do vídeo — aguarde terminar sozinho para sair o vídeo de ~31 segundos." : "Gravando já com a moldura... toque no botão vermelho quando a volta terminar.";
   };
 
@@ -16048,7 +16049,7 @@ body{background:#0a0a0c!important}
     if(!b)return;
     e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
     var gal=b.hasAttribute('data-gallery');
-    abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);
+    if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
   function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('TESTE')<0)f.textContent='TESTE design novo';}
@@ -16056,5 +16057,452 @@ body{background:#0a0a0c!important}
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
 </script>
+<!-- ===== TESTE DESIGN NOVO v2 (29/12/2026, pontos do Claudinho 08:25-08:45) ===== -->
+<style id="mk2-design">
+:root{--mk2-ouro:#f0b429;--mk2-ouro2:#ffe9a8;--mk2-vidro:rgba(16,16,22,.72);--mk2-borda:rgba(240,180,41,.55)}
+body{background:radial-gradient(120% 90% at 50% 0%,#1d1a10 0%,#0a0a0c 55%,#000 100%)!important;color:#f7f3e8}
+.screen h2{letter-spacing:.4px;text-shadow:0 0 18px rgba(240,180,41,.35)}
+.btn,.chip{border-radius:16px!important;backdrop-filter:blur(8px);transition:transform .15s ease,box-shadow .2s ease}
+.btn:active,.chip:active{transform:scale(.97)}
+.btn.big{background:linear-gradient(135deg,var(--mk2-ouro2),var(--mk2-ouro) 55%,#b97e06)!important;color:#171200!important;font-weight:900;box-shadow:0 8px 28px rgba(240,180,41,.35),inset 0 1px 0 #fff8}
+.ev-item,.vid-item{background:linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015))!important;border:1px solid var(--mk2-borda)!important;border-radius:22px!important;box-shadow:0 10px 34px rgba(0,0,0,.5),0 0 0 1px rgba(255,255,255,.03) inset;padding:18px!important}
+#mk142Circulo{background:var(--mk2-vidro)!important;border:1.5px solid var(--mk2-borda)!important;backdrop-filter:blur(10px);box-shadow:0 6px 24px rgba(0,0,0,.55),0 0 18px rgba(240,180,41,.25)}
+#mk142Painel{background:var(--mk2-vidro)!important;border:1.5px solid var(--mk2-borda)!important;backdrop-filter:blur(14px);border-radius:22px!important}
+#mk142Painel button{border-radius:14px!important;background:rgba(255,255,255,.05)!important}
+/* 1. Configuracao num lugar so: a de cima (Menu). Lateral Configurar e barra rapida saem. */
+#screen-capture .cam-abinhas #btnOpenConfig{display:none!important}
+#mkTesteBar{display:none!important}
+/* 4/5. Contagem transparente: filmagem visivel atras, numero com brilho; some e grava limpo */
+.count-overlay{background:transparent!important;pointer-events:auto}
+.count-overlay .big{color:#fff;text-shadow:0 0 34px rgba(240,180,41,.95),0 4px 18px rgba(0,0,0,.8);animation:mk2pulso .9s ease infinite}
+.count-overlay .sub{text-shadow:0 2px 10px #000}
+@keyframes mk2pulso{0%{transform:scale(1)}50%{transform:scale(1.12)}100%{transform:scale(1)}}
+/* 11/12. Captura limpa + botoes somem */
+#screen-capture .cam-abinhas,#screen-capture .cam-top,#screen-capture .cam-hint,#screen-capture .cam-status,#screen-capture .cam-mode-label{transition:opacity .4s ease}
+body.mk2-oculto #screen-capture .cam-abinhas,body.mk2-oculto #screen-capture .cam-top,body.mk2-oculto #screen-capture .cam-hint,body.mk2-oculto #screen-capture .cam-mode-label{opacity:0!important;pointer-events:none!important}
+body.mk2-gravando #screen-capture .cam-abinhas,body.mk2-gravando #screen-capture .cam-top,body.mk2-gravando #screen-capture .cam-hint,body.mk2-gravando #screen-capture .cam-status,body.mk2-gravando #screen-capture .cam-mode-label,body.mk2-gravando #mk142Circulo,body.mk2-gravando #mkTesteSelo{opacity:0!important;pointer-events:none!important}
+#btnRec,#btnPhoto{box-shadow:0 0 0 6px rgba(240,180,41,.30),0 10px 34px rgba(0,0,0,.6)!important}
+#btnStopRec{background:linear-gradient(135deg,#ff5a5a,#c40000)!important;color:#fff!important;font-weight:900;border-radius:999px!important;padding:18px 34px!important;font-size:20px!important}
+/* 14. Sem Spotify/YouTube */
+#btnMusicTabSp,#spBox,#btnMusicYouTube,#btnSpLogin,#btnSpLogout,#spClientId{display:none!important}
+#btnMusicTikTok{display:inline-block!important}
+/* TV apresentacao */
+#mk2TV{position:fixed;inset:0;background:#000;z-index:100000;display:none;overflow:hidden}
+#mk2TV.on{display:block}
+#mk2TVPalco{position:absolute;inset:0;transition:transform .4s ease}
+#mk2TV.horizontal #mk2TVPalco{transform:none}
+#mk2TV.vertical #mk2TVPalco{transform:none}
+#mk2TVMain{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#mk2TV.horizontal #mk2TVMain{object-fit:cover}
+#mk2TVLive{position:absolute;width:24vmin;aspect-ratio:9/16;right:18px;bottom:18px;border:2px solid var(--mk2-ouro);border-radius:18px;overflow:hidden;background:#111;box-shadow:0 12px 40px rgba(0,0,0,.7);touch-action:none;cursor:grab;z-index:5}
+#mk2TVLive video{width:100%;height:100%;object-fit:cover;display:block}
+#mk2TVLive span{position:absolute;left:8px;top:6px;background:rgba(0,0,0,.65);color:#ffe9a8;font:800 12px system-ui;padding:3px 9px;border-radius:999px}
+#mk2TVQR{position:absolute;left:18px;bottom:18px;width:150px;background:rgba(255,255,255,.96);border-radius:18px;padding:10px;text-align:center;color:#111;font:800 13px system-ui;touch-action:none;cursor:grab;z-index:5;box-shadow:0 12px 40px rgba(0,0,0,.7)}
+#mk2TVQR img,#mk2TVQR canvas,#mk2TVQR table{max-width:100%;margin:0 auto}
+#mk2TVBar{position:absolute;top:14px;left:50%;transform:translateX(-50%);display:flex;gap:8px;flex-wrap:wrap;justify-content:center;z-index:6;transition:opacity .4s ease;padding:8px}
+#mk2TVBar button{background:var(--mk2-vidro);color:#fff;border:1.5px solid var(--mk2-borda);border-radius:999px;padding:12px 18px;font:800 15px system-ui;backdrop-filter:blur(10px);cursor:pointer}
+#mk2TV.mk2-sem-botoes #mk2TVBar{opacity:0;pointer-events:none}
+#mk2TVCfg{position:absolute;top:76px;left:50%;transform:translateX(-50%);background:var(--mk2-vidro);border:1.5px solid var(--mk2-borda);border-radius:20px;padding:16px;z-index:7;display:none;text-align:center;backdrop-filter:blur(14px)}
+#mk2TVCfg.on{display:block}
+#mk2TVCfg button{background:linear-gradient(135deg,var(--mk2-ouro2),var(--mk2-ouro));border:none;border-radius:14px;padding:14px 22px;font:900 16px system-ui;cursor:pointer}
+/* Galeria: abrir igual fim da gravacao */
+#mk2Viewer{position:fixed;inset:0;background:#000;z-index:100001;display:none}
+#mk2Viewer.on{display:flex}
+#mk2ViewerMidia{flex:1;min-width:0;display:flex;align-items:center;justify-content:center}
+#mk2ViewerMidia video,#mk2ViewerMidia img{max-width:100%;max-height:100%;object-fit:contain}
+#mk2ViewerLateral{width:132px;display:flex;flex-direction:column;gap:10px;justify-content:center;padding:14px 10px;background:rgba(10,10,12,.9)}
+#mk2ViewerLateral button{background:var(--mk2-vidro);color:#fff;border:1.5px solid var(--mk2-borda);border-radius:16px;padding:14px 6px;font:800 14px system-ui;cursor:pointer}
+/* Totem cliente */
+#mk2Totem{position:fixed;inset:0;z-index:99990;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(100% 80% at 50% 20%,rgba(240,180,41,.20),rgba(0,0,0,.25) 60%,rgba(0,0,0,.55));text-align:center;padding:24px}
+#mk2Totem.on{display:flex}
+#mk2Totem h2{font-size:clamp(30px,7vw,54px);margin:0;color:#fff;text-shadow:0 4px 26px #000}
+#mk2Totem p{font-size:clamp(17px,4vw,24px);color:#ffe9a8;margin:0;text-shadow:0 2px 12px #000}
+#mk2TotemIniciar{background:linear-gradient(135deg,var(--mk2-ouro2),var(--mk2-ouro) 55%,#b97e06);border:none;border-radius:999px;padding:26px 64px;font:900 clamp(26px,6vw,40px) system-ui;color:#171200;box-shadow:0 14px 44px rgba(240,180,41,.5);cursor:pointer;animation:mk2pulso 1.6s ease infinite}
+#mk2TotemEscolhas{display:none;flex-wrap:wrap;gap:12px;justify-content:center;max-width:640px}
+#mk2TotemEscolhas.on{display:flex}
+#mk2TotemEscolhas button{background:var(--mk2-vidro);color:#fff;border:2px solid var(--mk2-borda);border-radius:999px;padding:18px 26px;font:900 clamp(17px,4.5vw,23px) system-ui;cursor:pointer;backdrop-filter:blur(10px)}
+#mk2TotemOperador{position:absolute;bottom:calc(14px + env(safe-area-inset-bottom));right:14px;background:rgba(0,0,0,.55);color:#ddd;border:1px solid #666;border-radius:999px;padding:10px 16px;font:700 13px system-ui;cursor:pointer}
+.mk2-modelos{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.mk2-modelos button{flex:1;min-width:130px;padding:14px 8px;border-radius:14px;border:1.5px solid var(--mk2-borda);background:rgba(255,255,255,.05);color:#fff;font:800 14px system-ui;cursor:pointer}
+@media print{body>*{display:none!important}#mk2Print{display:block!important}}
+#mk2Print{display:none}
+#mk2Print img{width:100%}
+</style>
+<script id="mk2-js">
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function falar(txt){try{if(window.speechSynthesis){speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(txt);u.lang="pt-BR";u.rate=.95;speechSynthesis.speak(u);}}catch(e){}}
+function aviso(txt){var s=$("camStatus");if(s)s.textContent=txt;}
+
+/* ---------- Abrir projeto / Galeria de verdade (imediato, sem esperar sync) ---------- */
+function tipoDoCartao2(btn){var card=btn.closest(".ev-item");var t=card?card.textContent:"";if(/Totem/i.test(t)&&!/Plataforma 360/i.test(t.split("Totem")[0]))return "totem";if(/Plataforma 360|Projeto 360/i.test(t))return "360";if(/Totem/i.test(t))return "totem";return null;}
+async function abrir2(id,tipoHint,destino,btn){
+  if(btn)btn.disabled=true;
+  var tipo=tipoHint;
+  try{
+    var ev=null;try{ev=(typeof idbGet==="function")?await idbGet("events",id):null;}catch(e){}
+    if(!tipo&&ev){try{tipo=(typeof mkTipoDe==="function")?mkTipoDe(ev):((typeof v118Tipo==="function")?v118Tipo(ev):null);}catch(e){}}
+    if(!tipo)tipo="360";
+    try{currentEventId=id;}catch(e){}
+    window.v118TipoAberto=tipo;
+    /* Entra NA HORA; o resto (moldura/musica/sync) carrega atras sem segurar a tela. */
+    if(destino==="galeria"){showScreen("screen-gallery");}
+    else{if(typeof setCaptureMode==="function")setCaptureMode(tipo);showScreen("screen-capture");}
+    window.__mk2UltimaAbertura={id:id,tipo:tipo,destino:destino,ok:true,imediato:true};
+    var tela=destino==="galeria"?"screen-gallery":"screen-capture";
+    [400,1200,2500].forEach(function(ms){setTimeout(function(){
+      var atual=document.querySelector(".screen.on");
+      if(atual&&(atual.id==="screen-events"||atual.id==="screen-welcome")){showScreen(tela);}
+    },ms);});
+    Promise.resolve().then(async function(){
+      try{await openEvent(id);}catch(e){}
+      try{window.v118TipoAberto=tipo;if(destino!=="galeria"&&typeof setCaptureMode==="function")setCaptureMode(tipo);}catch(e){}
+      try{if(typeof loadTotemCfg==="function")loadTotemCfg();}catch(e){}
+      reaplicarTotemDoProjeto(ev);
+      try{if(destino==="galeria"&&typeof renderVideos==="function")await renderVideos();}catch(e){}
+      var atual=document.querySelector(".screen.on");
+      if(atual&&(atual.id==="screen-events"||atual.id==="screen-welcome"))showScreen(tela);
+    });
+  }catch(e){
+    window.__mk2UltimaAbertura={id:id,destino:destino,ok:false,erro:String(e&&e.message||e)};
+    alert("Não consegui abrir este projeto agora. Tente de novo.");
+  }finally{if(btn)btn.disabled=false;}
+}
+window.__mk2Abrir=abrir2;
+
+/* 16/17. Totem: o que salvou no projeto manda (tira continua tira, igual em outro aparelho) */
+function reaplicarTotemDoProjeto(ev){
+  try{
+    if(!ev||!ev.cfg)return;var c=ev.cfg;
+    if(c.totemMedida==="tira"||c.totemMedida==="normal")totemMedida=c.totemMedida;
+    if(c.totemCount>=1&&c.totemCount<=4)totemCount=c.totemCount;
+    if(c.totemLayout&&typeof totemLayoutsFor==="function"&&totemLayoutsFor(totemCount).indexOf(c.totemLayout)>=0)totemLayout=c.totemLayout;
+    if(c.totemEditor&&typeof totemEditorNormalizar==="function")totemEditor=totemEditorNormalizar(c.totemEditor);
+    if(typeof syncTotemChips==="function")syncTotemChips();
+  }catch(e){}
+}
+
+/* ---------- 4. Contagem 1,2,3 com voz ---------- */
+function forcarContagem(){try{countdownSecs=3;var s=$("countSel");if(s)s.value="3";var c=$("chkCountVoice");if(c)c.checked=true;try{_mk37VozLigada=true;}catch(e){}}catch(e){}}
+forcarContagem();setInterval(forcarContagem,4000);
+
+/* ---------- 2. Parar para de verdade ---------- */
+document.addEventListener("click",function(e){
+  var b=e.target&&e.target.closest?e.target.closest("#btnStopRec"):null;
+  if(b){window.__mk2ParadaManual=true;b.disabled=false;}
+},true);
+setInterval(function(){
+  try{
+    var gravando=!!(typeof rec!=="undefined"&&rec&&rec.state==="recording");
+    document.body.classList.toggle("mk2-gravando",gravando||!!window._contando);
+    var stop=$("btnStopRec");if(stop&&gravando)stop.disabled=false;
+  }catch(e){}
+},350);
+
+/* ---------- 11/12. Botoes somem; tocar mostra ---------- */
+var _mk2TimerOcultar=null;
+function mostrarBotoes(){document.body.classList.remove("mk2-oculto");clearTimeout(_mk2TimerOcultar);_mk2TimerOcultar=setTimeout(function(){
+  var cap=$("screen-capture");if(cap&&cap.classList.contains("on"))document.body.classList.add("mk2-oculto");
+},5000);}
+document.addEventListener("pointerdown",function(e){
+  var cap=$("screen-capture");if(cap&&cap.classList.contains("on"))mostrarBotoes();
+  var tv=$("mk2TV");if(tv&&tv.classList.contains("on")){tv.classList.remove("mk2-sem-botoes");clearTimeout(tv._mk2t);tv._mk2t=setTimeout(function(){tv.classList.add("mk2-sem-botoes");},5000);}
+},true);
+mostrarBotoes();
+
+/* ---------- 14. Musica: so TikTok (+ arquivo) ---------- */
+function musicaTikTok(){
+  ["btnMusicTabSp","btnMusicYouTube"].forEach(function(id){var e=$(id);if(e)e.style.display="none";});
+  var tk=$("btnMusicTikTok");if(tk){tk.style.display="inline-block";tk.classList.remove("mk-teste-escondido");}
+  var tab=$("btnMusicTabIt");if(tab){tab.classList.remove("mk-teste-escondido");if(!tab.classList.contains("on"))tab.click();}
+}
+musicaTikTok();setInterval(musicaTikTok,3000);
+
+/* ---------- 1/6/7. Menu de cima: configuracao unica + TV + Chromecast ---------- */
+function itensMenu(){
+  var p=$("mk142Painel");if(!p||$("mk2MenuTV"))return;
+  var ref=p.querySelector(".mk142-ver");
+  [["mk2MenuCfg","⚙ Configurar captura (tudo aqui)"],["mk2MenuTV","📺 Apresentação na TV"],["mk2MenuCast","📡 Espelhar na TV (Chromecast)"],["mk2MenuTotem","📸 Totem do cliente (Iniciar)"]].forEach(function(par){
+    var b=document.createElement("button");b.type="button";b.id=par[0];b.textContent=par[1];
+    if(ref)p.insertBefore(b,ref);else p.appendChild(b);
+  });
+  $("mk2MenuCfg").onclick=function(){p.classList.remove("on");var sh=$("configSheet"),bd=$("sheetBackdrop");if(sh)sh.classList.add("open");if(bd)bd.classList.add("open");};
+  $("mk2MenuTV").onclick=function(){p.classList.remove("on");abrirTV();};
+  $("mk2MenuCast").onclick=function(){p.classList.remove("on");espelharTV();};
+  $("mk2MenuTotem").onclick=function(){p.classList.remove("on");try{setCaptureMode("totem");}catch(e){}showScreen("screen-capture");mostrarTotemCliente(true);};
+}
+setInterval(itensMenu,1200);itensMenu();
+
+/* ---------- 6. Chromecast: o que o navegador permite, sem mentir ---------- */
+async function espelharTV(){
+  try{
+    if(window.PresentationRequest){
+      var req=new PresentationRequest([location.href.split("#")[0]]);
+      var disp=await req.getAvailability().catch(function(){return null;});
+      if(!disp||disp.value){await req.start();aviso("Espelhando na TV pelo Chromecast.");return;}
+    }
+  }catch(e){}
+  try{
+    var v=$("mk2TVMain");
+    if(v&&v.remote&&v.remote.prompt){abrirTV();await v.remote.prompt();return;}
+  }catch(e){}
+  abrirTV(true);
+  aviso("Este navegador não liberou o Chromecast direto. Abri a apresentação em tela cheia: espelhe a tela do celular para o Chromecast, ou abra este link no navegador da TV.");
+}
+window.__mk2Espelhar=espelharTV;
+
+/* ---------- 7/8/9/10. Apresentacao TV ---------- */
+var tv2={idx:0,lista:[],qrModo:localStorage.getItem("mk2QrModo")||"atual",orient:localStorage.getItem("mk2TVOrient")||"horizontal"};
+function montarTV(){
+  if($("mk2TV"))return;
+  var d=document.createElement("div");d.id="mk2TV";d.className=tv2.orient;
+  d.innerHTML='<div id="mk2TVPalco"><video id="mk2TVMain" playsinline autoplay muted loop></video>'+
+  '<div id="mk2TVLive"><span>🔴 AO VIVO</span><video id="mk2TVLiveVideo" playsinline autoplay muted></video></div>'+
+  '<div id="mk2TVQR"><div id="mk2TVQRBox"></div><div id="mk2TVQRNome">QR do vídeo</div></div></div>'+
+  '<div id="mk2TVBar"><button type="button" id="mk2TVQrModo">🔳 QR: do vídeo que passa</button>'+
+  '<button type="button" id="mk2TVCfgBtn">⚙ Configurar apresentação</button>'+
+  '<button type="button" id="mk2TVCast">📡 Chromecast</button>'+
+  '<button type="button" id="mk2TVFechar">✕ Fechar apresentação</button></div>'+
+  '<div id="mk2TVCfg"><p style="color:#ffe9a8;font-weight:800;margin:0 0 12px">Posição da TV</p>'+
+  '<button type="button" id="mk2TVOrient">↔ Horizontal / ↕ Vertical</button></div>';
+  document.body.appendChild(d);
+  $("mk2TVFechar").onclick=function(){d.classList.remove("on");var v=$("mk2TVMain");if(v)v.pause();if(document.fullscreenElement)document.exitFullscreen().catch(function(){});};
+  $("mk2TVCast").onclick=espelharTV;
+  $("mk2TVCfgBtn").onclick=function(){$("mk2TVCfg").classList.toggle("on");};
+  $("mk2TVOrient").onclick=function(){
+    tv2.orient=tv2.orient==="horizontal"?"vertical":"horizontal";
+    d.className="on "+tv2.orient;localStorage.setItem("mk2TVOrient",tv2.orient);salvarPosicoesTV();
+  };
+  $("mk2TVQrModo").onclick=function(){
+    tv2.qrModo=tv2.qrModo==="atual"?"total":"atual";
+    localStorage.setItem("mk2QrModo",tv2.qrModo);atualizarQRTV();salvarPosicoesTV();
+  };
+  $("mk2TVMain").addEventListener("ended",function(){tv2Proximo();});
+  arrastar($("mk2TVLive"),"mk2TVLivePos");arrastar($("mk2TVQR"),"mk2TVQRPos");
+  restaurarPos($("mk2TVLive"),"mk2TVLivePos");restaurarPos($("mk2TVQR"),"mk2TVQRPos");
+}
+function arrastar(el,chave){
+  if(!el)return;var sx,sy,ox,oy,movendo=false;
+  el.addEventListener("pointerdown",function(e){movendo=true;sx=e.clientX;sy=e.clientY;var r=el.getBoundingClientRect();ox=r.left;oy=r.top;el.setPointerCapture(e.pointerId);e.stopPropagation();});
+  el.addEventListener("pointermove",function(e){if(!movendo)return;el.style.left=Math.max(0,ox+e.clientX-sx)+"px";el.style.top=Math.max(0,oy+e.clientY-sy)+"px";el.style.right="auto";el.style.bottom="auto";});
+  el.addEventListener("pointerup",function(){movendo=false;try{localStorage.setItem(chave,JSON.stringify({left:el.style.left,top:el.style.top}));}catch(e){}salvarPosicoesTV();});
+}
+function restaurarPos(el,chave){try{var p=JSON.parse(localStorage.getItem(chave)||"null");if(p&&p.left){el.style.left=p.left;el.style.top=p.top;el.style.right="auto";el.style.bottom="auto";}}catch(e){}}
+async function salvarPosicoesTV(){
+  try{
+    if(typeof currentEventId==="undefined"||!currentEventId||typeof idbGet!=="function")return;
+    var ev=await idbGet("events",currentEventId);if(!ev)return;
+    ev.cfg=Object.assign({},ev.cfg||{},{mk2TV:{qrModo:tv2.qrModo,orient:tv2.orient,live:localStorage.getItem("mk2TVLivePos"),qr:localStorage.getItem("mk2TVQRPos")}});
+    ev.atualizadoEm=Date.now();await idbPut("events",ev);
+    if(typeof v135SalvarProjetoServidor==="function")v135SalvarProjetoServidor(ev).catch(function(){});
+  }catch(e){}
+}
+function linkDoVideo(v){
+  try{if(v&&typeof clienteVideoUrl==="function"){var u=clienteVideoUrl(v);if(u)return u;}}catch(e){}
+  return (v&&(v.sbLink||v.driveLink))||"";
+}
+function atualizarQRTV(){
+  var box=$("mk2TVQRBox"),nome=$("mk2TVQRNome"),btn=$("mk2TVQrModo");if(!box)return;
+  var link="",rotulo="";
+  if(tv2.qrModo==="total"){
+    try{link=(typeof galeriaUrl==="function"&&currentEventId)?galeriaUrl(currentEventId):"";}catch(e){}
+    rotulo="QR total do evento";
+  }else{
+    var v=tv2.lista[tv2.idx];link=linkDoVideo(v);rotulo="QR deste vídeo";
+  }
+  if(nome)nome.textContent=rotulo;
+  if(btn)btn.textContent=tv2.qrModo==="total"?"🔳 QR: total do evento":"🔳 QR: do vídeo que passa";
+  if(link&&typeof showQR==="function")showQR(box,link,"");
+  else box.innerHTML="<p style='font-size:12px'>QR aparece quando o vídeo subir pro servidor.</p>";
+  window.__mk2TVQR={modo:tv2.qrModo,link:link};
+}
+function tv2Mostrar(i){
+  if(!tv2.lista.length)return;
+  tv2.idx=((i%tv2.lista.length)+tv2.lista.length)%tv2.lista.length;
+  var v=tv2.lista[tv2.idx],main=$("mk2TVMain");
+  var url=v.blob?URL.createObjectURL(v.blob):(v.sbLink||"");
+  if(main&&url){main.src=url;main.loop=tv2.lista.length<2;var p=main.play();if(p&&p.catch)p.catch(function(){});}
+  atualizarQRTV();
+}
+function tv2Proximo(){tv2Mostrar(tv2.idx+1);}
+async function abrirTV(telaCheia){
+  montarTV();
+  var d=$("mk2TV");d.className="on "+tv2.orient;
+  try{
+    var all=(typeof idbAll==="function")?await idbAll("videos"):[];
+    tv2.lista=all.filter(function(v){return (typeof mkMesmoProjeto!=="function"||mkMesmoProjeto(v,currentEventId))&&(v.blob||v.sbLink)&&!/image\//.test((v.blob&&v.blob.type)||"");})
+      .sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0);});
+  }catch(e){tv2.lista=[];}
+  tv2Mostrar(tv2.lista.length-1>=0?tv2.lista.length-1:0);
+  try{var cam=$("cam"),live=$("mk2TVLiveVideo");if(cam&&live&&cam.srcObject){live.srcObject=cam.srcObject;live.play().catch(function(){});}}catch(e){}
+  d.classList.remove("mk2-sem-botoes");
+  clearTimeout(d._mk2t);d._mk2t=setTimeout(function(){d.classList.add("mk2-sem-botoes");},5000);
+  if(telaCheia!==false){try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch(e){}}
+  window.__mk2TV={aberta:true,videos:tv2.lista.length,qrModo:tv2.qrModo,orient:tv2.orient};
+}
+window.__mk2AbrirTV=abrirTV;
+/* Video recem-feito: mostra ele + QR dele na frente da apresentacao se ela estiver aberta */
+setInterval(function(){
+  try{
+    var d=$("mk2TV");if(!d||!d.classList.contains("on"))return;
+    if(typeof lastSavedVideo!=="undefined"&&lastSavedVideo&&window.__mk2UltimoTV!==lastSavedVideo.id){
+      window.__mk2UltimoTV=lastSavedVideo.id;
+      var pos=tv2.lista.findIndex(function(v){return v.id===lastSavedVideo.id;});
+      if(pos<0){tv2.lista.push(lastSavedVideo);pos=tv2.lista.length-1;}
+      tv2.qrModo="atual";tv2Mostrar(pos);
+    }
+    var cam=$("cam"),live=$("mk2TVLiveVideo");
+    if(cam&&live&&cam.srcObject&&live.srcObject!==cam.srcObject){live.srcObject=cam.srcObject;live.play().catch(function(){});}
+  }catch(e){}
+},1500);
+
+/* ---------- 13. Galeria: clicou, abre igual fim da gravacao ---------- */
+function montarViewer(){
+  if($("mk2Viewer"))return;
+  var d=document.createElement("div");d.id="mk2Viewer";
+  d.innerHTML='<div id="mk2ViewerMidia"></div><div id="mk2ViewerLateral">'+
+  '<button type="button" data-mk2v="qr">🔳 QR Code</button>'+
+  '<button type="button" data-mk2v="share">📤 AirDrop / Compartilhar</button>'+
+  '<button type="button" data-mk2v="whats">💬 WhatsApp</button>'+
+  '<button type="button" data-mk2v="dl">⬇ Baixar</button>'+
+  '<button type="button" data-mk2v="print">🖨 Imprimir</button>'+
+  '<button type="button" data-mk2v="fechar">✕ Fechar</button></div>';
+  document.body.appendChild(d);
+  d.querySelectorAll("[data-mk2v]").forEach(function(b){b.onclick=function(){acaoViewer(b.getAttribute("data-mk2v"));};});
+}
+var viewerVid=null;
+async function acaoViewer(act){
+  if(act==="fechar"){$("mk2Viewer").classList.remove("on");return;}
+  if(!viewerVid)return;
+  if(act==="print"){imprimirAtual();return;}
+  if(typeof videoAction==="function")videoAction(act,viewerVid,null);
+}
+document.addEventListener("click",function(e){
+  var midia=e.target&&e.target.closest?e.target.closest("#videoList .vid-item > video, #videoList .vid-item > img"):null;
+  if(!midia)return;
+  var item=midia.closest(".vid-item");var btn=item?item.querySelector("[data-vid]"):null;
+  if(!btn)return;
+  e.preventDefault();montarViewer();viewerVid=btn.getAttribute("data-vid");
+  var box=$("mk2ViewerMidia");box.innerHTML="";
+  var clone=midia.cloneNode(true);clone.controls=true;clone.autoplay=true;clone.playsInline=true;
+  box.appendChild(clone);$("mk2Viewer").classList.add("on");
+  if(clone.play)clone.play().catch(function(){});
+  window.__mk2ViewerAberto=viewerVid;
+},true);
+
+/* ---------- 15. Modelos de quadrados prontos do Totem ---------- */
+function modelosTotem(){
+  var sec=$("secTotem");if(!sec||$("mk2Modelos"))return;
+  var d=document.createElement("div");d.id="mk2Modelos";
+  d.innerHTML="<h4>Modelos prontos (quadrados já no lugar)</h4><div class='mk2-modelos'>"+
+  "<button type='button' data-mk2m='unica'>📷 Foto única cheia</button>"+
+  "<button type='button' data-mk2m='tira3'>📜 Tira com 3 fotos</button>"+
+  "<button type='button' data-mk2m='lado2'>↔️ Lado a lado (2)</button>"+
+  "<button type='button' data-mk2m='grade4'>🔲 Grade 2×2 (4)</button></div>"+
+  "<p class='mut'>A moldura PNG redimensiona sozinha para a medida escolhida (foto normal 1080×1920 ou tira 720×2160). Salvou o modelo, ele fica padrão neste projeto e igual em outro aparelho.</p>";
+  sec.appendChild(d);
+  d.querySelectorAll("[data-mk2m]").forEach(function(b){b.onclick=function(){
+    var m=b.getAttribute("data-mk2m");
+    try{
+      if(m==="unica"){totemMedida="normal";setTotemCount(1);setTotemLayout("unica");}
+      if(m==="tira3"){totemMedida="tira";setTotemCount(3);setTotemLayout("tira");}
+      if(m==="lado2"){totemMedida="normal";setTotemCount(2);setTotemLayout("lado");}
+      if(m==="grade4"){totemMedida="normal";setTotemCount(4);setTotemLayout("grade");}
+      if(typeof totemEditorPadrao==="function")totemEditor=totemEditorPadrao();
+      if(typeof saveTotemCfg==="function")saveTotemCfg();
+      if(typeof syncTotemChips==="function")syncTotemChips();
+      if(typeof salvarConfigProjeto==="function")salvarConfigProjeto();
+      window.__mk2ModeloTotem=m;
+    }catch(e){}
+  };});
+}
+setInterval(modelosTotem,1500);modelosTotem();
+
+/* ---------- 18/19/20. Totem do cliente + imprimir ---------- */
+var totemClienteAtivo=false;
+function montarTotemCliente(){
+  if($("mk2Totem"))return;
+  var d=document.createElement("div");d.id="mk2Totem";
+  var tipos=(typeof MK122_TIPOS!=="undefined")?MK122_TIPOS:{geral:"👥 Geral",casal:"💑 Casal",amigas:"💅 Amigas",amigos:"🤝 Amigos",colegas:"🎉 Colegas",lgbt:"🏳️‍🌈 LGBT+"};
+  d.innerHTML="<h2>📸 Vamos tirar sua foto?</h2><p>Toque em Iniciar</p>"+
+  "<button type='button' id='mk2TotemIniciar'>▶ Iniciar</button>"+
+  "<div id='mk2TotemEscolhas'>"+Object.keys(tipos).map(function(k){return "<button type='button' data-mk2tipo='"+k+"'>"+tipos[k]+"</button>";}).join("")+"</div>"+
+  "<button type='button' id='mk2TotemOperador'>Operador</button>";
+  document.body.appendChild(d);
+  $("mk2TotemOperador").onclick=function(){totemClienteAtivo=false;d.classList.remove("on");};
+  $("mk2TotemIniciar").onclick=function(){
+    $("mk2TotemIniciar").style.display="none";
+    $("mk2TotemEscolhas").classList.add("on");
+    d.querySelector("h2").textContent="Como você quer que eu lhe trate?";
+    d.querySelector("p").textContent="Faça a sua escolha";
+    falar("Faça a sua escolha. Como você quer que eu lhe trate?");
+  };
+  d.querySelectorAll("[data-mk2tipo]").forEach(function(b){b.onclick=function(){
+    var k=b.getAttribute("data-mk2tipo");
+    try{localStorage.setItem("mk122TipoGrupo",k);}catch(e){}
+    d.classList.remove("on");totemClienteAtivo=false;
+    document.body.classList.add("mk2-oculto");
+    var abertura=(typeof MK122_ABERTURA!=="undefined"&&MK122_ABERTURA[k])?MK122_ABERTURA[k]:"Beleza! Se posiciona aí, olha pra cá, que a gente já vai começar.";
+    falar("Beleza, legal! "+abertura);
+    window.__mk2TotemEscolha=k;
+    setTimeout(function(){var bp=$("btnPhoto");if(bp&&!bp.disabled)bp.click();},900);
+  };});
+}
+function mostrarTotemCliente(forcar){
+  montarTotemCliente();
+  var d=$("mk2Totem");
+  $("mk2TotemIniciar").style.display="";
+  $("mk2TotemEscolhas").classList.remove("on");
+  d.querySelector("h2").textContent="📸 Vamos tirar sua foto?";
+  d.querySelector("p").textContent="Toque em Iniciar";
+  totemClienteAtivo=true;d.classList.add("on");
+}
+window.__mk2TotemCliente=mostrarTotemCliente;
+/* Ao entrar no Totem pela captura, cliente ve so Iniciar (operador sai pelo botao Operador) */
+var _mk2EraTotem=false;
+setInterval(function(){
+  try{
+    var cap=$("screen-capture");
+    var noTotem=!!(cap&&cap.classList.contains("on")&&document.body.classList.contains("totem"));
+    if(noTotem&&!_mk2EraTotem&&sessionStorage.getItem("mk2TotemOperador")!=="1")mostrarTotemCliente();
+    _mk2EraTotem=noTotem;
+  }catch(e){}
+},800);
+document.addEventListener("click",function(e){
+  if(e.target&&e.target.id==="mk2TotemOperador"){try{sessionStorage.setItem("mk2TotemOperador","1");}catch(err){}}
+},true);
+
+function imprimirAtual(){
+  try{
+    var img=$("photoPreview"),gif=$("gifPreview"),src="";
+    if(img&&img.src&&img.style.display!=="none")src=img.src;
+    else if(gif&&gif.src&&gif.style.display!=="none")src=gif.src;
+    else if(typeof finalBlob!=="undefined"&&finalBlob&&/^image\//.test(finalBlob.type))src=URL.createObjectURL(finalBlob);
+    if(!src){alert("Imprimir vale para a foto/arte do Totem pronta.");return;}
+    var p=$("mk2Print");if(!p){p=document.createElement("div");p.id="mk2Print";document.body.appendChild(p);}
+    p.innerHTML="<img src='"+src+"'>";
+    var volta=function(){
+      window.removeEventListener("afterprint",volta);
+      if(document.body.classList.contains("totem")){showScreen("screen-capture");try{sessionStorage.removeItem("mk2TotemOperador");}catch(e){}mostrarTotemCliente(true);}
+    };
+    window.addEventListener("afterprint",volta);
+    setTimeout(function(){window.print();},150);
+    window.__mk2Imprimiu=true;
+  }catch(e){alert("Não consegui abrir a impressão neste aparelho.");}
+}
+window.__mk2Imprimir=imprimirAtual;
+function botaoImprimir(){
+  var lat=$("previewBubbles");if(!lat||$("mk2BtnPrint"))return;
+  var b=document.createElement("button");b.type="button";b.id="mk2BtnPrint";b.className="bubble sm";
+  b.innerHTML="<span class='b-ico'>🖨</span><span class='b-txt'>Imprimir</span>";
+  b.onclick=imprimirAtual;lat.appendChild(b);
+}
+setInterval(botaoImprimir,1500);botaoImprimir();
+
+window.__mk2={abrir:abrir2,tv:abrirTV,espelhar:espelharTV,totemCliente:mostrarTotemCliente,imprimir:imprimirAtual};
+})();
+</script>
+
 </body>
 </html>
