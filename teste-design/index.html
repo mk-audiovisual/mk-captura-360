@@ -15950,7 +15950,8 @@ window.__mk147={mostrarFoto:window.__mk147MostrarFoto,limparMensagens:limparMens
      Motor intacto: gravação, prévia, AirDrop/WhatsApp, QR, fontes, Totem.
      Só apresentação: selo TESTE, tela limpa, excesso escondido (não apagado). -->
 <style id="mk-teste-design">
-#mkTesteSelo{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:99999;background:#d4af37;color:#111;font:700 13px system-ui;padding:6px 14px;border-radius:999px;letter-spacing:.5px;box-shadow:0 4px 16px rgba(0,0,0,.5);pointer-events:none}
+#mkTesteSelo{position:fixed;bottom:calc(8px + env(safe-area-inset-bottom));left:8px;z-index:99999;background:rgba(212,175,55,.92);color:#111;font:700 11px system-ui;padding:4px 10px;border-radius:999px;letter-spacing:.4px;box-shadow:0 2px 8px rgba(0,0,0,.45);pointer-events:none}
+#eventList [data-separar]{display:none!important}
 body{background:#0a0a0c!important}
 #screen-welcome .welcome{padding:56px 20px 32px!important;max-width:560px;margin:0 auto}
 #mk146EventosFrente{display:grid;gap:16px;margin:20px 0}
@@ -16011,7 +16012,48 @@ body{background:#0a0a0c!important}
   /* Circulo do topo vira pilula escrita Menu */
   function rotularMenu(){var c=document.getElementById('mk142Circulo');if(c&&c.textContent.indexOf('Menu')<0)c.textContent='\u2699 Menu';}
   rotularMenu();setInterval(rotularMenu,1200);
-  window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length};
+
+  /* Correcoes 29/12 08:17 (Claudinho): Abrir projeto entra direto na
+     captura certa; sem criar projeto cruzado; Galeria do proprio tipo.
+     Causa: handler herdado fazia openEvent -> tela inicial (welcome),
+     nao a captura; se openEvent demorava/falhava, parecia nao abrir. */
+  function tipoDoCartao(btn){
+    var card=btn.closest('.ev-item'); var t=card?card.textContent:'';
+    if(/Projeto Totem|Totem \/ Cabine/i.test(t))return 'totem';
+    if(/Projeto 360|Plataforma 360/i.test(t))return '360';
+    return null;
+  }
+  async function abrirDireto(id,tipoHint,destino,btn){
+    if(btn)btn.disabled=true;
+    try{
+      var ev=(typeof idbGet==='function')?await idbGet('events',id):null;
+      var tipo=tipoHint||(ev&&typeof v118Tipo==='function'?v118Tipo(ev):null)||(ev&&typeof mkTipoDe==='function'?mkTipoDe(ev):null);
+      await openEvent(id);
+      if(tipo)window.v118TipoAberto=tipo;
+      if(destino==='galeria'){
+        if(typeof renderVideos==='function')await renderVideos();
+        showScreen('screen-gallery');
+      }else{
+        if(tipo&&typeof setCaptureMode==='function')setCaptureMode(tipo);
+        showScreen('screen-capture');
+      }
+      window.__mkTesteUltimaAbertura={id:id,tipo:tipo,destino:destino,ok:true};
+    }catch(e){
+      window.__mkTesteUltimaAbertura={id:id,destino:destino,ok:false,erro:String(e&&e.message||e)};
+      alert('Não consegui abrir este projeto agora. Tente de novo.');
+    }finally{ if(btn)btn.disabled=false; }
+  }
+  document.addEventListener('click',function(e){
+    var b=e.target&&e.target.closest?e.target.closest('#eventList [data-open],#eventList [data-gallery]'):null;
+    if(!b)return;
+    e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+    var gal=b.hasAttribute('data-gallery');
+    abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);
+  },true);
+  /* Rodape sem confundir com oficial */
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('TESTE')<0)f.textContent='TESTE design novo';}
+  rodapeTeste();setInterval(rodapeTeste,1500);
+  window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
 </script>
 </body>
