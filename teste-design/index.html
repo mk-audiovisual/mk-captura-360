@@ -4942,6 +4942,7 @@ async function openEvent(id){
   spRestoreFromEvent(ev);
   applyEventConfig(ev);
   if(ev.pastaPendente){ sbCriarPastaEvento(ev).catch(function(){}); }
+  try{ if(typeof mkAutoConsertoGaleria === "function") mkAutoConsertoGaleria(id).catch(function(){}); }catch(e){} /* 30/12: indice da galeria se conserta ao abrir, sem travar */
   updateEventGalleryBox();
   await renderVideos(); await loadEvents();
 }
@@ -5958,6 +5959,86 @@ async function sbAtualizarGaleriaJson(evId){
     await sbUploadArquivo(mkProjetoPasta(evId,ev) + "/galeria.json", blob); /* v120 */
   }catch(e){}
 }
+/* ---- AUTO-CONSERTO DO INDICE (30/12 17:23, defeito do dono):
+   relatorio contava 4/4 enviados do registro local, mas a galeria
+   abria vazia: os arquivos tinham saido do apoio e o galeria.json
+   estava com videos=[]. Ao abrir o projeto/relatorio, se ha video
+   marcado enviado fora do indice do apoio, o app conserta sozinho,
+   sem travar a tela: confere se o arquivo existe no apoio, reenvia
+   a copia do aparelho se faltar, republica o galeria.json e
+   re-espelha pro Servidor MK principal o que faltar la. Sem copia
+   no aparelho e sem arquivo no servidor, o relatorio diz claro. ---- */
+var _mkAutoConsertoRodando = {}, _mkAutoConsertoUltimo = {};
+var _mkAutoConsertoResultado = {}; /* evId -> {reenviados, semCopia, em} */
+async function mkAutoConsertoGaleria(evId){
+  if(!evId || _mkAutoConsertoRodando[evId]) return null;
+  if(Date.now() - (_mkAutoConsertoUltimo[evId] || 0) < 60000) return null;
+  _mkAutoConsertoRodando[evId] = true; _mkAutoConsertoUltimo[evId] = Date.now();
+  try{
+    var ev = await idbGet("events", evId); if(!ev) return null;
+    var all = await idbAll("videos");
+    var enviados = all.filter(function(v){ return mkMesmoProjeto(v, evId, mkTipoDe(ev)) && v.sbLink && v.sbPath; });
+    if(!enviados.length) return {ok:true, acao:"sem-enviados", total:0};
+    var pasta = mkProjetoPasta(evId, ev);
+    var remotos = null;
+    try{
+      var r = await fetchTimeout(sbPublicUrl(pasta + "/galeria.json") + "?t=" + Date.now(), {}, 8000);
+      if(r.ok){ var j = await r.json(); remotos = (j && j.videos) || []; }
+    }catch(e){}
+    var faltando = (remotos === null) ? enviados.slice()
+      : enviados.filter(function(v){ return !remotos.some(function(rv){ return rv && (rv.id === v.id || rv.caminho === v.sbPath); }); });
+    if(!faltando.length){
+      _mkAutoConsertoResultado[evId] = {reenviados:0, semCopia:0, em:Date.now()};
+      return {ok:true, acao:"indice-ok", total:enviados.length};
+    }
+    var reenviados = 0, semCopia = 0;
+    for(var i=0;i<faltando.length;i++){
+      var v = faltando[i];
+      var existe = null; /* true | false | null=nao sei (rede) */
+      if(v.sbFonte === "casa" || v.sbFonte === "drive") existe = true; /* mora no principal/Drive: apoio nao e a casa dele, nao mexe */
+      try{ if(existe === null){
+        var h = await fetchTimeout(sbPublicUrl(v.sbPath, v.sbFonte) + "?t=" + Date.now(), {method:"HEAD"}, 8000);
+        existe = h.ok ? true : (h.status === 404 || h.status === 400) ? false : null;
+      } }catch(e){}
+      if(existe === false){
+        if(v.blob){
+          try{
+            var envio = await sbBlobParaEnvio(v);
+            var blobEnvio = (envio && envio.blob) ? envio.blob : v.blob;
+            await sbUploadArquivo(v.sbPath, blobEnvio, null, v.sbFonte);
+            v.sbTamanho = blobEnvio.size; v.sbLeve = !!(envio && envio.leve);
+            v.sbUploadedAt = Date.now(); v.sbCreatedAt = new Date(v.sbUploadedAt).toISOString();
+            v.sbLink = sbPublicUrl(v.sbPath, v.sbFonte);
+            try{ await idbPut("videos", v); }catch(e2){}
+            reenviados++;
+          }catch(e3){ semCopia++; }
+        } else semCopia++;
+      }
+      /* re-espelho pro principal do que faltar la (caminho existente) */
+      if(v.blob && !v.casaNome && window.MKCasa && window.MKCasa.configurada && window.MKCasa.configurada()){
+        try{
+          var jc = await window.MKCasa.enviarVideoCliente(v, v.blob, null);
+          v.casaNome = jc.nome; v.casaUrl = jc.urlCompleta; v.casaBase = jc.base;
+          try{ await idbPut("videos", v); }catch(e4){}
+        }catch(e5){}
+      }
+    }
+    /* republica o indice com a lista completa dos enviados */
+    await sbAtualizarGaleriaJson(evId);
+    _mkAutoConsertoResultado[evId] = {reenviados:reenviados, semCopia:semCopia, em:Date.now()};
+    try{
+      if(semCopia) sbSetStatus("⚠ " + semCopia + " vídeo(s) marcados enviados não estão no servidor nem neste aparelho — a galeria não mostra esses. Grave/envie de novo.");
+      else sbSetStatus("✅ Galeria conferida e consertada sozinha: " + enviados.length + " vídeo(s) no índice" + (reenviados ? " (" + reenviados + " reenviado(s) da cópia do aparelho)" : "") + ".");
+    }catch(e6){}
+    try{ updateEventGalleryBox(); }catch(e7){}
+    return {ok:true, acao:"consertado", total:enviados.length, reenviados:reenviados, semCopia:semCopia};
+  }catch(e){
+    return {ok:false, erro:String((e && e.message) || e)};
+  }finally{
+    delete _mkAutoConsertoRodando[evId];
+  }
+}
+window.__mkAutoConsertoGaleria = mkAutoConsertoGaleria;
 /* ---- Caixa da galeria do evento (tela Galeria): link único + QR prontos
    sozinhos assim que o primeiro vídeo sobe. ---- */
 async function atualizarIndicadorUpload(){
@@ -9205,11 +9286,14 @@ async function atualizarRelatorioEvento(){
     var all = await idbAll("videos");
     var doEv = all.filter(function(v){ return mkMesmoProjeto(v,currentEventId); });
     var r = _mk37ContarRelatorio(doEv);
+    try{ if(typeof mkAutoConsertoGaleria === "function") mkAutoConsertoGaleria(currentEventId).catch(function(){}); }catch(e){} /* 30/12: relatorio confere/conserta o indice da galeria */
     _mk37UltimoRelatorio = {nome: ev ? ev.name : "", r: r, link: galeriaUrl(currentEventId)};
     el.innerHTML = "🎬 <b>" + r.videos + "</b> vídeo(s) • 📸 <b>" + r.fotos + "</b> foto(s)<br>" +
       "☁ Já subiram: <b>" + r.enviados + " de " + r.total + "</b> • ⏳ Em espera: <b>" + r.espera + "</b>" +
       (r.subindo ? " (" + r.subindo + " subindo agora)" : "") +
-      (r.espera && !r.subindo ? "<br>Os em espera sobem sozinhos quando a internet voltar." : "");
+      (r.espera && !r.subindo ? "<br>Os em espera sobem sozinhos quando a internet voltar." : "") +
+      ((typeof _mkAutoConsertoResultado !== "undefined" && _mkAutoConsertoResultado[currentEventId] && _mkAutoConsertoResultado[currentEventId].semCopia)
+        ? "<br>⚠ " + _mkAutoConsertoResultado[currentEventId].semCopia + " vídeo(s) marcados enviados não estão no servidor nem neste aparelho — a galeria não mostra esses; grave/envie de novo." : "");
   }catch(e){ el.textContent = "Não consegui contar agora. Toque em Atualizar relatório."; }
 }
 (function(){
@@ -19616,7 +19700,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-qualidade-top1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-galeria-espelha-principal1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
