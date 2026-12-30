@@ -18359,5 +18359,112 @@ window.__mkCravada={gravar:gravarCravada,ler:lerCravada,capturar:capturarEscolha
  setInterval(function(){limpar();travar();},1500);
 })();
 </script>
+
+<script id="mk-presenca-mapa">
+/* Presenca no mapa da Central (dono 30/12 09:39): abriu o 360 = ponto
+   piscando com o nome. Tela do cliente (Totem) NUNCA pede localizacao:
+   so comeca na tela do operador. Primeira vez pede permissao; autorizou,
+   nunca mais pede nem mostra nada. */
+/* mk-presenca.js v2 — Sistema aberto piscando no mapa da Central (30/12/2026)
+   Como usar num sistema: (arquivo mk-presenca.js)
+   MKPresenca.iniciar({sistema:"mk-360", nome:"Plataforma 360"});
+
+   Regras (do dono):
+   - Abriu o sistema = ponto piscando no mapa da Central, com o nome.
+   - Primeira vez o aparelho pede a permissão de localização; autorizou,
+     acabou: nas próximas abre e já aparece, sem pedir e sem mostrar nada.
+   - Ponto só com localização REAL do aparelho. Sem permissão = sem ponto.
+     Nunca inventar, nunca chutar cidade.
+   - Heartbeat ~20s; fechou apaga na hora (pagehide); se não der,
+     expira sozinho em 90s na Central.
+   - Precisa do Servidor MK ligado neste aparelho (endereço+chave na
+     engrenagem, gaveta mk-casa-cfg-v1). Sem isso não tem pra onde mandar:
+     fica tentando em silêncio e começa sozinho quando ligar.
+   - Tela de cliente (Totem) NUNCA pede localização: nesses sistemas,
+     iniciar só na tela do operador (opção podeComecar). */
+(function () {
+  "use strict";
+  var cfg = null, watchId = null, ultimoEnvio = 0, ultimaPos = null, comecou = false;
+
+  function servidor() {
+    try {
+      var c = JSON.parse(localStorage.getItem("mk-casa-cfg-v1") || "{}");
+      if (c.url && c.chave) return { url: String(c.url).replace(/\/+$/, ""), chave: c.chave };
+    } catch (e) {}
+    return null;
+  }
+  function aparelhoId() {
+    try {
+      var id = localStorage.getItem("mk-device-id");
+      if (!id) { id = "d" + Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("mk-device-id", id); }
+      return id;
+    } catch (e) { return "anon"; }
+  }
+  function chaveDoc() { return aparelhoId() + ":" + cfg.sistema; }
+
+  function enviar(pos) {
+    var s = servidor(); if (!s || !cfg) return;
+    var agora = Date.now();
+    if (agora - ultimoEnvio < 15000) return;
+    ultimoEnvio = agora;
+    fetch(s.url + "/api/documentos", {
+      method: "POST", keepalive: true,
+      headers: { "Content-Type": "application/json", "X-MK-Chave": s.chave },
+      body: JSON.stringify({
+        sistema: "presenca-mapa", chave: chaveDoc(),
+        dados: { sistema: cfg.sistema, nome: cfg.nome || cfg.sistema,
+                 lat: pos.coords.latitude, lng: pos.coords.longitude,
+                 precisao: pos.coords.accuracy || 0, ts: agora }
+      })
+    }).catch(function () { ultimoEnvio = 0; });
+  }
+  function apagar() {
+    var s = servidor(); if (!s || !cfg) return;
+    fetch(s.url + "/api/documentos/presenca-mapa/" + encodeURIComponent(chaveDoc()),
+      { method: "DELETE", headers: { "X-MK-Chave": s.chave }, keepalive: true }).catch(function () {});
+  }
+  function comecar() {
+    if (!navigator.geolocation || watchId != null) return;
+    comecou = true;
+    watchId = navigator.geolocation.watchPosition(function (pos) {
+      ultimaPos = pos; enviar(pos);
+    }, function () { watchId = null; }, /* negou/sem sinal: sem ponto, sem insistir */
+    { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 });
+  }
+
+  window.MKPresenca = {
+    iniciar: function (opcoes) {
+      cfg = opcoes || {};
+      if (!cfg.sistema) return;
+      window.addEventListener("pagehide", apagar);
+      /* heartbeat mesmo parado + começa sozinho quando o Servidor MK
+         for ligado neste aparelho (escaneou o QR depois de abrir) */
+      setInterval(function () {
+        if (cfg.podeComecar && !cfg.podeComecar()) return;
+        if (!comecou) comecar();
+        else if (ultimaPos) { ultimoEnvio = 0; enviar(ultimaPos); }
+      }, 20000);
+      /* Abriu = aparece. Se podeComecar disser que é tela de cliente,
+         espera o operador entrar (o intervalo acima confere). */
+      if (!cfg.podeComecar || cfg.podeComecar()) comecar();
+    },
+    pedirPermissao: function () { comecar(); },
+    parar: function () {
+      if (watchId != null && navigator.geolocation) navigator.geolocation.clearWatch(watchId);
+      watchId = null; comecou = false; apagar();
+    }
+  };
+})();
+
+MKPresenca.iniciar({sistema:"mk-360", nome:"Plataforma 360", podeComecar:function(){
+  try{
+    var ini=document.getElementById("mkTotem2Inicio");
+    if(ini && ini.offsetParent!==null) return false;
+    var ov=document.querySelector(".mk2-totem-cliente.on, #mk2TotemCliente.on");
+    if(ov) return false;
+  }catch(e){}
+  return true;
+}});
+</script>
 </body>
 </html>
