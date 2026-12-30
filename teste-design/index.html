@@ -3379,7 +3379,7 @@ function aplicarMolduraTotem(dataUrl, nome, avisar){
     var norm = dataUrl;
     if(!exata){ try{ var d=(typeof totemDims==="function")?totemDims():{w:1080,h:1920}; var c=document.createElement("canvas"); c.width=d.w; c.height=d.h; var x=c.getContext("2d"); x.drawImage(im,0,0,d.w,d.h); /* v119: tela toda */ norm=c.toDataURL("image/png"); }catch(e){} }
     var im2 = new Image();
-    im2.onload = function(){ if(token!==_totemArteToken) return; totemFrameImg=im2; totemFrameName=nome||"moldura-totem.png"; try{ localStorage.setItem(v118ChaveTotem("mk360TotemFrame"),norm); localStorage.setItem(v118ChaveTotem("mk360TotemFrameName"),totemFrameName); }catch(e){} if(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem()) window._v118TotemFramePendenteData=norm; window._v118TotemFrameMexeu=true; if(typeof agendarSalvarConfig==="function"&&window.v118TipoAberto==="totem") agendarSalvarConfig(); updateTotemFrameUI(); if(avisar) alert("Moldura do Totem adicionada! Ela vale só no Totem, separada da moldura da Plataforma 360."); };
+    im2.onload = function(){ if(token!==_totemArteToken) return; totemFrameImg=im2; totemFrameName=nome||"moldura-totem.png"; try{ localStorage.setItem(v118ChaveTotem("mk360TotemFrame"),norm); localStorage.setItem(v118ChaveTotem("mk360TotemFrameName"),totemFrameName); }catch(e){} if(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem()) window._v118TotemFramePendenteData=norm; window._v118TotemFrameMexeu=true; if(typeof agendarSalvarConfig==="function"&&window.v118TipoAberto==="totem") agendarSalvarConfig(); updateTotemFrameUI(); try{if(typeof totemEditorDesenhar==="function")totemEditorDesenhar();}catch(e){} if(avisar) alert("Moldura do Totem adicionada! Ela vale só no Totem, separada da moldura da Plataforma 360."); };
     im2.src = norm;
   };
   im.onerror = function(){ if(token===_totemArteToken&&avisar) alert("Não consegui abrir esse arquivo de imagem. Tente outro PNG."); };
@@ -3397,7 +3397,7 @@ $("btnEvCustomFrame").addEventListener("click", function(){ $("evCustomFrameFile
 $("btnEvRemoveCustomFrame").addEventListener("click", removeCustomFrame);
 $("totemFrameFile").addEventListener("change", function(){ var f=this.files&&this.files[0]; this.value=""; if(!f) return; if(f.type&&f.type.indexOf("image/")!==0){ alert("Escolha um arquivo de imagem (PNG da moldura do Totem)."); return; } var rd=new FileReader(); rd.onload=function(){ aplicarMolduraTotem(rd.result, f.name||"moldura-totem.png", true); }; rd.readAsDataURL(f); });
 $("btnTotemFrame").addEventListener("click", function(){ $("totemFrameFile").click(); });
-$("btnRemoveTotemFrame").addEventListener("click", function(){ _totemArteToken++; totemFrameImg=null; totemFrameName=""; try{ localStorage.removeItem(v118ChaveTotem("mk360TotemFrame")); localStorage.removeItem(v118ChaveTotem("mk360TotemFrameName")); }catch(e){} if(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem()) window._v118TotemFramePendenteData=""; window._v118TotemFrameMexeu=true; if(typeof agendarSalvarConfig==="function"&&window.v118TipoAberto==="totem") agendarSalvarConfig(); updateTotemFrameUI(); });
+$("btnRemoveTotemFrame").addEventListener("click", function(){ _totemArteToken++; totemFrameImg=null; totemFrameName=""; try{ localStorage.removeItem(v118ChaveTotem("mk360TotemFrame")); localStorage.removeItem(v118ChaveTotem("mk360TotemFrameName")); }catch(e){} if(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem()) window._v118TotemFramePendenteData=""; window._v118TotemFrameMexeu=true; if(typeof agendarSalvarConfig==="function"&&window.v118TipoAberto==="totem") agendarSalvarConfig(); updateTotemFrameUI(); try{if(typeof totemEditorDesenhar==="function")totemEditorDesenhar();}catch(e){} });
 function estimateFinalSeconds(){
   /* v44: duracao da linha do tempo dos efeitos (cada um so um trecho,
      normal entre eles e no final; reverso volta o loop inteiro). */
@@ -4938,7 +4938,7 @@ function applyEventConfig(ev){
       try{ sbQualidadeSalvar(_cfg.quality); }catch(e){}
       var _qs = $("sbQualSel"); if(_qs) _qs.value = _cfg.quality;
     }
-    if(_tipo118 === "totem" && _cfg.totemCount >= 1 && _cfg.totemCount <= 4){
+    if(_tipo118 === "totem" && _cfg.totemCount >= 1 && _cfg.totemCount <= 8){
       try{
         totemCount = _cfg.totemCount;
         if(_cfg.totemLayout && totemLayoutsFor(totemCount).indexOf(_cfg.totemLayout) >= 0) totemLayout = _cfg.totemLayout;
@@ -7406,7 +7406,7 @@ function loadTotemCfg(){
   try{ cfg = JSON.parse(localStorage.getItem(totemCfgKey()) || "null"); }catch(e){} /* v118: sem fallback global — cada projeto Totem tem o seu */
   if(!cfg){ syncTotemChips(); return; } /* teste 29/12: sem cfg local, mantem o do projeto (tira nao volta reta) */
   var n = cfg.count ? parseInt(cfg.count, 10) : totemCount;
-  if(!(n >= 1 && n <= 4)) n = totemCount;
+  if(!(n >= 1 && n <= 8)) n = totemCount;
   totemCount = n;
   var ok = totemLayoutsFor(n);
   totemLayout = (cfg.layout && ok.indexOf(cfg.layout) >= 0) ? cfg.layout : totemLayout; totemMedida = (cfg.medida === "tira" || cfg.medida === "normal") ? cfg.medida : totemMedida; totemEditor = cfg.editor ? totemEditorNormalizar(cfg.editor) : totemEditor; /* v117+teste */
@@ -7423,7 +7423,7 @@ function saveTotemCfg(){
 function setTotemCount(n){
   if(totemBusy) return;
   n = parseInt(n, 10);
-  if(!(n >= 1 && n <= 4)) return;
+  if(!(n >= 1 && n <= 8)) return;
   totemCount = n;
   if(totemLayoutsFor(n).indexOf(totemLayout) < 0) totemLayout = totemDefaultLayout(n);
   totemShots = []; totemSelShot = 0;
@@ -7572,14 +7572,14 @@ function totemEditorPadrao(){
   else if(!tira && totemLayout==="grade" && n===4){ var gw=(area.w-g)/2, gh=(area.h-g)/2; rects=[{x:area.x,y:area.y,w:gw,h:gh},{x:area.x+gw+g,y:area.y,w:gw,h:gh},{x:area.x,y:area.y+gh+g,w:gw,h:gh},{x:area.x+gw+g,y:area.y+gh+g,w:gw,h:gh}]; }
   else if(n>1){ var hh=(area.h-(n-1)*g)/n; for(i=0;i<n;i++) rects.push({x:area.x,y:area.y+i*(hh+g),w:area.w,h:hh}); }
   else rects=[{x:area.x,y:area.y,w:area.w,h:area.h}];
-  while(rects.length<4) rects.push({x:.06,y:.18,w:.88,h:.64});
-  return {rects:rects, texto:{txt:"",x:.5,y:.90,tam:.05,cor:"#f0b429"}, extra:{x:.62,y:.60,w:.32,h:.22}, moldura:{escala:1,x:0,y:0}};
+  while(rects.length<Math.max(1,totemCount)) rects.push({x:.06,y:.18,w:.88,h:.64});
+  return {rects:rects, quadros:n, texto:{txt:"",x:.5,y:.90,tam:.05,cor:"#f0b429"}, extra:{x:.62,y:.60,w:.32,h:.22}, moldura:{escala:1,x:0,y:0}};
 }
 function totemEditorNormalizar(e){
   var pad=totemEditorPadrao(); e=e||{};
-  var rects=[]; for(var i=0;i<4;i++) rects.push(teRect(e.rects&&e.rects[i],pad.rects[i]));
+  var rects=[]; var _nq=Math.max(1,Math.min(8,Math.max(totemCount||1,(e.rects&&e.rects.length)||1))); for(var i=0;i<_nq;i++) rects.push(teRect(e.rects&&e.rects[i],pad.rects[Math.min(i,pad.rects.length-1)]));
   var t=e.texto||{}, ex=e.extra||{}, m=e.moldura||{};
-  return {rects:rects,
+  return {rects:rects, quadros:Math.max(1,Math.min(8,parseInt(e.quadros,10)||totemCount||1)),
     texto:{txt:String(t.txt||"").slice(0,80),x:teClamp(t.x!=null?t.x:.5,0,1),y:teClamp(t.y!=null?t.y:.90,0,1),tam:teClamp(t.tam!=null?t.tam:.05,.02,.12),cor:/^#[0-9a-fA-F]{6}$/.test(t.cor||"")?t.cor:"#f0b429"},
     extra:teRect(ex,pad.extra),
     moldura:{escala:teClamp(m.escala!=null?m.escala:1,.5,1.5),x:teClamp(m.x||0,-.5,.5),y:teClamp(m.y||0,-.5,.5)}};
@@ -7590,7 +7590,7 @@ function teSelRect(){
   if(totemEditorSel==="extra") return e.extra;
   if(totemEditorSel==="texto") return {x:e.texto.x-.25,y:e.texto.y-.04,w:.5,h:.08};
   if(totemEditorSel==="moldura") return {x:.5+e.moldura.x-e.moldura.escala/2,y:.5+e.moldura.y-e.moldura.escala/2,w:e.moldura.escala,h:e.moldura.escala};
-  var i=parseInt(String(totemEditorSel).replace("foto",""),10); if(!(i>=0&&i<4)) i=0;
+  var i=parseInt(String(totemEditorSel).replace("foto",""),10); if(!(i>=0&&i<e.rects.length)) i=0;
   return e.rects[i];
 }
 function teAplicarSel(r){
@@ -7598,7 +7598,7 @@ function teAplicarSel(r){
   if(totemEditorSel==="extra"){ e.extra=teRect(r,e.extra); }
   else if(totemEditorSel==="texto"){ e.texto.x=teClamp(r.x+r.w/2,0,1); e.texto.y=teClamp(r.y+r.h/2,0,1); }
   else if(totemEditorSel==="moldura"){ e.moldura.escala=teClamp(Math.max(r.w,r.h),.5,1.5); e.moldura.x=teClamp(r.x+r.w/2-.5,-.5,.5); e.moldura.y=teClamp(r.y+r.h/2-.5,-.5,.5); }
-  else { var i=parseInt(String(totemEditorSel).replace("foto",""),10); if(!(i>=0&&i<4)) i=0; e.rects[i]=teRect(r,e.rects[i]); }
+  else { var i=parseInt(String(totemEditorSel).replace("foto",""),10); if(!(i>=0&&i<e.rects.length)) i=0; e.rects[i]=teRect(r,e.rects[i]); }
   totemEditor=e; saveTotemCfg(); totemEditorDesenhar(); totemEditorSyncSliders();
 }
 function drawTotemMoldura(ctx,W,H){
@@ -7639,7 +7639,7 @@ function totemEditorDesenhar(){
   for(var i=0;i<Math.max(1,totemCount);i++){
     var r=e.rects[i];
     if(totemShots&&totemShots[i]){ ctx.save(); ctx.beginPath(); ctx.rect(r.x*W,r.y*H,r.w*W,r.h*H); ctx.clip(); drawCoverRect(ctx,totemShots[i],r.x*W,r.y*H,r.w*W,r.h*H); ctx.restore(); }
-    else { ctx.fillStyle=["#335577","#553377","#337755","#775533"][i]; ctx.fillRect(r.x*W,r.y*H,r.w*W,r.h*H); }
+    else { ctx.fillStyle=["#335577","#553377","#337755","#775533"][i%4]; ctx.fillRect(r.x*W,r.y*H,r.w*W,r.h*H); }
     ctx.fillStyle="#fff"; ctx.font="800 15px sans-serif"; ctx.textAlign="center";
     ctx.fillText("Foto "+(i+1),(r.x+r.w/2)*W,(r.y+r.h/2)*H);
   }
@@ -11153,7 +11153,7 @@ async function sessao(){
   if(typeof stream==="undefined"||!stream){ $("cabineMsg").textContent="Câmera fechada. Saia e abra a câmera primeiro."; return; }
   ocupado=true; $("cabineShoot").disabled=true; fotos=[];
   /* v147: quantidade selecionada no projeto manda (1, 3 ou 4) */
-  var qtdSessao=(typeof totemCount!=="undefined"&&totemCount>=1&&totemCount<=4)?totemCount:qtd;
+  var qtdSessao=(typeof totemCount!=="undefined"&&totemCount>=1&&totemCount<=8)?totemCount:qtd;
   qtd=qtdSessao; window.__mk147QtdSessao=qtdSessao;
   document.querySelectorAll("[data-cabine-qtd]").forEach(function(x){x.classList.toggle("on",parseInt(x.getAttribute("data-cabine-qtd"),10)===qtdSessao);});
   try{
@@ -13388,7 +13388,7 @@ function _v118InjetarUI(){
 function _v118SyncTotemCreateSel(){
   var m = $("v118TotemMedidaSel"), c = $("v118TotemCountSel"), l = $("v118TotemLayoutSel");
   if(m) m.value = (typeof totemMedida !== "undefined" && totemMedida === "tira") ? "tira" : "normal";
-  if(c) c.value = String((typeof totemCount !== "undefined" && totemCount >= 1 && totemCount <= 4) ? totemCount : 1);
+  if(c) c.value = String((typeof totemCount !== "undefined" && totemCount >= 1 && totemCount <= 8) ? totemCount : 1);
   if(l) l.value = (typeof totemLayout !== "undefined" && totemLayout) ? totemLayout : "unica";
 }
 function _v118SyncTotemCreateInfo(){
@@ -16281,7 +16281,7 @@ function reaplicarTotemDoProjeto(ev){
   try{
     if(!ev||!ev.cfg)return;var c=ev.cfg;
     if(c.totemMedida==="tira"||c.totemMedida==="normal")totemMedida=c.totemMedida;
-    if(c.totemCount>=1&&c.totemCount<=4)totemCount=c.totemCount;
+    if(c.totemCount>=1&&c.totemCount<=8)totemCount=c.totemCount;
     if(c.totemLayout&&typeof totemLayoutsFor==="function"&&totemLayoutsFor(totemCount).indexOf(c.totemLayout)>=0)totemLayout=c.totemLayout;
     if(c.totemEditor&&typeof totemEditorNormalizar==="function")totemEditor=totemEditorNormalizar(c.totemEditor);
     if(typeof syncTotemChips==="function")syncTotemChips();
@@ -17938,13 +17938,17 @@ var pngAnalisadoSrc="", pngInfo=null;
 function aplicarFormato(n,layout,medida,rects){
   try{
     if(typeof totemCount==="undefined")return;
-    totemCount=Math.max(1,Math.min(4,n));totemLayout=layout;totemMedida=medida;
+    totemCount=Math.max(1,Math.min(8,n));totemLayout=layout;totemMedida=medida;
     if(rects&&rects.length&&typeof totemEditorAtual==="function"){
       var ed=totemEditorAtual();
-      for(var i=0;i<4;i++)ed.rects[i]=rects[Math.min(i,rects.length-1)];
-      ed.moldura={escala:1,x:0,y:0};totemEditor=ed;
+      ed.rects=rects.slice(0,8);ed.quadros=ed.rects.length;
+      totemEditor=ed; /* texto, foto extra e ajuste da moldura ficam */
     }else if(typeof totemEditorPadrao==="function"){
+      var _ant=(typeof totemEditorAtual==="function")?totemEditorAtual():null;
       totemEditor=totemEditorPadrao();
+      if(_ant){totemEditor.texto=_ant.texto;totemEditor.extra=_ant.extra;
+        totemEditor.moldura=_ant.moldura;totemEditor.quadros=_ant.quadros||totemEditor.quadros;
+        if(_ant.rects&&_ant.rects.length)totemEditor.rects=_ant.rects;}
     }
     if(typeof saveTotemCfg==="function")saveTotemCfg();
     if(typeof syncTotemChips==="function")syncTotemChips();
@@ -17976,7 +17980,7 @@ function analisarPng(img){
         boxes.push({x:minx/W,y:miny/H,w:bw/W,h:bh/H,area:area});
     }
     boxes.sort(function(a,b){return (Math.abs(a.y-b.y)>0.08)?a.y-b.y:a.x-b.x;});
-    if(boxes.length>4)boxes=boxes.slice(0,4);
+    if(boxes.length>8)boxes=boxes.slice(0,8);
     return boxes;
   }catch(e){return [];}
 }
@@ -18025,7 +18029,7 @@ function molduraManda(forcar){
 }
 /* antes de tirar, reafirma: quantidade da moldura, nao da escolha manual */
 document.addEventListener("click",function(e){
-  var t=e.target;if(t&&t.closest&&t.closest("#btnPhoto,#cabineShoot"))molduraManda(true);
+  var t=e.target;if(t&&t.closest&&t.closest("#btnPhoto,#cabineShoot"))molduraManda(false);
 },true);
 
 /* ---------- vigia: nunca camera vazia sem Iniciar ---------- */
@@ -18134,7 +18138,7 @@ function tirarCravada(){
 /* reaplica a moldura cravada do projeto aberto (abrir/servidor nao desfaz) */
 function reaplicar(){
   var cur=projetoAberto(); if(!cur) return false;
-  try{ if(window.__mkCasEventoAlvo&&window.__mkCasEventoAlvo!==cur) return false; }catch(e){}
+  /* alvo de edicao (duplicado) nao bloqueia: quem manda e o projeto da captura */
   var crav=lerCravada(cur);
   if(!crav||!crav.id) return false;
   var atual=null;
@@ -18154,7 +18158,8 @@ function adotarDoProjeto(){
   try{
     if(typeof idbGet!=="function") return;
     idbGet("events",cur).then(function(ev){
-      var remoto=ev&&ev.cfg&&(ev.cfg.molduraCravada||ev.cfg.casamento);
+      var _c1=ev&&ev.cfg&&ev.cfg.molduraCravada,_c2=ev&&ev.cfg&&ev.cfg.casamento;
+      var remoto=(_c1&&_c2)?(((_c2._ts||0)>(_c1._ts||0))?_c2:_c1):(_c1||_c2);
       if(!remoto||!remoto.id) return;
       var local=lerCravada(cur);
       if(!local||(remoto._ts||0)>(local._ts||0)){
@@ -18477,5 +18482,445 @@ MKPresenca.iniciar({sistema:"mk-360", nome:"Plataforma 360", podeComecar:functio
   return true;
 }});
 </script>
+<!-- ===== QUADROS LIVRES + MOLDURA PRONTA + LIMPEZA DUPLICADOS (30/12 10:02) =====
+     Ordens do dono: (1) um projeto de cada — duplicado some de verdade
+     (backup antes, mescla o que o certo nao tem, lapide pra nao voltar);
+     (2) moldura editada nao apaga: fica pronta do jeito que ele deixou;
+     (3) fora o esquema tirinha/quantidade/modelo: ele sobe a moldura do
+     cliente, posiciona os QUADROS onde as fotos encaixam, adiciona quantos
+     quadros quiser (1 a 8) e o sistema pede exatamente esse numero de
+     fotos. Modelos pre-prontos continuam. Oficial v152 intocado. -->
+<style id="mk-quadros-css">
+#totemMedidaRow,#totemCountRow,#totemLayoutRow{display:none!important}
+.mkQuadrosBtns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.mkQuadrosBtns button{flex:1;min-width:150px}
+#mkQuadrosInfo{border:2px solid #d4af37;border-radius:14px;padding:12px 14px;margin:10px 0;
+background:rgba(212,175,55,.10);font:800 16px/1.45 system-ui;color:#ffe9a8}
+</style>
+<script id="mk-quadros-limpeza-js">
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function norm(t){return String(t||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\s+/g," ").trim();}
+function tipoDe(ev){try{return mkTipoDe(ev);}catch(e){return (ev&&ev.tipoProjeto)||"360";}}
+function projetoAtual(){try{return (typeof currentEventId!=="undefined"&&currentEventId)||null;}catch(e){return null;}}
+function lerJSON(k){try{return JSON.parse(localStorage.getItem(k)||"null");}catch(e){return null;}}
+
+/* ---------- 3) quadros mandam na quantidade ---------- */
+function casamentoAtivo(){
+  try{return !!((window.__mkCas&&__mkCas.atual)?__mkCas.atual():null);}catch(e){return false;}
+}
+function quadrosAtuais(){
+  try{
+    if(typeof totemEditorAtual!=="function")return null;
+    var e=totemEditorAtual();
+    return (e&&e.rects&&e.rects.length)?e:null;
+  }catch(e){return null;}
+}
+function sincronizarQuantidade(){
+  /* modelo pre-pronto de casamento manda nos 3 dele; fora dele,
+     quantidade de fotos = quantidade de quadros no editor */
+  if(casamentoAtivo())return;
+  var e=quadrosAtuais(); if(!e)return;
+  var n=Math.max(1,Math.min(8,parseInt(e.quadros,10)||((typeof totemCount!=="undefined")?totemCount:1)));
+  e.quadros=n;
+  try{
+    if(typeof totemCount!=="undefined"&&totemCount!==n){
+      totemCount=n;
+      if(typeof saveTotemCfg==="function")saveTotemCfg();
+    }
+  }catch(err){}
+  var info=$("mkQuadrosInfo");
+  if(info)info.textContent="🖼 "+n+(n===1?" quadro = 1 foto":" quadros = "+n+" fotos")+
+    ". Arraste cada quadro pra onde a foto encaixa na moldura. Adicione ou tire quadros aqui — o Totem pede exatamente esse número de fotos.";
+}
+function salvarTudo(){
+  sincronizarQuantidade();
+  try{if(typeof saveTotemCfg==="function")saveTotemCfg();}catch(e){}
+  try{if(typeof totemEditorDesenhar==="function")totemEditorDesenhar();}catch(e){}
+  try{if(typeof totemEditorSyncSliders==="function")totemEditorSyncSliders();}catch(e){}
+  try{if(typeof salvarConfigProjeto==="function")salvarConfigProjeto();}catch(e){}
+  gravarMolduraPronta();
+}
+function adicionarQuadro(){
+  var e=quadrosAtuais(); if(!e)return;
+  var n=Math.max(1,Math.min(8,parseInt(e.quadros,10)||totemCount||1));
+  if(n>=8){alert("Máximo de 8 quadros nesta moldura.");return;}
+  var ult=e.rects[n-1]||{x:.06,y:.18,w:.88,h:.64};
+  var novo={x:Math.min(.7,(ult.x||.06)+.04),y:Math.min(.7,(ult.y||.18)+.04),
+    w:Math.min(.88,ult.w||.5),h:Math.min(.64,ult.h||.4),rot:0};
+  e.rects[n]=novo;e.quadros=n+1;
+  try{totemEditor=e;totemCount=e.quadros;totemEditorSel="foto"+n;}catch(err){}
+  salvarTudo();
+}
+function removerQuadro(){
+  var e=quadrosAtuais(); if(!e)return;
+  var n=Math.max(1,Math.min(8,parseInt(e.quadros,10)||totemCount||1));
+  if(n<=1){alert("A moldura precisa de pelo menos 1 quadro de foto.");return;}
+  var i=parseInt(String(typeof totemEditorSel!=="undefined"?totemEditorSel:"foto0").replace("foto",""),10);
+  if(!(i>=0&&i<n))i=n-1;
+  e.rects.splice(i,1);e.quadros=n-1;
+  try{totemEditor=e;totemCount=e.quadros;totemEditorSel="foto"+Math.max(0,Math.min(i,e.quadros-1));}catch(err){}
+  salvarTudo();
+}
+function montarQuadros(){
+  var box=$("totemEditorBox"); if(!box||$("mkQuadrosInfo"))return;
+  var info=document.createElement("div");info.id="mkQuadrosInfo";
+  var btns=document.createElement("div");btns.className="mkQuadrosBtns";
+  var bAdd=document.createElement("button");bAdd.type="button";bAdd.className="btn sec";
+  bAdd.id="btnMkAddQuadro";bAdd.textContent="➕ Adicionar quadro de foto";
+  bAdd.onclick=adicionarQuadro;
+  var bDel=document.createElement("button");bDel.type="button";bDel.className="btn ghost";
+  bDel.id="btnMkDelQuadro";bDel.textContent="➖ Tirar o quadro selecionado";
+  bDel.onclick=removerQuadro;
+  btns.appendChild(bAdd);btns.appendChild(bDel);
+  var canvas=$("totemEditorCanvas");
+  if(canvas&&canvas.parentNode===box){box.insertBefore(info,canvas);box.insertBefore(btns,canvas);}
+  else{box.appendChild(info);box.appendChild(btns);}
+  sincronizarQuantidade();
+}
+/* fora o esquema complicado: medida/quantidade/modelo/tirinha somem da tela */
+function simplificarTela(){
+  ["totemMedidaRow","totemCountRow","totemLayoutRow"].forEach(function(id){
+    var el=$(id); if(!el)return;
+    el.style.display="none";
+    var h=el.previousElementSibling;
+    if(h&&/^H4$/i.test(h.tagName))h.style.display="none";
+  });
+  var hint=$("totemLayoutHint"); if(hint)hint.style.display="none";
+  var tira=document.querySelector("[data-mk2m='tira3']");
+  if(tira)tira.style.display="none";
+  document.querySelectorAll("[data-cabine-qtd]").forEach(function(c){
+    var p=c.parentNode; if(p)p.style.display="none";
+  });
+  var sec=$("secTotem");
+  if(sec){
+    var ps=sec.querySelectorAll(":scope > p.mut");
+    ps.forEach(function(p){
+      if(/Quantas fotos entram|medida escolhida/i.test(p.textContent))
+        p.textContent="Suba a moldura do cliente e posicione os quadros onde as fotos encaixam. Quantos quadros tiver, tantas fotos o Totem pede.";
+    });
+  }
+  montarQuadros();
+}
+
+/* ---------- 2) moldura pronta nao some ---------- */
+function chavePronta(id){return "mkMolduraPronta:"+id;}
+function gravarMolduraPronta(){
+  var id=projetoAtual(); if(!id)return;
+  try{
+    var e=quadrosAtuais();
+    var snap={_ts:Date.now(),editor:e?JSON.parse(JSON.stringify(e)):null,
+      count:(typeof totemCount!=="undefined")?totemCount:null,
+      medida:(typeof totemMedida!=="undefined")?totemMedida:null};
+    try{snap.extraData=localStorage.getItem("mk360TotemExtraImg:"+id)||"";}catch(err){}
+    try{snap.frameData=localStorage.getItem("mk360TotemFrame:"+id)||"";}catch(err){}
+    try{snap.frameNome=localStorage.getItem("mk360TotemFrameName:"+id)||"";}catch(err){}
+    localStorage.setItem(chavePronta(id),JSON.stringify(snap));
+    window.__mkMolduraPronta={id:id,em:snap._ts,quadros:e?(e.quadros||e.rects.length):0};
+  }catch(err){}
+}
+function mostrarMolduraPronta(id){
+  /* previa da moldura pronta sempre visivel do jeito que ele deixou */
+  try{
+    var snap=lerJSON(chavePronta(id));
+    var data=(snap&&snap.frameData)||localStorage.getItem("mk360TotemFrame:"+id)||"";
+    var img=$("totemFramePreview");
+    if(img&&data){img.src=data;img.style.display="block";}
+    var info=$("totemFrameInfo");
+    if(info&&data&&/nenhuma/i.test(info.textContent))
+      info.textContent="Moldura do Totem: "+((snap&&snap.frameNome)||"moldura pronta")+" — guardada neste projeto, igual em todos os aparelhos.";
+  }catch(e){}
+}
+function reaplicarMolduraPronta(id){
+  if(!id||projetoAtual()!==id)return;
+  var snap=lerJSON(chavePronta(id));
+  if(snap&&snap.editor&&snap.editor.rects&&snap.editor.rects.length){
+    try{
+      var atual=quadrosAtuais();
+      var difere=!atual||JSON.stringify(atual.rects)!==JSON.stringify(snap.editor.rects)||
+        JSON.stringify(atual.texto)!==JSON.stringify(snap.editor.texto);
+      if(difere){
+        totemEditor=JSON.parse(JSON.stringify(snap.editor));
+        if(!casamentoAtivo())totemCount=Math.max(1,Math.min(8,parseInt(snap.editor.quadros,10)||snap.editor.rects.length));
+        if(typeof saveTotemCfg==="function")saveTotemCfg();
+        if(typeof totemEditorDesenhar==="function")totemEditorDesenhar();
+        if(typeof totemEditorSyncSliders==="function")totemEditorSyncSliders();
+      }
+    }catch(e){}
+  }
+  mostrarMolduraPronta(id);
+  sincronizarQuantidade();
+}
+/* editou = gravou na hora (quadro, texto, foto do casal, moldura) */
+var _prontaTimer=null;
+function agendarPronta(){clearTimeout(_prontaTimer);_prontaTimer=setTimeout(gravarMolduraPronta,250);}
+document.addEventListener("input",function(e){
+  var t=e.target; if(!t)return;
+  if(/^(teX|teY|teW|teH|teRot|teTexto|teTextoTam|teTextoCor)$/.test(t.id||""))agendarPronta();
+},true);
+document.addEventListener("change",function(e){
+  var t=e.target; if(!t)return;
+  if(/totemFrameFile|teExtraFile|customFrameFile/.test(t.id||""))setTimeout(gravarMolduraPronta,1200);
+  if(t.id==="mkCasCasalFile")setTimeout(function(){try{if(window.__mkCravada&&__mkCravada.capturar)__mkCravada.capturar();}catch(e){} gravarMolduraPronta();},900);
+},true);
+document.addEventListener("click",function(e){
+  var t=e.target; if(!t||!t.closest)return;
+  if(t.closest("#btnCloseConfig,#sheetBackdrop,#mkMoldFecharBaixo,#mkMoldFecharTopo,[data-mkcas],[data-mk2m]"))
+    setTimeout(gravarMolduraPronta,150);
+  if(t.closest("#btnPhoto,#cabineShoot")){sincronizarQuantidade();reaplicarMolduraPronta(projetoAtual());}
+},true);
+try{
+  var cv=$("totemEditorCanvas");
+  if(cv)["pointerup","pointercancel"].forEach(function(t){cv.addEventListener(t,agendarPronta);});
+}catch(e){}
+
+/* ---------- 1) limpeza de duplicados: um de cada ---------- */
+function chaveProjeto(ev){
+  var nome=norm(ev&&ev.name);
+  if(!nome||nome==="sem nome"||nome==="evento"||nome==="evento (servidor)"||
+     nome==="projeto sem nome"||nome==="projeto totem sem nome"||nome==="projeto 360 sem nome")return null;
+  return tipoDe(ev)+"|"+nome+"|"+norm(ev.client)+"|"+String(ev.date||"");
+}
+function pontos(ev,nMidia){
+  var q=(nMidia||0)*1000;
+  if(ev.id===projetoAtual())q+=500;
+  if(ev.framePng||ev.framePngData)q+=300;
+  if(ev.cfg&&(ev.cfg.casamento||ev.cfg.molduraCravada))q+=200;
+  if(ev.cfg)q+=Math.min(80,Object.keys(ev.cfg).length*4);
+  if(ev.music||ev.spotifyTrack)q+=40;
+  return q;
+}
+function mesclarNoCerto(certo,dup){
+  certo.cfg=certo.cfg||{}; dup.cfg=dup.cfg||{};
+  Object.keys(dup.cfg).forEach(function(k){
+    if(certo.cfg[k]===undefined||certo.cfg[k]===null||certo.cfg[k]==="")certo.cfg[k]=dup.cfg[k];
+  });
+  /* editor mais novo manda; casamento/cravada mais nova manda */
+  if(dup.cfg.totemEditor&&((dup.cfg.totemCfgTs||0)>(certo.cfg.totemCfgTs||0))){
+    certo.cfg.totemEditor=dup.cfg.totemEditor;certo.cfg.totemCount=dup.cfg.totemCount;
+    certo.cfg.totemLayout=dup.cfg.totemLayout;certo.cfg.totemMedida=dup.cfg.totemMedida;
+    certo.cfg.totemCfgTs=dup.cfg.totemCfgTs;
+  }
+  var casDup=dup.cfg.molduraCravada||dup.cfg.casamento;
+  var casCerto=certo.cfg.molduraCravada||certo.cfg.casamento;
+  if(casDup&&casDup.id&&(!casCerto||!casCerto.id||(casDup._ts||0)>(casCerto._ts||0))){
+    certo.cfg.casamento=casDup;certo.cfg.molduraCravada=casDup;
+  }
+  /* moldura: se o certo nao tem (ou foi apagada nele) e o duplicado tem, ela volta */
+  var dupTemMoldura=!!(dup.framePng||dup.framePngData);
+  var certoTemMoldura=!!(certo.framePng||certo.framePngData);
+  if(dupTemMoldura&&!certoTemMoldura){
+    certo.framePng=dup.framePng||null;
+    if(dup.framePngData)certo.framePngData=dup.framePngData;
+    certo.framePngNome=dup.framePngNome||certo.framePngNome||"moldura.png";
+    if(certo.cfg.framePngRemovidoEm)delete certo.cfg.framePngRemovidoEm;
+  }
+  if(!certo.music&&dup.music)certo.music=dup.music;
+  if(!certo.spotifyTrack&&dup.spotifyTrack)certo.spotifyTrack=dup.spotifyTrack;
+  if(!certo.frame&&dup.frame)certo.frame=dup.frame;
+  if((!certo.fx||!certo.fx.length)&&dup.fx)certo.fx=dup.fx;
+  certo.atualizadoEm=Math.max(Date.now(),(certo.atualizadoEm||0)+1,(dup.atualizadoEm||0)+1);
+  return certo;
+}
+function copiarChavesLocais(dupId,certoId){
+  ["mk360TotemCfg:","mkCasamento:","mkMolduraCravada:","mk360TotemFrame:",
+   "mk360TotemFrameName:","mk360TotemExtraImg:","mk360TotemExtraName:","mkMolduraPronta:"]
+  .forEach(function(prefixo){
+    try{
+      var v=localStorage.getItem(prefixo+dupId);
+      if(v&&!localStorage.getItem(prefixo+certoId))localStorage.setItem(prefixo+certoId,v);
+      localStorage.removeItem(prefixo+dupId);
+    }catch(e){}
+  });
+}
+function registrarLapide(id,tipo){
+  try{
+    var o=lerJSON("mk360_galeria_excluidos")||{};
+    o[id]={tipo:"evento",tipoProjeto:tipo,em:Date.now()};
+    localStorage.setItem("mk360_galeria_excluidos",JSON.stringify(o));
+  }catch(e){}
+}
+var _limpando=false,_ultimaLimpeza=0;
+async function limparDuplicados(){
+  if(_limpando||typeof idbAll!=="function")return null;
+  if(Date.now()-_ultimaLimpeza<20000)return null;
+  _limpando=true;_ultimaLimpeza=Date.now();
+  try{
+    var evs=await idbAll("events"),vids=[];
+    try{vids=await idbAll("videos");}catch(e){}
+    var midiaPor={};vids.forEach(function(v){midiaPor[v.eventId]=(midiaPor[v.eventId]||0)+1;});
+    var grupos={};
+    evs.forEach(function(ev){
+      if((ev.grupo||"mk")!==((typeof galGrupo==="function")?galGrupo():"mk"))return;
+      var k=chaveProjeto(ev); if(!k)return;
+      (grupos[k]=grupos[k]||[]).push(ev);
+    });
+    var relatorio=[];
+    for(var k in grupos){
+      var lista=grupos[k]; if(lista.length<2)continue;
+      lista.sort(function(a,b){
+        var d=pontos(b,midiaPor[b.id])-pontos(a,midiaPor[a.id]);
+        if(d)return d;
+        return (b.atualizadoEm||b.createdAt||0)-(a.atualizadoEm||a.createdAt||0);
+      });
+      var certo=lista[0],dups=lista.slice(1);
+      /* backup antes de apagar: registro completo dos duplicados */
+      try{
+        var backup=lerJSON("mkLimpezaDuplicadosBackup")||[];
+        dups.forEach(function(d){
+          var copia=JSON.parse(JSON.stringify(d,function(chave,valor){
+            return chave==="framePngData"&&valor?("[moldura "+String(valor).length+" caracteres]"):valor;
+          }));
+          backup.push({em:Date.now(),grupo:k,certo:certo.id,duplicado:copia});
+        });
+        localStorage.setItem("mkLimpezaDuplicadosBackup",JSON.stringify(backup.slice(-30)));
+      }catch(e){}
+      for(var i=0;i<dups.length;i++){
+        var dup=dups[i];
+        certo=mesclarNoCerto(certo,dup);
+        /* midia do duplicado passa pro certo, nada se perde */
+        for(var j=0;j<vids.length;j++){
+          if(vids[j].eventId===dup.id){
+            vids[j].eventId=certo.id;vids[j].atualizadoEm=Date.now();
+            try{await idbPut("videos",vids[j]);}catch(e){}
+          }
+        }
+        copiarChavesLocais(dup.id,certo.id);
+        registrarLapide(dup.id,tipoDe(dup));
+        try{await idbDel("events",dup.id);}catch(e){}
+        /* servidor: sai o registro do duplicado (projeto/galeria), midia fica */
+        try{
+          if(typeof sbApagarArquivo==="function"&&typeof mkProjetoPasta==="function"){
+            await sbApagarArquivo(mkProjetoPasta(dup.id,dup)+"/projeto.json","csmm").catch(function(){});
+            await sbApagarArquivo(mkProjetoPasta(dup.id,dup)+"/galeria.json","csmm").catch(function(){});
+          }
+        }catch(e){}
+        relatorio.push({grupo:k,certo:certo.id,apagado:dup.id,nome:dup.name,tipo:tipoDe(dup)});
+        if(projetoAtual()===dup.id){
+          try{currentEventId=certo.id;}catch(e){}
+        }
+      }
+      try{await idbPut("events",certo);}catch(e){}
+      try{if(typeof v135SalvarProjetoServidor==="function")await v135SalvarProjetoServidor(certo);}catch(e){}
+    }
+    if(relatorio.length){
+      window.__mkLimpezaDuplicados={em:Date.now(),relatorio:relatorio};
+      try{if(typeof agendarSyncGaleria==="function")agendarSyncGaleria();}catch(e){}
+      try{if(typeof loadEvents==="function")await loadEvents();}catch(e){}
+      var atual=projetoAtual();
+      if(atual&&relatorio.some(function(r){return r.certo===atual;})){
+        try{if(typeof openEvent==="function")await openEvent(atual);}catch(e){}
+      }
+    }
+    return relatorio;
+  }catch(e){
+    window.__mkLimpezaErro=String(e&&e.message||e);
+    return null;
+  }finally{_limpando=false;}
+}
+/* nao nasce duplicado novo: criar igual abre o que ja existe */
+try{
+  if(typeof confirmarCriarEventoReal==="function"&&!window.__mkSemDuplicadoCriar){
+    window.__mkSemDuplicadoCriar=true;
+    var _criarAntes=confirmarCriarEventoReal;
+    confirmarCriarEventoReal=async function(name){
+      try{
+        if(!(typeof editingEventId!=="undefined"&&editingEventId)){
+          var tipo=(window.v118TipoCriacao==="totem")?"totem":"360";
+          var alvo={name:name,client:($("evClient")?$("evClient").value:""),
+            date:($("evDate")?$("evDate").value:""),tipoProjeto:tipo};
+          var k=chaveProjeto(alvo);
+          if(k&&typeof idbAll==="function"){
+            var evs=await idbAll("events");
+            var igual=null;
+            for(var i=0;i<evs.length;i++)if(chaveProjeto(evs[i])===k){igual=evs[i];break;}
+            if(igual){
+              emCriacaoEvento=false;editingEventId=null;
+              await openEvent(igual.id);
+              if(typeof showScreen==="function")showScreen("screen-welcome");
+              alert("Esse projeto já existe — abri ele pra você. Um de cada, sem duplicado.");
+              return;
+            }
+          }
+        }
+      }catch(e){}
+      return _criarAntes(name);
+    };
+  }
+}catch(e){}
+/* abrir projeto: moldura pronta volta + quantidade dos quadros */
+try{
+  if(typeof openEvent==="function"&&!window.__mkQuadrosOpen){
+    window.__mkQuadrosOpen=true;
+    var _openAntes=openEvent;
+    openEvent=async function(id){
+      var r=await _openAntes(id);
+      setTimeout(function(){reaplicarMolduraPronta(id);},120);
+      return r;
+    };
+  }
+}catch(e){}
+
+function vigiar(){
+  simplificarTela();
+  sincronizarQuantidade();
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",vigiar);
+else vigiar();
+setInterval(vigiar,900);
+setTimeout(limparDuplicados,3500);
+setInterval(limparDuplicados,60000);
+/* ===== cravada manda na captura e na montagem (defeito 30/12 10:13:
+   configurou casamento e veio a moldura Biblica) =====
+   Fontes, nesta ordem: casamento aberto na tela (acabou de configurar) >
+   cravada do projeto da captura > casamento do projeto > moldura pronta >
+   cravada do projeto editado (duplicado). Achou casamento: crava no
+   projeto da captura e a arte sai nele, nunca no PNG anterior. */
+function lerJSONq(k){try{return JSON.parse(localStorage.getItem(k)||"null");}catch(e){return null;}}
+function forcarCravadaManda(){
+  try{
+    var cur=projetoAtual();
+    var atual=(window.__mkCas&&__mkCas.atual)?__mkCas.atual():null;
+    var cfg=null;
+    if(atual){
+      cfg=lerJSONq("mkCasamento:"+((window.__mkCasEventoAlvo)||cur))||lerJSONq("mkMolduraCravada:"+cur)||{};
+      if(cfg.id!==atual)cfg={id:atual,campos:cfg.campos||{},casalData:cfg.casalData||""};
+    }
+    if(!cfg||!cfg.id)cfg=lerJSONq("mkMolduraCravada:"+cur);
+    if(!cfg||!cfg.id)cfg=lerJSONq("mkCasamento:"+cur);
+    if(!cfg||!cfg.id){var snap=lerJSONq("mkMolduraPronta:"+cur);cfg=snap&&snap.casamento;}
+    if((!cfg||!cfg.id)&&window.__mkCasEventoAlvo&&window.__mkCasEventoAlvo!==cur)
+      cfg=lerJSONq("mkMolduraCravada:"+window.__mkCasEventoAlvo)||lerJSONq("mkCasamento:"+window.__mkCasEventoAlvo);
+    if(!cfg||!cfg.id)return false;
+    cfg._ts=Date.now();
+    if(window.__mkCas&&__mkCas.aplicarCfg)__mkCas.aplicarCfg(cfg,true);
+    if(window.__mkCravada&&__mkCravada.gravar&&cur)__mkCravada.gravar(cur,cfg,false);
+    try{localStorage.setItem("mkCasamento:"+cur,JSON.stringify(cfg));}catch(e){}
+    return true;
+  }catch(e){return false;}
+}
+document.addEventListener("click",function(e){
+  var t=e.target;if(t&&t.closest&&t.closest("#btnPhoto,#cabineShoot"))forcarCravadaManda();
+},true);
+/* montagem final: camada de fora de todas, casamento cravado vence o PNG */
+try{
+  if(typeof composeTotemArt==="function"&&!window.__mkCravadaMandaCompose){
+    window.__mkCravadaMandaCompose=true;
+    var _composeAntesQ=composeTotemArt;
+    composeTotemArt=function(shots,layout){
+      if(forcarCravadaManda()&&window.__mkCas&&__mkCas.arte){
+        var c=__mkCas.arte(shots);if(c)return c;
+      }
+      return _composeAntesQ(shots,layout);
+    };
+  }
+}catch(e){}
+window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
+  sincronizar:sincronizarQuantidade,limparDuplicados:limparDuplicados,
+  gravarPronta:gravarMolduraPronta,reaplicarPronta:reaplicarMolduraPronta,forcarCravada:forcarCravadaManda};
+})();
+</script>
+
 </body>
 </html>
