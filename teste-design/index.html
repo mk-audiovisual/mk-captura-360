@@ -16304,11 +16304,10 @@ musicaTikTok();setInterval(musicaTikTok,3000);
 function itensMenu(){
   var p=$("mk142Painel");if(!p||$("mk2MenuTV"))return;
   var ref=p.querySelector(".mk142-ver");
-  [["mk2MenuCfg","⚙ Configurar captura (tudo aqui)"],["mk2MenuTV","📺 Apresentação na TV"],["mk2MenuCast","📡 Espelhar na TV (Chromecast)"],["mk2MenuTotem","📸 Totem do cliente (Iniciar)"]].forEach(function(par){
+  [["mk2MenuTV","📺 Apresentação na TV"],["mk2MenuCast","📡 Espelhar na TV (Chromecast)"],["mk2MenuTotem","📸 Totem do cliente (Iniciar)"]].forEach(function(par){
     var b=document.createElement("button");b.type="button";b.id=par[0];b.textContent=par[1];
     if(ref)p.insertBefore(b,ref);else p.appendChild(b);
   });
-  $("mk2MenuCfg").onclick=function(){p.classList.remove("on");var sh=$("configSheet"),bd=$("sheetBackdrop");if(sh)sh.classList.add("open");if(bd)bd.classList.add("open");};
   $("mk2MenuTV").onclick=function(){p.classList.remove("on");abrirTV();};
   $("mk2MenuCast").onclick=function(){p.classList.remove("on");espelharTV();};
   $("mk2MenuTotem").onclick=function(){p.classList.remove("on");try{setCaptureMode("totem");}catch(e){}showScreen("screen-capture");mostrarTotemCliente(true);};
@@ -17783,5 +17782,29 @@ window.__mkMoldurasNovas={abrir:abrir,fechar:fechar};
 })();
 </script>
 
+<style id="mk-menu-rolagem-3012">
+/* 30/12: Menu MK nao rolava — painel fixo sem altura maxima nem overflow,
+   lista maior que a tela cortava o fim (Espelhar/Totem) e o selo TESTE
+   (z 99999) tampava o ultimo item. Agora rola com o dedo ate o fim. */
+#mk142Painel{
+  max-height:calc(100dvh - 68px - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px)!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  scrollbar-width:thin;
+  padding-bottom:calc(14px + env(safe-area-inset-bottom))!important;
+}
+#mk142Painel button{touch-action:pan-y}
+#mk142Painel .mk142-ver{padding-bottom:6px}
+#mkTesteSelo{z-index:9990!important}
+/* 30/12: escolha de perfil so na tela nova do cliente (depois do Iniciar).
+   A lateral antiga do operador (captura #mk122Tipos e cabine
+   #mk125CabinePanel) sai; o perfil escolhido pelo cliente continua
+   valendo (mesmo mk122TipoGrupo) e quadrados segue no botao da captura. */
+#mk122Tipos,#mk125CabinePanel{display:none!important}
+body.totem #mk125BtnQuadradosCap{margin-right:0!important}
+</style>
 </body>
 </html>
