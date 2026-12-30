@@ -341,10 +341,36 @@ function atualizarSplashMK(){
   pintar();
   if(!_splashTimer) _splashTimer = setInterval(pintar, 1000);
 }
+function buscarPrincipal(){
+  /* 30/12: galeria espelha o Servidor MK principal; apoio so se der errado.
+     Principal respondeu (mesmo vazio = limpo), ele manda. */
+  var casa = String(params.get("casa") || "https://casa.mkaudiovisualoficial.com.br").replace(/\/+$/, "");
+  if(!/^https:\/\//i.test(casa) || !evento) return Promise.reject(new Error("sem principal"));
+  var ctl = ("AbortController" in window) ? new AbortController() : null;
+  var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 4000) : null;
+  return fetch(casa + "/api/galeria/mk360-teste?projeto=" + encodeURIComponent(evento),
+    {cache: "no-store", signal: ctl ? ctl.signal : undefined})
+  .then(function(r){ if(timer) clearTimeout(timer); if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+  .then(function(j){
+    if(!j || j.ok !== true || !Array.isArray(j.videos)) throw new Error("resposta estranha");
+    return j.videos.map(function(v){
+      var link = casa + v.link;
+      return {nome: v.nome, caminho: v.caminho, link: link, download: link + "?download=1",
+        criadoEm: v.criadoEm || "", diasRestantes: diasRestantes(v.criadoEm),
+        tamanho: v.tamanho || 0, tipo: /\.jpe?g$|\.png$/i.test(v.nome || "") ? "image/jpeg" : "video/mp4",
+        leve: true, convidado: ""};
+    });
+  });
+}
 function buscarDados(){
-  /* v130 sequencial: primeiro descobre onde esta, depois le o indice. */
-  return listarPorAPI().catch(function(){ return null; }).then(function(api){
-    return Promise.all([Promise.resolve(api), lerGaleriaJson().catch(function(){ return null; }), listarSubindo()]);
+  return buscarPrincipal().then(function(principal){
+    /* principal respondeu: espelho manda, apoio nem entra */
+    return [principal, lerGaleriaJson().catch(function(){ return null; }), []];
+  }).catch(function(){
+    /* deu errado no principal: apoio CSMM/MK como antes */
+    return listarPorAPI().catch(function(){ return null; }).then(function(api){
+      return Promise.all([Promise.resolve(api), lerGaleriaJson().catch(function(){ return null; }), listarSubindo()]);
+    });
   });
 }
 function chaveLista(lista){
