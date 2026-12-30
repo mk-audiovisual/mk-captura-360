@@ -13810,7 +13810,53 @@ window.__v123TV={setRot:setRot,telaCheia:telaCheia,aplicarMedia:aplicarMedia};
 <script>
 /* v123: seletor tipo de grupo na cabine/totem */
 (function(){
-  function montar(){
+  
+/* QR de acesso (29/12/2026): escanear preenche endereco+chave; fallback colar texto */
+function aplicarQr(texto){
+  var j=null;try{j=JSON.parse(String(texto||"").trim());}catch(e){}
+  if(!j||!(j.endereco||j.url)||!j.chave)throw new Error("Esse QR não é o QR de acesso da casa. Use o QR da folha/Gerenciador.");
+  caixa.querySelector("#mkCasaUrl").value=String(j.endereco||j.url).trim().replace(/\/+$/,"");
+  caixa.querySelector("#mkCasaChave").value=String(j.chave).trim();
+  lerCampos();status("✅ QR lido: endereço e chave preenchidos. Testando ligação…");
+  api.ping().then(function(r){status("✅ Ligado no servidor de casa (versão "+r.versao+"). Endereço e chave guardados neste aparelho.");})
+    .catch(function(e){status("QR preenchido, mas a ligação falhou: "+e.message);});
+}
+var scanBox=el("div","position:fixed;inset:0;z-index:99992;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:14px");
+scanBox.innerHTML="<div style='background:#141414;color:#f3ead2;border:1px solid #f5c542;border-radius:16px;max-width:520px;width:100%;padding:18px;font:15px/1.5 system-ui'>"+
+"<h2 style='margin:0 0 8px;color:#f5c542;font-size:20px'>📷 Escanear QR de acesso</h2>"+
+"<video id='mkCasaScanVideo' playsinline muted style='width:100%;border-radius:12px;background:#000;min-height:220px'></video>"+
+"<div id='mkCasaScanStatus' style='margin:10px 0;min-height:24px'>Abrindo a câmera…</div>"+
+"<label>Sem câmera ou não leu? Cole aqui o texto do QR/arquivo de configuração<br><textarea id='mkCasaScanTexto' rows='3' style='width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #555;background:#000;color:#fff'></textarea></label>"+
+"<div style='display:grid;gap:9px;margin-top:10px'><button id='mkCasaScanColar' style='padding:13px;border-radius:11px;border:0;background:#f5c542;color:#111;font-weight:800'>Usar texto colado</button>"+
+"<button id='mkCasaScanFechar' style='padding:12px;border-radius:11px;border:0;background:#333;color:#fff'>Cancelar</button></div></div>";
+var scanStream=null,scanTimer=null;
+function pararScan(){if(scanTimer)clearInterval(scanTimer);scanTimer=null;
+  if(scanStream){scanStream.getTracks().forEach(function(tr){tr.stop();});scanStream=null;}
+  scanBox.style.display="none";}
+function scanStatus(t){var s=scanBox.querySelector("#mkCasaScanStatus");if(s)s.textContent=t;}
+async function abrirScan(){
+  scanBox.style.display="flex";
+  if(!("BarcodeDetector" in window)||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+    scanStatus("Este aparelho/navegador não lê QR pela câmera aqui. Cole o texto abaixo ou preencha endereço e chave na mão.");return;}
+  try{
+    var det=new BarcodeDetector({formats:["qr_code"]});
+    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"},audio:false});
+    var v=scanBox.querySelector("#mkCasaScanVideo");v.srcObject=scanStream;await v.play();
+    scanStatus("Aponte a câmera para o QR da folha/Gerenciador…");
+    scanTimer=setInterval(async function(){
+      try{var codigos=await det.detect(v);
+        if(codigos&&codigos.length){var texto=codigos[0].rawValue||"";pararScan();
+          try{aplicarQr(texto);}catch(e){status("⚠️ "+e.message);}}
+      }catch(e){}
+    },350);
+  }catch(e){scanStatus("Câmera não liberou ("+e.message+"). Cole o texto abaixo ou preencha na mão.");}
+}
+caixa.querySelector("#mkCasaEscanear").onclick=abrirScan;
+scanBox.querySelector("#mkCasaScanFechar").onclick=pararScan;
+scanBox.querySelector("#mkCasaScanColar").onclick=function(){
+  try{aplicarQr(scanBox.querySelector("#mkCasaScanTexto").value);pararScan();}
+  catch(e){scanStatus("⚠️ "+e.message);}};
+function montar(){
     if(document.getElementById("mk122Tipos"))return;
     var bottom=document.querySelector("#screen-capture .cam-bottom"); if(!bottom)return;
     var bar=document.createElement("div"); bar.id="mk122Tipos";
@@ -16979,6 +17025,7 @@ caixa.innerHTML="<h2 style='margin:0 0 4px;color:#f5c542;font-size:20px'>🏠 Se
 "<label style='display:block;margin:12px 0'><input id='mkCasaAuto' type='checkbox'> Enviar cópia de reserva sozinho (ao abrir e a cada 10 min)</label>"+
 "<div id='mkCasaStatus' style='min-height:44px;background:#000;border:1px solid #444;border-radius:10px;padding:10px;margin-bottom:12px'></div>"+
 "<div style='display:grid;gap:9px'>"+
+"<button id='mkCasaEscanear' style='padding:15px;border-radius:11px;border:0;background:#f5c542;color:#111;font-weight:800;font-size:17px'>📷 Escanear QR de acesso (preenche sozinho)</button>"+
 "<button id='mkCasaTestar' style='padding:13px;border-radius:11px;border:0;background:#f5c542;color:#111;font-weight:800'>Salvar e testar ligação</button>"+
 "<button id='mkCasaEnviar' style='padding:13px;border-radius:11px;border:1px solid #f5c542;background:#222;color:#f5c542;font-weight:700'>Enviar cópia dos projetos pra casa agora</button>"+
 "<button id='mkCasaRestaurar' style='padding:13px;border-radius:11px;border:1px solid #888;background:#222;color:#eee'>Restaurar cópia da casa neste aparelho (não apaga nada)</button>"+
@@ -16999,7 +17046,7 @@ caixa.querySelector("#mkCasaVer").onclick=async function(){lerCampos();status("C
   status("Na casa: "+(kv.documentos||[]).length+" documento(s) ["+(kv.documentos||[]).map(function(d){return d.chave;}).join(", ")+"] e "+(md.midia||[]).length+" mídia(s).");
 }catch(e){status("⚠️ "+e.message);}};
 caixa.querySelector("#mkCasaArquivo").onchange=async function(ev){lerCampos();var f=ev.target.files[0];ev.target.value="";if(!f)return;status("Subindo "+f.name+"…");try{var j=await api.midiaEnviar(f,true);status("✅ Guardado na casa. Link do QR (copie): "+j.urlCompleta);try{await navigator.clipboard.writeText(j.urlCompleta);}catch(e){}}catch(e){status("⚠️ "+e.message);}};
-function montar(){if(!document.body)return setTimeout(montar,300);document.body.appendChild(btn);document.body.appendChild(painel);}
+function montar(){if(!document.body)return setTimeout(montar,300);document.body.appendChild(btn);document.body.appendChild(painel);document.body.appendChild(scanBox);}
 montar();
 async function auto(){var c=cfg();if(!c.auto||!c.url||!c.chave||misto())return;try{await window.__mkCasaEnviar();}catch(e){}}
 setTimeout(auto,8000);setInterval(auto,600000);
