@@ -15841,20 +15841,44 @@ function meta146(ev){
   if(ev.id===currentEventId)partes.push("aberto agora");
   return partes.join(" • ");
 }
+function aviso146(msg){
+  var d=document.getElementById("mk146Aviso");
+  if(!d){ d=document.createElement("div"); d.id="mk146Aviso";
+    d.style.cssText="position:fixed;left:16px;right:16px;bottom:24px;z-index:99999;background:#1d1808;color:#fff;border:2px solid #d4af37;border-radius:16px;padding:16px;font-size:16px;font-weight:700;text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.6)";
+    document.body.appendChild(d); }
+  d.textContent=msg; d.style.display="block";
+  clearTimeout(d._t); d._t=setTimeout(function(){d.style.display="none";},4500);
+}
 async function entrar146(ev,cabine,btn){
   if(btn)btn.disabled=true;
+  var tipo=tipo146(ev);
+  function entrarNaTela(){
+    try{ window.v118TipoAberto=tipo; }catch(e){}
+    if(cabine){ var b=document.getElementById("btnModeCabine"); if(b){ b.click(); return true; } }
+    try{ if(typeof setCaptureMode==="function")setCaptureMode(tipo); }catch(e){}
+    showScreen("screen-capture"); return true;
+  }
   try{
     await openEvent(ev.id);
-    if(typeof currentEventId!=="undefined"&&currentEventId!==ev.id)throw new Error("projeto nao abriu");
-    if(cabine){
-      var b=document.getElementById("btnModeCabine");
-      if(b){ b.click(); return; }
-    }
-    if(typeof setCaptureMode==="function")setCaptureMode(tipo146(ev));
-    showScreen("screen-capture");
   }catch(e){
+    /* passo secundario da abertura quebrou (galeria/lista/rede):
+       se o projeto ja abriu, entra mesmo assim; senao tenta de novo */
+    window.__mk146UltimoErro=String(e&&e.message||e);
+    if(!(typeof currentEventId!=="undefined"&&currentEventId===ev.id)){
+      try{ await openEvent(ev.id); }catch(e2){ window.__mk146UltimoErro=String(e2&&e2.message||e2); }
+    }
+  }
+  if(typeof currentEventId!=="undefined"&&currentEventId===ev.id){ entrarNaTela(); return; }
+  /* ultimo recurso: entra na hora com o projeto do cartao e
+     completa a abertura em segundo plano (sem travar o operador) */
+  try{
+    currentEventId=ev.id; window.v118TipoAberto=tipo;
+    entrarNaTela();
+    openEvent(ev.id).catch(function(){});
+    return;
+  }catch(e3){
     if(btn)btn.disabled=false;
-    alert("Não consegui abrir este evento agora. Tente de novo.");
+    aviso146("Não consegui abrir este projeto agora. Toque de novo no cartão.");
   }
 }
 function criar146(tipo){
@@ -16734,7 +16758,15 @@ function casFoto(ctx,modelo,s,src){
   }
   ctx.restore();
 }
-function casNomes(ctx,x,y,esc){
+function casFonteCabe(ctx,txt,maxW,base,estilo){
+  var tam=base; ctx.font=estilo.replace("{T}",tam);
+  while(tam>18&&ctx.measureText(txt||"").width>maxW){ tam-=4; ctx.font=estilo.replace("{T}",tam); }
+  return tam;
+}
+function casNomes(ctx,x,y,esc,maxW){
+  if(maxW){ ctx.save(); ctx.font=(150*esc)+"px \"Great Vibes\",cursive";
+    var mw=Math.max(ctx.measureText(casCampos.nome1||"").width,ctx.measureText(casCampos.nome2||"").width+70*esc);
+    ctx.restore(); if(mw>maxW) esc=esc*maxW/mw; }
   ctx.save(); ctx.textAlign="left"; ctx.shadowColor="rgba(0,0,0,.65)"; ctx.shadowBlur=14; ctx.shadowOffsetY=5;
   ctx.fillStyle="#fff"; ctx.font=(150*esc)+"px \"Great Vibes\",cursive";
   ctx.fillText(casCampos.nome1||"",x,y);
@@ -16753,52 +16785,62 @@ function casDesenhar(ctx,modelo,shots){
   casFundo(ctx,modelo);
   if(modelo.id===1){
     F("casal");
-    ctx.save(); ctx.textAlign="center"; ctx.fillStyle="#3d3222"; ctx.font="92px \"Great Vibes\",cursive";
+    ctx.save(); ctx.textAlign="center"; ctx.fillStyle="#3d3222"; casFonteCabe(ctx,casCampos.titulo||"",1220,92,"{T}px \"Great Vibes\",cursive");
     ctx.fillText(casCampos.titulo||"",1700,128); ctx.restore();
     F("cabine1"); F("cabine2"); F("cabine3");
-    casNomes(ctx,65,1125,1);
+    casNomes(ctx,65,1125,1,900);
     ctx.save(); ctx.beginPath();
     if(ctx.roundRect) ctx.roundRect(65,1275,520,92,46); else ctx.rect(65,1275,520,92);
     ctx.fillStyle="rgba(0,0,0,.78)"; ctx.fill();
     ctx.fillStyle="#fff"; ctx.textAlign="center"; ctx.font="700 52px sans-serif";
     ctx.fillText(casCampos.data||"",325,1338); ctx.restore();
     ctx.fillStyle="#44503e"; ctx.fillRect(0,1412,2400,188);
-    ctx.fillStyle="#fff"; ctx.textAlign="left"; ctx.font="600 47px sans-serif";
-    var frase=casCampos.frase||"", linha="", yy=1482, palavras=frase.split(" "), i;
+    ctx.fillStyle="#fff"; ctx.textAlign="left";
+    var frase=casCampos.frase||"", linha="", yy=1482, palavras=frase.split(" "), i, tamF=47;
+    ctx.font="600 "+tamF+"px sans-serif";
+    while(tamF>30&&ctx.measureText(frase).width>2180*2){ tamF-=3; ctx.font="600 "+tamF+"px sans-serif"; }
     for(i=0;i<palavras.length;i++){ var p=palavras[i];
-      if(ctx.measureText(linha+" "+p).width>2180){ ctx.fillText(linha,45,yy); yy+=58; linha=p; }
+      if(ctx.measureText(linha+" "+p).width>2180){ ctx.fillText(linha,45,yy); yy+=tamF+11; linha=p; }
       else linha=linha?linha+" "+p:p; }
     ctx.fillText(linha,45,yy); ctx.font="400 36px sans-serif"; ctx.fillText(casCampos.ref||"",45,1568);
     ctx.textAlign="right"; ctx.font="700 34px sans-serif"; ctx.fillStyle="#e8d9ae";
     ctx.fillText("MK Audiovisual",2355,1568);
   } else if(modelo.id===4){
     F("casal"); F("cabine1"); F("cabine2"); F("cabine3");
-    casNomes(ctx,1595,1245,.82);
+    casNomes(ctx,1595,1245,.82,740);
     ctx.save(); ctx.fillStyle="#fff"; ctx.textAlign="left"; ctx.shadowColor="rgba(0,0,0,.6)"; ctx.shadowBlur=8;
-    ctx.font="700 46px sans-serif"; ctx.fillText((casCampos.data||"").replace(/♥/g,"/"),1760,1515);
-    ctx.shadowColor="transparent"; ctx.font="600 42px sans-serif";
-    var fr=casCampos.frase||"", ln="", y2=1470, ps=fr.split(" "), j;
+    casFonteCabe(ctx,(casCampos.data||"").replace(/♥/g,"/"),560,46,"700 {T}px sans-serif"); ctx.fillText((casCampos.data||"").replace(/♥/g,"/"),1760,1515);
+    ctx.shadowColor="transparent";
+    var fr=casCampos.frase||"", ln="", y2=1470, ps=fr.split(" "), j, tamF4=42;
+    ctx.font="600 "+tamF4+"px sans-serif";
+    while(tamF4>28&&ctx.measureText(fr).width>1460*2){ tamF4-=3; ctx.font="600 "+tamF4+"px sans-serif"; }
     for(j=0;j<ps.length;j++){ var palavra=ps[j];
-      if(ctx.measureText(ln+" "+palavra).width>1460){ ctx.fillText(ln,45,y2); y2+=54; ln=palavra; }
+      if(ctx.measureText(ln+" "+palavra).width>1460){ ctx.fillText(ln,45,y2); y2+=tamF4+12; ln=palavra; }
       else ln=ln?ln+" "+palavra:palavra; }
     ctx.fillText(ln,45,y2); ctx.font="700 30px sans-serif"; ctx.fillStyle="#ffe9a8";
     ctx.fillText("MK Audiovisual",45,1560); ctx.restore();
   } else if(modelo.tirinha){
     modelo.slots.forEach(function(s){ casFoto(ctx,modelo,s,mapa[s.id]); });
-    var cx=360,cy=1765,R=252,txt=(casCampos.frase||"").toUpperCase();
-    ctx.save(); ctx.fillStyle="#222"; ctx.font="30px Georgia,serif"; ctx.textAlign="center"; ctx.textBaseline="middle";
-    var ini=Math.PI*0.98,fim=Math.PI*2.02,i2;
+    var cx=360,cy=1785,txt=(casCampos.frase||"").toUpperCase();
+    ctx.save();
+    /* ramo decorativo ANTES do texto e abaixo do arco: nunca por cima das letras */
+    ctx.strokeStyle="#555"; ctx.lineWidth=2.5; ctx.beginPath();
+    ctx.moveTo(505,2045); ctx.quadraticCurveTo(590,1960,600,1865); ctx.stroke();
+    for(var i3=0;i3<8;i3++){ var tt=i3/7,x=505+(600-505)*tt+Math.sin(tt*2.2)*22,y=2045-(2045-1865)*tt;
+      [-1,1].forEach(function(lado){ ctx.save(); ctx.translate(x,y); ctx.rotate(lado*.8-tt*.5);
+        ctx.beginPath(); ctx.ellipse(lado*13,0,14,5.5,0,0,7); ctx.stroke(); ctx.restore(); }); }
+    /* arco que cabe: fonte encolhe ate a frase inteira caber no arco,
+       pontas dentro da margem (nada cortado dos lados) */
+    var R=238, ini=Math.PI*1.10, fim=Math.PI*1.90, arco=(fim-ini)*R, tamA=30, i2;
+    ctx.fillStyle="#222"; ctx.textAlign="center"; ctx.textBaseline="middle";
+    ctx.font=tamA+"px Georgia,serif";
+    while(tamA>15&&ctx.measureText(txt).width*1.18>arco){ tamA-=1.5; ctx.font=tamA+"px Georgia,serif"; }
     for(i2=0;i2<txt.length;i2++){ var a=ini+(fim-ini)*(txt.length<2?.5:i2/(txt.length-1));
       ctx.save(); ctx.translate(cx+Math.cos(a)*R,cy+Math.sin(a)*R); ctx.rotate(a+Math.PI/2);
       ctx.fillText(txt[i2],0,0); ctx.restore(); }
     var ini2=(casCampos.iniciais||"LD").toUpperCase();
     ctx.font="190px Georgia,serif"; ctx.fillStyle="#111";
     ctx.fillText(ini2[0]||"",cx-52,cy+6); ctx.fillText(ini2[1]||"",cx+58,cy+58);
-    ctx.strokeStyle="#444"; ctx.lineWidth=3; ctx.beginPath();
-    ctx.moveTo(520,1995); ctx.quadraticCurveTo(610,1850,585,1660); ctx.stroke();
-    for(var i3=0;i3<11;i3++){ var tt=i3/10,x=520+(585-520)*tt+Math.sin(tt*2.4)*38,y=1995-(1995-1660)*tt;
-      [-1,1].forEach(function(lado){ ctx.save(); ctx.translate(x,y); ctx.rotate(lado*.8-tt*.5);
-        ctx.beginPath(); ctx.ellipse(lado*17,0,19,7,0,0,7); ctx.stroke(); ctx.restore(); }); }
     ctx.font="42px Georgia,serif"; ctx.fillStyle="#222";
     ctx.fillText((casCampos.data||"").replace(/♥/g,"/").replace(/\s/g,""),cx,2095);
     ctx.save(); ctx.translate(688,1900); ctx.rotate(-Math.PI/2);
@@ -16809,9 +16851,9 @@ function casDesenhar(ctx,modelo,shots){
     ctx.fillStyle="#8e2a8f"; ctx.beginPath(); ctx.moveTo(0,1635); ctx.lineTo(1600,1520); ctx.lineTo(1600,1620); ctx.lineTo(0,1685); ctx.closePath(); ctx.fill();
     ctx.fillStyle="#f2a7c3"; ctx.beginPath(); ctx.moveTo(0,1665); ctx.lineTo(1600,1560); ctx.lineTo(1600,1620); ctx.lineTo(0,1685); ctx.closePath(); ctx.fill();
     F("cabine1"); F("cabine2"); F("cabine3");
-    casNomes(ctx,55,2055,1.05);
+    casNomes(ctx,55,2055,1.05,1440);
     ctx.save(); ctx.textAlign="right"; ctx.shadowColor="rgba(0,0,0,.7)"; ctx.shadowBlur=10;
-    ctx.fillStyle="#fff"; ctx.font="700 58px sans-serif";
+    ctx.fillStyle="#fff"; casFonteCabe(ctx,(casCampos.data||"").replace(/♥/g,"/").replace(/\s/g,""),700,58,"700 {T}px sans-serif");
     ctx.fillText((casCampos.data||"").replace(/♥/g,"/").replace(/\s/g,""),1545,2335);
     ctx.font="700 32px sans-serif"; ctx.fillStyle="#ffe9a8"; ctx.fillText("MK Audiovisual",1545,1725); ctx.restore();
   }
