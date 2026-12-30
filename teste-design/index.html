@@ -17122,6 +17122,9 @@ window.__mkCasaEnviar=async function(){
   var dados={geradoEm:new Date().toISOString(),origem:"teste-design",eventos:semBlob(eventos),
     videosMeta:videos.map(function(v){return{id:v.id,eventId:v.eventId,name:v.name||"",createdAt:v.createdAt||0,sbLink:v.sbLink||"",tipo:v.tipo||""};}),
     local:local};
+  try{await api.kvPut(SISTEMA,"reserva-resumo",{geradoEm:dados.geradoEm,
+    eventos:dados.eventos.map(function(e){return{id:e.id,cfg:{molduraCravada:(e.cfg||{}).molduraCravada||null,casamento:(e.cfg||{}).casamento||null}};}),
+    videosMeta:dados.videosMeta});}catch(e0){}
   try{await api.kvPut(SISTEMA,"reserva-projetos",dados);}
   catch(e){ /* moldura grande demais: reserva sem dataURL gigante, avisando */
     dados.eventos=JSON.parse(JSON.stringify(dados.eventos,function(k,val){
@@ -18262,8 +18265,16 @@ async function conferir(resEl){
           else{
             ok("Servidor MK do computador respondeu: ligado e chave aceita.");
             try{
-              var rd=await fetchTempo(base+"/api/documentos/mk360-teste/reserva-projetos",
-                {headers:{"X-MK-Chave":String(casa.chave)}},10000);
+              var rd=null,tent;
+              for(tent=0;tent<2&&!rd;tent++){
+                try{ rd=await fetchTempo(base+"/api/documentos/mk360-teste/reserva-resumo",
+                  {headers:{"X-MK-Chave":String(casa.chave)}},30000); }
+                catch(eT){ if(tent===1) throw eT; }
+              }
+              if(rd&&rd.status===404){
+                rd=await fetchTempo(base+"/api/documentos/mk360-teste/reserva-projetos",
+                  {headers:{"X-MK-Chave":String(casa.chave)}},30000);
+              }
               if(rd.ok){
                 var doc=await rd.json(),d=(doc&&doc.dados)||{};
                 ok("Cópia de projetos no Servidor MK: de <b>"+esc(quando(d.geradoEm))+"</b>.");
@@ -18284,7 +18295,7 @@ async function conferir(resEl){
                 }else aviso("Nenhum envio deste projeto na lista do servidor ainda.");
               }else if(rd.status===404) aviso("Servidor MK ligado, mas ainda sem cópia de projetos. Envie a cópia pelo painel do Servidor MK.");
               else aviso("Não consegui ler a cópia de projetos do servidor (erro "+rd.status+").");
-            }catch(e2){ aviso("Servidor respondeu ao ping, mas a cópia de projetos não leu agora."); }
+            }catch(e2){ aviso("Servidor respondeu ao ping, mas a leitura da cópia demorou demais agora (internet do computador ocupada?). Toque em Conferir de novo."); }
           }
         }catch(e3){
           erro("Não consegui falar com o Servidor MK do computador. Confira: computador ligado, servidor aberto, internet em casa e endereço de fora atual (o túnel muda se reiniciar).");
