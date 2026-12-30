@@ -17852,7 +17852,7 @@ window.__mkCasaRestaurar=async function(){
 function el(tag,css,txt){var e=document.createElement(tag);if(css)e.style.cssText=css;if(txt)e.textContent=txt;return e;}
 var btn=el("button","display:block;width:100%;margin-top:12px;background:#f5c542;color:#111;border:2px solid #f5c542;border-radius:14px;padding:17px 14px;font:800 17px system-ui;text-align:center","📷 Servidor MK — escanear QR da chave");
 btn.type="button";btn.title="Servidor MK (reserva)";
-var painel=el("div","position:fixed;inset:0;z-index:99991;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:14px");
+var painel=el("div","position:fixed;inset:0;z-index:200000;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:14px");
 var caixa=el("div","background:#141414;color:#f3ead2;border:1px solid #f5c542;border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px;font:15px/1.5 system-ui");
 caixa.innerHTML="<h2 style='margin:0 0 4px;color:#f5c542;font-size:20px'>🖥 Servidor MK — "+ROTULO+"</h2>"+
 "<p style='margin:0 0 12px'>Fonte <b>reserva</b>: guarda cópia dos projetos e mídia no computador do Servidor MK. A fonte principal continua a de sempre; nada é apagado.</p>"+
@@ -17894,40 +17894,93 @@ function aplicarQr(texto){
   api.ping().then(function(r){status("✅ Ligado no Servidor MK (versão "+r.versao+"). Endereço e chave guardados neste aparelho.");})
     .catch(function(e){status("QR preenchido, mas a ligação falhou: "+e.message);});
 }
-var scanBox=el("div","position:fixed;inset:0;z-index:99992;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:14px");
-scanBox.innerHTML="<div style='background:#141414;color:#f3ead2;border:1px solid #f5c542;border-radius:16px;max-width:520px;width:100%;padding:18px;font:15px/1.5 system-ui'>"+
+/* QR camera v3 (30/12/2026 20:08, defeito do dono: tocou pra escanear e
+   a camera nao abriu). Causas tratadas: (1) o app ja esta com a camera
+   aberta (360/Totem, com microfone) e pedir uma SEGUNDA camera no celular
+   trava ou nega — agora reaproveita a que ja esta aberta e nunca desliga
+   a camera principal ao fechar o scanner; (2) pedido de camera sem prazo
+   ficava pendurado pra sempre — agora tem prazo e cai pra reserva;
+   (3) a caixa do scanner ficava ABAIXO das telas do Totem/TV (z 100000)
+   — agora abre por cima; (4) a mensagem mandava tocar no cadeado da
+   barra do navegador, que nao existe no aplicativo instalado — agora
+   ensina o caminho das Permissoes e tem botao de tentar de novo DENTRO
+   da caixa; (5) reserva nova: tirar foto do QR com a camera do celular. */
+var scanBox=el("div","position:fixed;inset:0;z-index:200001;background:rgba(0,0,0,.92);display:none;align-items:center;justify-content:center;padding:14px;overflow:auto");
+scanBox.innerHTML="<div style='background:#141414;color:#f3ead2;border:1px solid #f5c542;border-radius:16px;max-width:520px;width:100%;max-height:94vh;overflow:auto;padding:18px;font:15px/1.5 system-ui'>"+
 "<h2 style='margin:0 0 8px;color:#f5c542;font-size:20px'>📷 Escanear QR de acesso</h2>"+
 "<video id='mkCasaScanVideo' playsinline muted autoplay style='width:100%;border-radius:12px;background:#000;min-height:220px'></video>"+
 "<div id='mkCasaScanStatus' style='margin:10px 0;min-height:24px'>Abrindo a câmera…</div>"+
-"<label>Sem câmera ou não leu? Cole aqui o texto do QR/arquivo de configuração<br><textarea id='mkCasaScanTexto' rows='3' style='width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #555;background:#000;color:#fff'></textarea></label>"+
+"<div style='display:grid;gap:9px'>"+
+"<button id='mkCasaScanTentar' style='padding:15px;border-radius:11px;border:0;background:#f5c542;color:#111;font-weight:800;font-size:17px'>📷 Abrir a câmera / tentar de novo</button>"+
+"<label style='padding:14px;border-radius:11px;border:1px solid #f5c542;background:#222;color:#f5c542;font-weight:700;text-align:center;cursor:pointer'>📸 Tirar foto do QR (câmera do celular)<input id='mkCasaScanFoto' type='file' accept='image/*' capture='environment' style='display:none'></label>"+
+"</div>"+
+"<label style='display:block;margin-top:12px'>Sem câmera ou não leu? Cole aqui o texto do QR/arquivo de configuração<br><textarea id='mkCasaScanTexto' rows='3' style='width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #555;background:#000;color:#fff'></textarea></label>"+
 "<div style='display:grid;gap:9px;margin-top:10px'><button id='mkCasaScanColar' style='padding:13px;border-radius:11px;border:0;background:#f5c542;color:#111;font-weight:800'>Usar texto colado</button>"+
 "<button id='mkCasaScanFechar' style='padding:12px;border-radius:11px;border:0;background:#333;color:#fff'>Cancelar</button></div></div>";
 var scanStream=null,scanTimer=null,scanCanvas=document.createElement("canvas");
-function pararScan(){if(scanTimer)clearInterval(scanTimer);scanTimer=null;
-  if(scanStream){scanStream.getTracks().forEach(function(tr){tr.stop();});scanStream=null;}
+var scanProprio=false,scanGen=0,scanAbrindo=false;
+function pararScan(){scanGen++;scanAbrindo=false;
+  if(scanTimer)clearInterval(scanTimer);scanTimer=null;
+  var v=scanBox.querySelector("#mkCasaScanVideo");
+  if(v){try{v.pause();}catch(e){}v.srcObject=null;}
+  /* so desliga a camera que o scanner abriu; a camera principal do
+     360/Totem reaproveitada continua aberta pro evento */
+  if(scanStream&&scanProprio){try{scanStream.getTracks().forEach(function(tr){tr.stop();});}catch(e){}}
+  scanStream=null;scanProprio=false;
   scanBox.style.display="none";}
 function scanStatus(t){var s=scanBox.querySelector("#mkCasaScanStatus");if(s)s.textContent=t;}
 function achouQr(texto){pararScan();try{aplicarQr(texto);}catch(e){status("⚠️ "+e.message);}}
+function cameraJaAberta(){
+  try{var st=(typeof stream!=="undefined")?stream:null;
+    if(st&&st.getVideoTracks){var tr=st.getVideoTracks()[0];
+      if(tr&&tr.readyState==="live")return st;}}catch(e){}
+  return null;}
+function pedirCamera(restricoes,gen,ms){
+  var pedido=navigator.mediaDevices.getUserMedia(restricoes);
+  pedido.then(function(st){if(gen!==scanGen){try{st.getTracks().forEach(function(tr){tr.stop();});}catch(e){}}}).catch(function(){});
+  return Promise.race([pedido,new Promise(function(_,rej){
+    setTimeout(function(){rej(new Error("camera-demorou"));},ms);})]);}
 async function abrirScan(){
+  if(scanAbrindo)return;scanAbrindo=true;
+  var gen=++scanGen;
   scanBox.style.display="flex";
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
-    scanStatus("Este navegador não abre a câmera aqui. Cole o texto do QR abaixo ou preencha endereço e chave na mão.");return;}
+  if(scanTimer)clearInterval(scanTimer);scanTimer=null;
+  if(scanStream&&scanProprio){try{scanStream.getTracks().forEach(function(tr){tr.stop();});}catch(e){}}
+  scanStream=null;scanProprio=false;
   var v=scanBox.querySelector("#mkCasaScanVideo");
-  scanStatus("Abrindo a câmera… se o navegador perguntar, toque em Permitir.");
-  try{
-    scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
-  }catch(e1){
-    try{scanStream=await navigator.mediaDevices.getUserMedia({video:true,audio:false});}
-    catch(e){
-      scanStatus("A câmera não liberou ("+(e.name||e.message)+"). Toque no cadeado ou no ícone da câmera na barra do navegador, permita a câmera para este site e toque em Escanear de novo. Ou cole o texto do QR abaixo.");
-      return;}
+  try{v.muted=true;v.setAttribute("playsinline","");v.srcObject=null;}catch(e){}
+  scanStatus("Abrindo a câmera… se o celular perguntar, toque em Permitir.");
+  var prazoTeste=(typeof window!=="undefined"&&window.__mkScanPrazoMs)||0;
+  var ultimoErro=null;
+  var ja=cameraJaAberta(),jaLado="";
+  if(ja){try{jaLado=(ja.getVideoTracks()[0].getSettings()||{}).facingMode||"";}catch(e){}}
+  /* camera principal ja aberta e nao e a da frente: reaproveita na hora,
+     sem pedir outra (pedir a segunda e o que travava) */
+  if(ja&&jaLado!=="user"){scanStream=ja;scanProprio=false;}
+  if(!scanStream&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    try{scanStream=await pedirCamera({video:{facingMode:{ideal:"environment"},width:{ideal:1280},height:{ideal:720}},audio:false},gen,prazoTeste||(ja?4000:7000));scanProprio=true;}
+    catch(e){ultimoErro=e;if(gen!==scanGen){scanAbrindo=false;return;}}
   }
-  try{v.srcObject=scanStream;await v.play();}catch(e){}
-  scanStatus("Aponte a câmera para o QR da folha/tela do computador…");
+  /* traseira nao liberou: usa a camera que o app ja tem aberta */
+  if(!scanStream&&ja){scanStream=ja;scanProprio=false;}
+  if(!scanStream&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia){
+    try{scanStream=await pedirCamera({video:true,audio:false},gen,prazoTeste||6000);scanProprio=true;}
+    catch(e){ultimoErro=e;if(gen!==scanGen){scanAbrindo=false;return;}}
+  }
+  scanAbrindo=false;
+  if(gen!==scanGen)return;
+  if(!scanStream){
+    scanStatus("A câmera não abriu"+(ultimoErro?" ("+(ultimoErro.name||ultimoErro.message)+")":"")+". Toque em 📷 Abrir a câmera / tentar de novo e, se o celular perguntar, toque em Permitir. Se não perguntar nada, a permissão está negada: segure o dedo no ícone do aplicativo, toque em Informações do app, depois Permissões, Câmera, Permitir — e volte aqui. Ou toque em 📸 Tirar foto do QR, ou cole o texto abaixo.");
+    return;}
+  try{v.srcObject=scanStream;
+    await Promise.race([v.play(),new Promise(function(_,rej){setTimeout(function(){rej(new Error("play-demorou"));},3000);})]);
+  }catch(e){/* imagem parada: tocar no video tenta de novo (handler abaixo) */}
+  if(gen!==scanGen)return;
+  scanStatus(scanProprio?"Aponte a câmera para o QR da tela do computador…":"Câmera do aplicativo reaproveitada: aponte para o QR da tela do computador. Se a imagem estiver parada, toque nela.");
   var det=null;
   if("BarcodeDetector" in window){try{det=new BarcodeDetector({formats:["qr_code"]});}catch(e){det=null;}}
   scanTimer=setInterval(async function(){
-    if(!v.videoWidth)return;
+    if(gen!==scanGen||!v.videoWidth)return;
     if(det){try{var codigos=await det.detect(v);
       if(codigos&&codigos.length){achouQr(codigos[0].rawValue||"");return;}}catch(e){det=null;}}
     if(window.jsQR){try{
@@ -17941,11 +17994,54 @@ async function abrirScan(){
     }catch(e){}}
   },300);
 }
+async function lerFotoQr(file){
+  if(!file)return;
+  scanStatus("Lendo a foto do QR…");
+  var bmp=null,url=null;
+  try{
+    var fonte=null;
+    if(window.createImageBitmap){try{bmp=await createImageBitmap(file);fonte=bmp;}catch(e){}}
+    if(!fonte){url=URL.createObjectURL(file);
+      fonte=await new Promise(function(res,rej){var img=new Image();
+        img.onload=function(){res(img);};img.onerror=rej;img.src=url;});}
+    if("BarcodeDetector" in window){
+      try{var det=new BarcodeDetector({formats:["qr_code"]});
+        var cod=await det.detect(fonte);
+        if(cod&&cod.length){achouQr(cod[0].rawValue||"");return;}}catch(e){}}
+    if(window.jsQR){
+      var iw=fonte.width||fonte.naturalWidth||0,ih=fonte.height||fonte.naturalHeight||0;
+      if(iw&&ih){
+        var esc=Math.min(1,1600/Math.max(iw,ih));
+        var w=Math.max(1,Math.round(iw*esc)),h=Math.max(1,Math.round(ih*esc));
+        scanCanvas.width=w;scanCanvas.height=h;
+        var ctx=scanCanvas.getContext("2d",{willReadFrequently:true});
+        ctx.drawImage(fonte,0,0,w,h);
+        var img2=ctx.getImageData(0,0,w,h);
+        var r=window.jsQR(img2.data,w,h,{inversionAttempts:"dontInvert"})||
+              window.jsQR(img2.data,w,h,{inversionAttempts:"attemptBoth"});
+        if(r&&r.data){achouQr(r.data);return;}}}
+    scanStatus("Não li o QR nessa foto. Tire outra, mais perto, com o QR inteiro na foto e sem reflexo — ou cole o texto abaixo.");
+  }catch(e){
+    scanStatus("Não consegui ler essa foto ("+(e.name||e.message)+"). Toque em 📷 Abrir a câmera / tentar de novo, ou cole o texto abaixo.");
+  }finally{
+    if(url)try{URL.revokeObjectURL(url);}catch(e){}
+    if(bmp&&bmp.close)try{bmp.close();}catch(e){}
+  }
+}
 caixa.querySelector("#mkCasaEscanear").onclick=abrirScan;
+scanBox.querySelector("#mkCasaScanTentar").onclick=abrirScan;
+scanBox.querySelector("#mkCasaScanVideo").onclick=function(){
+  var v=scanBox.querySelector("#mkCasaScanVideo");
+  if(v&&v.srcObject){try{var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}
+  else abrirScan();};
+scanBox.querySelector("#mkCasaScanFoto").onchange=function(ev){
+  var f=ev.target.files&&ev.target.files[0];ev.target.value="";lerFotoQr(f);};
 scanBox.querySelector("#mkCasaScanFechar").onclick=pararScan;
 scanBox.querySelector("#mkCasaScanColar").onclick=function(){
   try{aplicarQr(scanBox.querySelector("#mkCasaScanTexto").value);pararScan();}
   catch(e){scanStatus("⚠️ "+e.message);}};
+window.__mkScanQr={abrir:abrirScan,parar:pararScan,
+  estado:function(){return{proprio:scanProprio,temStream:!!scanStream,aberta:scanBox.style.display==="flex"};}};
 function montar(tent){if(!document.body)return setTimeout(function(){montar(tent)},300);if(!painel.parentNode)document.body.appendChild(painel);if(!scanBox.parentNode)document.body.appendChild(scanBox);if(document.getElementById("mkServidoresSec"))return;var alvo=document.querySelector("#configSheet");if(!alvo){if((tent||0)<20)return setTimeout(function(){montar((tent||0)+1)},500);alvo=document.body;}
 var sec=el("div","margin:14px 0;border:2px solid #d4af37;border-radius:16px;padding:16px;background:#111;color:#fff");sec.id="mkServidoresSec";
 sec.innerHTML="<h3 style='margin:0 0 6px;color:#f5c542;font-size:23px'>🗄️ Servidores</h3>"
@@ -19700,7 +19796,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-galeria-espelha-principal1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-camera-qr1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
