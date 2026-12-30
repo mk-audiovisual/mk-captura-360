@@ -1678,7 +1678,7 @@ function updateFxSeqInfo(){
 }
 var customFrameImg = null, customFrameName = "";
 var totemFrameImg = null, totemFrameName = ""; /* v115: moldura individual do Totem, separada da 360 */
-function molduraAtivaImg(){ try{ if(typeof captureMode !== "undefined" && captureMode === "totem") return totemFrameImg || customFrameImg; }catch(e){} return customFrameImg || totemFrameImg; } /* v145: moldura adicionada entra na foto, venha do Totem ou da 360 */
+function molduraAtivaImg(){ try{ if(typeof captureMode !== "undefined" && captureMode === "totem") return totemFrameImg || null; }catch(e){} return customFrameImg || null; } /* 30/12 12:12: nao existe arte fixa nem herdada — Totem so usa a moldura DESTE projeto Totem, 360 so a DESTE projeto 360 */
 var fxScope = "all", recSeconds = 15, recAutoStop = null; /* v73: 15s -> ~31s com o preset */
 /* ============ Ideias do LumaBooth: contagem configurável + abertura/fechamento ============
    Contagem: 0 = grava na hora, 3 ou 5 segundos com bip. Abertura/fechamento: cartões
@@ -3467,7 +3467,7 @@ document.querySelectorAll("#evFxRow input[type=checkbox]").forEach(function(cb){
   var outEl = $("chkOutro");
   if(outEl){ outEl.checked = outroCardOn; outEl.addEventListener("change", function(){ outroCardOn = this.checked; try{ localStorage.setItem("mk360Outro", outroCardOn ? "1" : "0"); }catch(e){} updateFinalDurInfo(); }); }
 })();
-restoreCustomFrame(); restoreTotemFrame(); updateCustomFrameUI(); updateTotemFrameUI(); updateFinalDurInfo();
+/* 30/12 12:12: abrir o aplicativo NAO restaura moldura global (era a arte do projeto anterior vazando pro novo). A moldura volta ao abrir o projeto dono dela. */ updateCustomFrameUI(); updateTotemFrameUI(); updateFinalDurInfo();
 /* v41: brilhozinhos tem interruptor na cabine (Efeitos) e nas Configuracoes;
    os dois andam juntos. */
 (function(){
@@ -5359,12 +5359,27 @@ async function confirmarCriarEventoReal(name){
     if(ev.tipoProjeto === "totem"){
       /* v118: no projeto Totem, framePngData e a moldura DO TOTEM deste projeto */
       if(window._v118TotemFramePendenteData !== undefined){ ev.framePngData = window._v118TotemFramePendenteData || ""; ev.framePngNome = ev.framePngData ? (totemFrameName || "moldura-totem.png") : ""; ev.framePng = null; }
-      else if(!eraEdicao){ var _pd = ""; try{ _pd = localStorage.getItem(v118ChaveTotem("mk360TotemFrame")) || ""; }catch(e2){} ev.framePngData = _pd; ev.framePngNome = _pd ? (totemFrameName || "moldura-totem.png") : ""; ev.framePng = null; }
+      else if(!eraEdicao){ var _pd = ""; try{ _pd = localStorage.getItem("mk360TotemFrame:__novo_totem__") || ""; }catch(e2){} ev.framePngData = _pd; /* 30/12 12:12: projeto novo so herda o PNG adicionado nesta criacao, nunca o do projeto anterior/sem-projeto */ ev.framePngNome = _pd ? (totemFrameName || "moldura-totem.png") : ""; ev.framePng = null; }
       try{ var _pk=v118ChaveTotem("mk360TotemFrame"), _nk=v118ChaveTotem("mk360TotemFrameName");
         if(ev.framePngData){ localStorage.setItem("mk360TotemFrame:"+ev.id, ev.framePngData); localStorage.setItem("mk360TotemFrameName:"+ev.id, ev.framePngNome||"moldura-totem.png"); }
         else { localStorage.removeItem("mk360TotemFrame:"+ev.id); localStorage.removeItem("mk360TotemFrameName:"+ev.id); }
         localStorage.removeItem(_pk); localStorage.removeItem(_nk); }catch(e3){}
       window._v118TotemFramePendenteData = undefined;
+      if(!eraEdicao){
+        /* 30/12 12:12: pre-definida escolhida NESTA criacao nasce gravada
+           neste projeto (sem depender de vigia); nenhuma outra entra */
+        try{
+          var _casNovo = JSON.parse(localStorage.getItem("mkCasamento:__novo_totem__") || "null");
+          if(_casNovo && _casNovo.id){
+            _casNovo.projeto = ev.id; _casNovo._ts = Date.now();
+            ev.cfg = ev.cfg || {}; ev.cfg.casamento = _casNovo; ev.cfg.molduraCravada = _casNovo;
+            localStorage.setItem("mkCasamento:" + ev.id, JSON.stringify(_casNovo));
+            localStorage.setItem("mkMolduraCravada:" + ev.id, JSON.stringify(_casNovo));
+          }
+          localStorage.removeItem("mkCasamento:__novo_totem__");
+          localStorage.removeItem("mkMolduraCravada:__novo_totem__");
+        }catch(e4){}
+      }
     } else {
     var _fd = localStorage.getItem("mk360CustomFrame") || "";
     if(customFrameImg && _fd){ ev.framePngData = _fd; ev.framePngNome = customFrameName || "moldura.png"; ev.framePng = null; }
@@ -7971,7 +7986,7 @@ function teAplicarSel(r){
 }
 function drawTotemMoldura(ctx,W,H){
   var e=totemEditorAtual(), ativa=null;
-  try{ ativa=((typeof totemFrameImg!=="undefined"&&totemFrameImg)||(typeof customFrameImg!=="undefined"&&customFrameImg))||null; }catch(err){} /* v145 arte 1/3/4 fotos com a moldura adicionada */
+  try{ ativa=((typeof totemFrameImg!=="undefined"&&totemFrameImg))||null; }catch(err){} /* 30/12 12:12: arte do Totem nunca cai na moldura da 360 (Biblica vazava assim) */
   if(ativa){
     try{
       var mf=(typeof molduraComCentroTransparente==="function")?molduraComCentroTransparente(ativa):ativa;
@@ -13674,9 +13689,13 @@ function _v118ResetTotemNovo(){
   try{
     totemCount = 1; totemLayout = "unica"; totemMedida = "normal"; totemEditor = null;
     totemFrameImg = null; totemFrameName = ""; totemExtraImg = null; totemExtraName = "";
-    ["mk360TotemCfg","mk360TotemFrame","mk360TotemFrameName","mk360TotemExtraImg","mk360TotemExtraName"].forEach(function(b){
+    ["mk360TotemCfg","mk360TotemFrame","mk360TotemFrameName","mk360TotemExtraImg","mk360TotemExtraName","mkCasamento","mkMolduraCravada","mkMolduraPronta"].forEach(function(b){
       try{ localStorage.removeItem(b + ":__novo_totem__"); }catch(e){}
     });
+    /* 30/12 12:12: projeto novo nasce SEM arte: pre-definida/casamento do
+       projeto anterior nao entra; so vale o que ele escolher nesta criacao */
+    try{ window.__mkCasEventoAlvo = null; }catch(e){}
+    try{ if(window.__mkCas && __mkCas.aplicarCfg) __mkCas.aplicarCfg(null, true); }catch(e){}
     if(typeof syncTotemChips === "function") syncTotemChips();
     if(typeof updateTotemFrameUI === "function") updateTotemFrameUI();
   }catch(e){}
@@ -13685,6 +13704,11 @@ function v118PrepararCriacao(editId){
   window._v118TotemFramePendenteData = undefined;
   window._v118TotemFrameMexeu = false;
   if(!editId && window.v118TipoCriacao === "totem") _v118ResetTotemNovo();
+  if(!editId && window.v118TipoCriacao !== "totem"){
+    /* 30/12 12:12: projeto 360 novo tambem nasce sem arte herdada */
+    try{ customFrameImg = null; customFrameName = ""; if(typeof updateCustomFrameUI === "function") updateCustomFrameUI(); }catch(e){}
+    try{ window.__mkCasEventoAlvo = null; if(window.__mkCas && __mkCas.aplicarCfg) __mkCas.aplicarCfg(null, true); }catch(e){}
+  }
 }
 function _v118SeedTotemDoProjeto(ev){
   if(!ev || v118Tipo(ev) !== "totem") return;
@@ -16105,7 +16129,7 @@ async function garantirMoldura145(){
     var dados=[];
     try{
       if(id){dados.push(localStorage.getItem("mk360TotemFrame:"+id));}
-      dados.push(localStorage.getItem("mk360CustomFrame"));
+      /* 30/12 12:12: NUNCA a moldura global mk360CustomFrame — era ela que injetava a arte do projeto anterior (Biblica) no projeto novo. So a moldura guardada neste projeto. */
       if(id&&typeof idbGet==="function"){
         var ev=await idbGet("events",id);
         if(ev&&ev.framePngData)dados.push(ev.framePngData);
@@ -16119,7 +16143,7 @@ async function garantirMoldura145(){
       if(!dados[i])continue;
       var im=await carregarImg(dados[i]);
       if(im){
-        try{ if(typeof totemFrameImg!=="undefined"&&!totemFrameImg){totemFrameImg=im; if(typeof updateTotemFrameUI==="function")updateTotemFrameUI();} }catch(e){}
+        try{ if(typeof totemFrameImg!=="undefined"&&!totemFrameImg){totemFrameImg=im; if(id){try{localStorage.setItem("mk360TotemFrame:"+id,dados[i]);}catch(e2){}} if(typeof updateTotemFrameUI==="function")updateTotemFrameUI();} }catch(e){} /* 30/12: moldura deste projeto vinda do servidor fica registrada nele */
         try{ if(typeof customFrameImg!=="undefined"&&!customFrameImg){customFrameImg=im; if(typeof updateCustomFrameUI==="function")updateCustomFrameUI();} }catch(e){}
         window.__mk145MolduraGarantida=Date.now();
         return true;
@@ -17462,6 +17486,7 @@ function casRestaurar(){
   var evId=(typeof currentEventId!=="undefined"&&currentEventId)||"sem-evento";
   if(evId===casEventoVisto) return;
   casEventoVisto=evId;
+  if(evId==="sem-evento"){ /* 30/12 12:12: sem projeto aberto, nenhuma pre-definida fica ativa na memoria */ casAtual=null; window.__mkCasModelo=null; casSyncPainel(); return; }
   var local=casLerLocal();
   if(local&&local.id) casAplicarCfg(local,true); else { casAtual=null; casSyncPainel(); }
   try{
@@ -18211,6 +18236,12 @@ setInterval(function(){
     if(typeof idbGet!=="function") return;
     idbGet("events",atual).then(function(ev){
       if(!ev||tipoDoProjeto(ev)!=="totem") return;
+      /* 30/12 12:12: escolha feita numa criacao abandonada NAO entra em
+         projeto antigo/outro: so no projeto que nasceu depois dela */
+      if(!ev.createdAt || ev.createdAt < ((staging._ts||0)-120000)){
+        try{ localStorage.removeItem("mkCasamento:__novo_totem__"); }catch(e){}
+        return;
+      }
       try{
         localStorage.setItem("mkCasamento:"+atual,JSON.stringify(staging));
         localStorage.removeItem("mkCasamento:__novo_totem__");
@@ -19381,17 +19412,13 @@ function lerJSONq(k){try{return JSON.parse(localStorage.getItem(k)||"null");}cat
 function forcarCravadaManda(){
   try{
     var cur=projetoAtual();
-    var atual=(window.__mkCas&&__mkCas.atual)?__mkCas.atual():null;
-    var cfg=null;
-    if(atual){
-      cfg=lerJSONq("mkCasamento:"+((window.__mkCasEventoAlvo)||cur))||lerJSONq("mkMolduraCravada:"+cur)||{};
-      if(cfg.id!==atual)cfg={id:atual,campos:cfg.campos||{},casalData:cfg.casalData||""};
-    }
-    if(!cfg||!cfg.id)cfg=lerJSONq("mkMolduraCravada:"+cur);
+    if(!cur)return false;
+    /* 30/12 12:12: NAO existe arte fixa/herdada. So vale pre-definida com
+       registro guardado NESTE projeto (escolhida nele). Memoria global
+       (casAtual de outro projeto) e registro de outro projeto nao entram. */
+    var cfg=lerJSONq("mkMolduraCravada:"+cur);
     if(!cfg||!cfg.id)cfg=lerJSONq("mkCasamento:"+cur);
     if(!cfg||!cfg.id){var snap=lerJSONq("mkMolduraPronta:"+cur);cfg=snap&&snap.casamento;}
-    if((!cfg||!cfg.id)&&window.__mkCasEventoAlvo&&window.__mkCasEventoAlvo!==cur)
-      cfg=lerJSONq("mkMolduraCravada:"+window.__mkCasEventoAlvo)||lerJSONq("mkCasamento:"+window.__mkCasEventoAlvo);
     if(!cfg||!cfg.id)return false;
     cfg._ts=Date.now();
     if(window.__mkCas&&__mkCas.aplicarCfg)__mkCas.aplicarCfg(cfg,true);
@@ -19434,7 +19461,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-lista-projetos-rapida1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-sem-arte-herdada1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -19505,6 +19532,64 @@ setInterval(function(){ conferir(); mostrar(); },60000);
 document.addEventListener("visibilitychange",function(){ if(!document.hidden)conferir(); });
 window.addEventListener("focus",conferir);
 window.addEventListener("online",conferir);
+})();
+</script>
+
+<script>
+/* ===== Sem arte herdada (defeito grave 30/12 12:12) =====
+   Dono: "nao existe arte fixa, so as pre-definidas editaveis e a arte
+   nova que eu adicionar". Projeto novo saiu com a moldura Biblica.
+   Causa raiz: camadas antigas buscavam a moldura GLOBAL do aparelho
+   (mk360CustomFrame, da 360) e injetavam no Totem sem moldura antes
+   de compor; desenho caia na moldura da 360; casamento vivia na
+   memoria global. Correcoes no nucleo + esta guarda final: na hora
+   de montar a arte, so entra arte com registro DESTE projeto. */
+(function(){
+"use strict";
+function lerJSON(k){try{return JSON.parse(localStorage.getItem(k)||"null");}catch(e){return null;}}
+function projetoAtualId(){
+  try{ return (typeof currentEventId!=="undefined"&&currentEventId)||null; }catch(e){ return null; }
+}
+function limparArteQueNaoEDesteProjeto(){
+  var cur=projetoAtualId(); if(!cur) return;
+  try{
+    var crav=lerJSON("mkMolduraCravada:"+cur), cas=lerJSON("mkCasamento:"+cur);
+    var temCasamento=!!((crav&&crav.id)||(cas&&cas.id));
+    if(!temCasamento&&window.__mkCas&&__mkCas.atual&&__mkCas.atual()&&__mkCas.aplicarCfg){
+      __mkCas.aplicarCfg(null,true); /* pre-definida de outro projeto nao entra */
+    }
+  }catch(e){}
+  try{
+    var temFrame=false;
+    try{ temFrame=!!localStorage.getItem("mk360TotemFrame:"+cur); }catch(e){}
+    if(!temFrame&&typeof totemFrameImg!=="undefined"&&totemFrameImg){
+      totemFrameImg=null; totemFrameName="";
+      if(typeof updateTotemFrameUI==="function")updateTotemFrameUI();
+    }
+  }catch(e){}
+  try{
+    var temExtra=false;
+    try{ temExtra=!!localStorage.getItem("mk360TotemExtraImg:"+cur); }catch(e){}
+    if(!temExtra&&typeof totemExtraImg!=="undefined"&&totemExtraImg){
+      totemExtraImg=null; totemExtraName="";
+    }
+  }catch(e){}
+}
+window.__mkSemArteHerdada={limpar:limparArteQueNaoEDesteProjeto};
+try{
+  if(typeof composeTotemArt==="function"&&!window.__mkSemArteHerdadaCompose){
+    window.__mkSemArteHerdadaCompose=true;
+    var _composeAntesSA=composeTotemArt;
+    composeTotemArt=function(shots,layout){
+      limparArteQueNaoEDesteProjeto();
+      return _composeAntesSA(shots,layout);
+    };
+  }
+}catch(e){}
+document.addEventListener("click",function(e){
+  var t=e.target;
+  if(t&&t.closest&&t.closest("#btnPhoto,#cabineShoot"))limparArteQueNaoEDesteProjeto();
+},true);
 })();
 </script>
 </body>
