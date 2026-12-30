@@ -6726,6 +6726,7 @@ async function sbEnviarVideo(v, btn, opts){
         await sbUploadArquivo(path, blobEnvio, _prog, _fonteUso);
       }
     }catch(e1){
+      v._motivoReserva = (e1 && e1.message) ? e1.message : String(e1||""); /* 30/12: dizer onde foi e por que nao foi pro escolhido */
       /* v119 HIBRIDO AUTOMATICO: fonte escolhida falhou -> reserva entra sozinha
          (CSMM <-> MK; se os dois falharem e o Drive ja foi autorizado, vai pro Drive) */
       var _reserva = _fonteUso === "csmm" ? "servidor" : "csmm";
@@ -6785,7 +6786,9 @@ async function sbEnviarVideo(v, btn, opts){
     if(lastSavedVideo && lastSavedVideo.id === v.id) lastSavedVideo = v;
     sbFilaRemove(v.id);
     if(lightBlobs[v.id]) delete lightBlobs[v.id];
-    sbSetStatus(_fonteUso==="casa" ? "✅ Enviado pro Servidor MK ✓ — QR do cliente baixando do Servidor MK." : "✅ Enviado ✓ — link válido por 5 dias." + (envio.leve ? " (versão leve para o servidor; a original com qualidade total continua neste aparelho)" : ""));
+    sbSetStatus(_fonteUso==="casa" ? "✅ Enviado pro Servidor MK ✓ — QR do cliente baixando do Servidor MK."
+      : _fonteEscolhida==="casa" ? "⚠ NÃO foi pro Servidor MK (" + (v._motivoReserva||"sem resposta") + "). Subiu pela reserva " + (_fonteUso==="csmm"?"Servidor CSMM":_fonteUso==="servidor"?"Servidor MK nuvem":"Drive") + " — o vídeo está lá, não no teu computador. Escaneie a chave em engrenagem ⚙ → Servidores → Servidor MK e envie de novo pra ir pro Servidor MK."
+      : "✅ Enviado pro " + (_fonteUso==="csmm"?"Servidor CSMM":_fonteUso==="servidor"?"Servidor MK nuvem":"servidor") + " ✓ — link válido por 5 dias." + (envio.leve ? " (versão leve para o servidor; a original com qualidade total continua neste aparelho)" : ""));
     var b3 = $("sbProgBar"); if(b3) b3.style.width = "100%";
     v.atualizadoEm = Date.now(); try{ await idbPut("videos", v); }catch(e){}
     await sbAtualizarGaleriaJson(v.eventId);
