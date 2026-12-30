@@ -5680,9 +5680,12 @@ function sbQualidadeSalvar(q){
   try{ localStorage.setItem(SB360_QUAL_KEY, q === "maxima" ? "maxima" : "leve"); }catch(e){}
 }
 var GALERIA_BASE = (location.protocol === "http:" || location.protocol === "https:")
-  ? location.origin + location.pathname.replace(/[^/]*$/, "") + "galeria.html"
+  ? location.origin + location.pathname.replace(/\/teste-design\/[^/]*$/, "/").replace(/[^/]*$/, "") + "galeria.html" /* galeria mora na raiz; copia teste-design nao tem galeria.html (404) */
   : "https://360.mkaudiovisualoficial.com.br/galeria.html"; /* v92: QR/link no dominio atual, sem passar pelo github.io (redirect http) */
-function galeriaUrl(evId,tipo){ var t=tipo||mkTipoProjetoId(evId)||mkTipoDe(null); return GALERIA_BASE + "?evento=" + encodeURIComponent(evId) + "&area=" + t + (sbFonteAtual(t)==="servidor" ? "" : "&fonte=csmm"); } /* v120: galeria da area/projeto */
+function galeriaUrl(evId,tipo){ var t=tipo||mkTipoProjetoId(evId)||mkTipoDe(null); var u=GALERIA_BASE + "?evento=" + encodeURIComponent(evId) + "&area=" + t + (sbFonteAtual(t)==="servidor" ? "" : "&fonte=csmm");
+  try{ var _cfg=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}"); var _casa=String(_cfg.url||"").trim().replace(/\/+$/,"");
+    if(/^https:\/\//i.test(_casa)) u += "&casa=" + encodeURIComponent(_casa); }catch(e){} /* galeria espelha principal; endereco sem chave */
+  return u; } /* v120: galeria da area/projeto */
 var lightBlobs = {}; /* id do vídeo -> Blob leve (6 Mbps), só na memória, até o envio terminar */
 var sbEnviandoIds = {}; /* id do vídeo -> true enquanto o upload está rolando */
 async function sbEventEnviados(evId){
@@ -11324,7 +11327,7 @@ function ligar(){
   $("v90LinkBtn").onclick=function(){
     if(evId()==="geral"){ alert("Abra um evento primeiro — o link personalizado é do evento aberto, senão o cliente cai numa galeria vazia."); return; } /* v92 */
     var nome=$("v90Nome").value||"Minha festa", cor=$("v90Cor").value;
-    var url=(typeof galeriaUrl==="function"?galeriaUrl(evId()):location.origin+location.pathname.replace(/index\.html$/,"")+"galeria.html?evento="+encodeURIComponent(evId())+"&area=totem&fonte=csmm")+"&festa="+slug(nome)+"&cor="+encodeURIComponent(cor)+"&mk=1"; /* v130 area/fonte sempre */
+    var url=(typeof galeriaUrl==="function"?galeriaUrl(evId()):location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"")+"galeria.html?evento="+encodeURIComponent(evId())+"&area=totem&fonte=csmm")+"&festa="+slug(nome)+"&cor="+encodeURIComponent(cor)+"&mk=1"; /* v130 area/fonte sempre */
     $("v90LinkOut").textContent=url;
     store("v90link_"+evId(),{nome:nome,cor:cor,url:url});
     if(navigator.clipboard)navigator.clipboard.writeText(url).catch(function(){});
@@ -11859,7 +11862,7 @@ function telaCheia(){
 }
 function linkTV(){
   var id=evId(); if(!id)return "";
-  var base=location.origin+location.pathname.replace(/index\.html$/,"");
+  var base=location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"");
   var url=base+"galeria.html?evento="+encodeURIComponent(id)+"&tv=1";
   try{ /* v123: a TV le a MESMA area e a MESMA fonte do projeto aberto */
     var _tipo=(window.mkTipoDe?window.mkTipoDe(null):"360");
@@ -11970,7 +11973,7 @@ var qrUrlAtual="";
 function urlGaleria(){
   var id=""; try{id=(typeof currentEventId!=="undefined"&&currentEventId)||"";}catch(e){}
   if(!id)return "";
-  var base=location.origin+location.pathname.replace(/index\.html$/,"");
+  var base=location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"");
   var url=base+"galeria.html?evento="+encodeURIComponent(id);
   try{ var _t2=(window.mkTipoDe?window.mkTipoDe(null):"360"); url+="&area="+_t2;
        var _f2=(window.mkFonteAtual?window.mkFonteAtual(null):"csmm"); if(_f2!=="servidor")url+="&fonte=csmm";
@@ -12066,7 +12069,7 @@ function rotAtual(){try{return (typeof tvRot!=="undefined"&&tvRot)||0;}catch(e){
 function urlGaleria(){
   var id=""; try{id=(typeof currentEventId!=="undefined"&&currentEventId)||"";}catch(e){}
   if(!id)return "";
-  var base=location.origin+location.pathname.replace(/index\.html$/,"");
+  var base=location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"");
   var url=base+"galeria.html?evento="+encodeURIComponent(id);
   try{ var _t2=(window.mkTipoDe?window.mkTipoDe(null):"360"); url+="&area="+_t2;
        var _f2=(window.mkFonteAtual?window.mkFonteAtual(null):"csmm"); if(_f2!=="servidor")url+="&fonte=csmm";
@@ -19612,7 +19615,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-so-tiktok1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-galeria-sem-4041";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
