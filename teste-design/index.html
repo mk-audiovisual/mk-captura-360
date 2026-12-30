@@ -16267,21 +16267,55 @@ function criar146(tipo){
   if(typeof openCreateEvent==="function")openCreateEvent(null);
   else showScreen("screen-events");
 }
-async function render146(){
-  var box=document.getElementById("mk146EventosFrente");
-  if(!box||typeof idbAll!=="function")return;
-  var meu=++renderToken;
+/* 30/12 12:01: lista da frente nao espera banco nem rede.
+   Causa: render146 fazia await idbAll sem prazo; com o banco do
+   aparelho enfileirado (sincronizacoes + varias abas) a tela ficava
+   em "Carregando os eventos criados..." e projeto recem-criado, que
+   vive na copia pendente ate o banco gravar, nem era lido aqui.
+   Agora: pinta na hora do local (copia pendente + retrato da ultima
+   lista), banco entra com prazo de 1,5s e atualiza, online sincroniza
+   por tras e repinta. Local leve + online, como ele pediu. */
+var SNAP146="mk360ListaFrente:v1", tentativas146=0;
+function leve146(ev){
+  return {id:ev.id,name:ev.name||"",client:ev.client||"",date:ev.date||"",
+    grupo:ev.grupo||"mk",tipoProjeto:ev.tipoProjeto||(ev.cfg&&ev.cfg.tipoProjeto)||"",
+    cfg:{tipoProjeto:(ev.cfg&&ev.cfg.tipoProjeto)||ev.tipoProjeto||""},
+    atualizadoEm:ev.atualizadoEm||0,createdAt:ev.createdAt||0};
+}
+function pendentes146(){
+  var saida=[];
   try{
-    var grupo=(typeof galGrupo==="function")?galGrupo():"mk";
-    var evs=(await idbAll("events")).filter(function(ev){
-      return ev&&((ev.grupo||"mk")===grupo)&&!fantasma146(ev);
-    });
-    if(meu!==renderToken)return;
-    evs=limparFrente152(evs); /* v152 */
-    evs.sort(function(a,b){
-      return String(b.date||"").localeCompare(String(a.date||""))||
-        ((b.atualizadoEm||b.createdAt||0)-(a.atualizadoEm||a.createdAt||0));
-    });
+    for(var i=0;i<localStorage.length;i++){
+      var k=localStorage.key(i);
+      if(k&&k.indexOf("mk360ProjetoPendente:")===0){
+        try{ var ev=JSON.parse(localStorage.getItem(k)); if(ev&&ev.id)saida.push(ev); }catch(e){}
+      }
+    }
+  }catch(e){}
+  return saida;
+}
+function retrato146(){
+  try{ var l=JSON.parse(localStorage.getItem(SNAP146)||"[]"); return Array.isArray(l)?l:[]; }
+  catch(e){ return []; }
+}
+function mesclar146(base,extras){
+  var porId={}, saida=[];
+  base.concat(extras).forEach(function(ev){
+    if(!ev||!ev.id)return;
+    if(porId[ev.id]===undefined){ porId[ev.id]=saida.length; saida.push(ev); }
+    else saida[porId[ev.id]]=ev; /* extra (pendente/banco) ganha do retrato */
+  });
+  return saida;
+}
+function pintar146(box,evsBrutos,grupo){
+  var evs=evsBrutos.filter(function(ev){
+    return ev&&((ev.grupo||"mk")===grupo)&&!fantasma146(ev);
+  });
+  evs=limparFrente152(evs);
+  evs.sort(function(a,b){
+    return String(b.date||"").localeCompare(String(a.date||""))||
+      ((b.atualizadoEm||b.createdAt||0)-(a.atualizadoEm||a.createdAt||0));
+  });
     box.innerHTML="";
     [["360","🎥 Plataforma 360 — vídeo"],["totem","📸 Totem — foto"]].forEach(function(g){
       var tipo=g[0], lista=evs.filter(function(ev){return tipo146(ev)===tipo;});
@@ -16327,8 +16361,41 @@ async function render146(){
     window.__mk146EventosFrente={total:evs.length,
       plataforma:evs.filter(function(e){return tipo146(e)==="360";}).length,
       totem:evs.filter(function(e){return tipo146(e)==="totem";}).length,em:Date.now()};
+  return evs;
+}
+async function render146(){
+  var box=document.getElementById("mk146EventosFrente");
+  if(!box)return;
+  var meu=++renderToken;
+  var grupo="mk";
+  try{ grupo=(typeof galGrupo==="function")?galGrupo():"mk"; }catch(e){}
+  /* 1) local na hora, sem esperar nada */
+  var locais=mesclar146(retrato146(),pendentes146());
+  var pintouLocal=false;
+  if(locais.length){ pintar146(box,locais,grupo); pintouLocal=true; }
+  /* 2) banco do aparelho com prazo curto */
+  if(typeof idbAll!=="function")return;
+  try{
+    var doBanco=await Promise.race([
+      idbAll("events"),
+      new Promise(function(_,rej){ setTimeout(function(){rej(new Error("banco demorou"));},1500); })
+    ]);
+    if(meu!==renderToken)return;
+    tentativas146=0;
+    var todos=mesclar146(doBanco||[],pendentes146());
+    var mostrados=pintar146(box,todos,grupo);
+    try{ localStorage.setItem(SNAP146,JSON.stringify(mostrados.map(leve146))); }catch(e){}
+    window.__mk146ListaRapida={origem:"banco+pendentes",total:mostrados.length,em:Date.now()};
   }catch(e){
-    if(meu===renderToken)box.innerHTML='<p class="mut">Não consegui carregar os eventos neste aparelho agora.</p>';
+    if(meu!==renderToken)return;
+    window.__mk146ListaRapida={origem:pintouLocal?"local (banco demorou)":"sem local (banco demorou)",em:Date.now()};
+    if(!pintouLocal){
+      pintar146(box,[],grupo);
+      var aviso=document.createElement("p"); aviso.className="mk146-vazio";
+      aviso.textContent="⏳ O banco deste aparelho demorou — tentando de novo sozinho. Você já pode criar um projeto.";
+      box.appendChild(aviso);
+    }
+    if(tentativas146<6){ tentativas146++; setTimeout(function(){ render146(); },3000); }
   }
 }
 function sincronizar146(){
@@ -16336,7 +16403,14 @@ function sincronizar146(){
   if(!tela||!tela.classList.contains("on"))return;
   if(Date.now()-ultimoSync146<15000)return;
   ultimoSync146=Date.now();
-  try{ if(typeof sincronizarGaleriaCompartilhada==="function")sincronizarGaleriaCompartilhada({tempoReal:true}).then(render146).catch(function(){}); }catch(e){}
+  try{
+    if(typeof sincronizarGaleriaCompartilhada==="function"){
+      Promise.race([
+        sincronizarGaleriaCompartilhada({tempoReal:true}),
+        new Promise(function(res){ setTimeout(res,20000); })
+      ]).then(render146).catch(function(){ render146(); });
+    }
+  }catch(e){}
 }
 window.__mk146={render:render146};
 try{
@@ -19229,8 +19303,34 @@ try{
           var alvo={name:name,client:($("evClient")?$("evClient").value:""),
             date:($("evDate")?$("evDate").value:""),tipoProjeto:tipo};
           var k=chaveProjeto(alvo);
-          if(k&&typeof idbAll==="function"){
-            var evs=await idbAll("events");
+          if(k){
+            /* 30/12 12:02: esta leitura era SEM prazo e vinha ANTES do
+               criar de verdade — banco enfileirado = aviso "Demorou
+               mais que o normal" e projeto nenhum nascia, mesmo com a
+               copia pendente pronta. Agora: prazo de 1,2s; demorou,
+               confere duplicado nas copias locais (pendente + retrato
+               da lista) e cria mesmo assim. Limpeza de duplicados de
+               fundo continua valendo um-de-cada. */
+            var evs=[];
+            try{
+              if(typeof idbAll==="function")evs=await Promise.race([
+                idbAll("events"),
+                new Promise(function(_,rej){setTimeout(function(){rej(new Error("banco demorou"));},1200);})
+              ])||[];
+            }catch(eBanco){
+              evs=[];
+              try{
+                for(var _pi=0;_pi<localStorage.length;_pi++){
+                  var _pk=localStorage.key(_pi);
+                  if(_pk&&_pk.indexOf("mk360ProjetoPendente:")===0){
+                    var _pev=JSON.parse(localStorage.getItem(_pk)||"null");
+                    if(_pev&&_pev.id)evs.push(_pev);
+                  }
+                }
+                var _retrato=JSON.parse(localStorage.getItem("mk360ListaFrente:v1")||"[]");
+                if(Array.isArray(_retrato))evs=evs.concat(_retrato);
+              }catch(eLocal){}
+            }
             var igual=null;
             for(var i=0;i<evs.length;i++)if(chaveProjeto(evs[i])===k){igual=evs[i];break;}
             if(igual){
@@ -19322,5 +19422,90 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
 })();
 </script>
 
+<script>
+/* ===== Aviso de atualizacao nova na copia teste-design =====
+   Pedido 30/12 12:02: "se e versao velha, por que nao pede pra
+   atualizar?" Causa: a copia so conferia o service worker em
+   silencio e recarregava no maximo uma vez por sessao — aba aberta
+   ficava na versao velha sem dizer nada. Agora a pagina sabe a
+   propria versao, confere a versao publicada (sw.js sem cache) ao
+   abrir, ao voltar pra aba, ao voltar a internet e a cada 60s;
+   achou versao nova, mostra a faixa dourada com Atualizar agora.
+   Nunca na tela limpa do cliente (body.mk138-limpo). */
+(function(){
+"use strict";
+var VERSAO_PAGINA="mk-captura-360-teste-design-lista-projetos-rapida1";
+var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
+function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
+function montar(){
+  if(faixa)return faixa;
+  faixa=document.createElement("div");
+  faixa.id="mkAvisoAtualizacao";
+  faixa.style.cssText="position:fixed;left:12px;right:12px;top:calc(10px + env(safe-area-inset-top));z-index:99999;background:#1d1808;color:#fff;border:2px solid #d4af37;border-radius:16px;padding:14px 16px;box-shadow:0 10px 30px rgba(0,0,0,.65);display:none;font-family:inherit";
+  faixa.innerHTML='<div style="font-size:17px;font-weight:900;color:#f5d76e">🔄 Atualização nova disponível</div>'+
+    '<div style="font-size:14px;margin:4px 0 10px">Você está numa versão antiga do aplicativo. Atualize pra pegar as correções — seus projetos ficam guardados.</div>'+
+    '<button type="button" id="mkAtualizarAgora" style="background:#d4af37;color:#111;border:0;border-radius:12px;padding:13px 18px;font-size:16px;font-weight:900;cursor:pointer">Atualizar agora</button> '+
+    '<button type="button" id="mkAtualizarDepois" style="background:transparent;color:#f5d76e;border:1px solid #d4af37;border-radius:12px;padding:12px 16px;font-size:15px;font-weight:800;cursor:pointer">Depois</button>';
+  document.body.appendChild(faixa);
+  faixa.querySelector("#mkAtualizarAgora").addEventListener("click",function(){
+    this.disabled=true; this.textContent="⏳ Atualizando...";
+    var recarregar=function(){ try{ sessionStorage.removeItem("mk360_sw_reload"); }catch(e){} location.reload(); };
+    try{
+      if("serviceWorker" in navigator){
+        navigator.serviceWorker.getRegistration().then(function(reg){
+          if(reg&&reg.update)return reg.update();
+        }).then(recarregar).catch(recarregar);
+        setTimeout(recarregar,4000);
+      }else recarregar();
+    }catch(e){ recarregar(); }
+  });
+  faixa.querySelector("#mkAtualizarDepois").addEventListener("click",function(){
+    adiadoAte=Date.now()+10*60*1000;
+    faixa.style.display="none";
+  });
+  return faixa;
+}
+function mostrar(){
+  if(!versaoNova||Date.now()<adiadoAte)return;
+  if(telaCliente()){ if(faixa)faixa.style.display="none"; return; }
+  montar().style.display="block";
+  window.__mkAvisoAtualizacao={mostrando:true,versaoNova:versaoNova,versaoPagina:VERSAO_PAGINA,em:Date.now()};
+}
+async function conferir(){
+  if(conferindo)return; conferindo=true;
+  try{
+    var r=await fetch("sw.js?conferir="+Date.now(),{cache:"no-store"});
+    if(r&&r.ok){
+      var txt=await r.text();
+      var m=txt.match(/var CACHE\s*=\s*"([^"]+)"/);
+      if(m&&m[1]&&m[1]!==VERSAO_PAGINA){ versaoNova=m[1]; mostrar(); }
+      else window.__mkAvisoAtualizacao={mostrando:false,versaoPagina:VERSAO_PAGINA,em:Date.now()};
+    }
+  }catch(e){ /* sem internet: tenta na proxima rodada */ }
+  conferindo=false;
+}
+try{
+  if("serviceWorker" in navigator){
+    navigator.serviceWorker.getRegistration().then(function(reg){
+      if(!reg)return;
+      reg.addEventListener("updatefound",function(){
+        var novo=reg.installing;
+        if(novo)novo.addEventListener("statechange",function(){
+          if(novo.state==="installed"&&navigator.serviceWorker.controller){
+            versaoNova=versaoNova||"nova"; mostrar();
+          }
+        });
+      });
+    }).catch(function(){});
+  }
+}catch(e){}
+window.__mkConferirAtualizacao=conferir;
+setTimeout(conferir,2500);
+setInterval(function(){ conferir(); mostrar(); },60000);
+document.addEventListener("visibilitychange",function(){ if(!document.hidden)conferir(); });
+window.addEventListener("focus",conferir);
+window.addEventListener("online",conferir);
+})();
+</script>
 </body>
 </html>
