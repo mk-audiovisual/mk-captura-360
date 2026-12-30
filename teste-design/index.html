@@ -6446,16 +6446,19 @@ function mkSubirStatus(txt, erro){
       el = document.createElement("div");
       el.id = "mkSubirProjetoStatus";
       el.setAttribute("role", "status");
-      el.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9996;max-width:560px;margin:0 auto;padding:12px 16px;border-radius:14px;border:2px solid #d4af37;background:rgba(10,10,10,.94);color:#fff;font-weight:800;font-size:15px;text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.55);pointer-events:none";
+      /* aviso discreto (dono 30/12 14:36): pilula pequena no canto,
+         nao cartao forte na frente. Erro ganha destaque leve. */
+      el.style.cssText = "position:fixed;left:10px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:9996;max-width:min(76vw,330px);padding:6px 11px;border-radius:999px;border:1px solid rgba(212,175,55,.45);background:rgba(10,10,10,.72);color:rgba(255,255,255,.92);font-weight:600;font-size:12px;line-height:1.35;text-align:left;pointer-events:none";
       document.body.appendChild(el);
     }
     el.textContent = txt;
-    el.style.borderColor = erro ? "#ff7b72" : "#d4af37";
+    el.style.borderColor = erro ? "rgba(255,123,114,.8)" : "rgba(212,175,55,.45)";
+    el.style.background = erro ? "rgba(40,10,10,.88)" : "rgba(10,10,10,.72)";
     el.style.display = "block";
     window._mkSubirStatusTxt = txt; window._mkSubirStatusErro = !!erro;
     if(window._mkSubirStatusTimer) clearTimeout(window._mkSubirStatusTimer);
     if(!erro && txt.indexOf("✅") === 0){
-      window._mkSubirStatusTimer = setTimeout(function(){ el.style.display = "none"; }, 7000);
+      window._mkSubirStatusTimer = setTimeout(function(){ el.style.display = "none"; }, 4000);
     }
   }catch(e){}
 }
@@ -6544,7 +6547,7 @@ function mkSubirProjetoAgora(ev, opcoes){
   if(_mkSubindoProjeto[ev.id]){ _mkSubirDeNovo[ev.id] = {ev: ev, opcoes: opcoes}; return _mkSubindoProjeto[ev.id]; }
   var p = (async function(){
     mkCompletarImagensProjeto(ev, opcoes.novo);
-    mkSubirStatus("⬆️ Subindo o projeto “" + (ev.name || "") + "” pro servidor — outro celular já vai ver…");
+    mkSubirStatus("⬆️ Subindo pro Servidor MK…");
     var falhas = [];
     function vigiar(nome, prom){ return Promise.resolve(prom).catch(function(e){ falhas.push(nome + ": " + ((e && e.message) || e)); }); }
     /* 1) imagem/logo primeiro (projeto e indice ja apontam pra ela) */
@@ -6565,7 +6568,7 @@ function mkSubirProjetoAgora(ev, opcoes){
     if(!falhas.length){
       mkSubirFilaTirar(ev.id);
       window.__mkProjetoNoServidor = ev.id;
-      mkSubirStatus("✅ Projeto “" + (ev.name || "") + "” no servidor — outro celular já vê pronto, com imagem e tudo.");
+      mkSubirStatus("✅ No servidor");
       return true;
     }
     var fila = mkSubirFilaLer();
@@ -19549,7 +19552,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-foto-casal-painel1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-config-separadas-aviso-discreto1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -19738,9 +19741,9 @@ try{
       return Promise.resolve(p).then(async function(ok){
         try{
           if(await espelharProjeto(ev)){
-            status("✅ Projeto \u201C"+(ev.name||"")+"\u201D no Servidor MK (teu computador) e no CSMM apoio — aparece na Central e outro celular vê pronto.");
+            status("✅ No Servidor MK");
           }else{
-            status("⚠️ Projeto \u201C"+(ev.name||"")+"\u201D subiu só pro CSMM apoio — NÃO está no Servidor MK. Escaneie o QR da Central em ⚙ Servidores neste aparelho.",true);
+            status("⚠️ Só no apoio — NÃO chegou no Servidor MK. Escaneie o QR em ⚙ Servidores.",true);
           }
         }catch(e){
           status("⚠️ Projeto \u201C"+(ev.name||"")+"\u201D no CSMM apoio, mas NÃO chegou no Servidor MK ("+((e&&e.message)||e)+"). Tentando de novo ao abrir.",true);
@@ -19762,9 +19765,9 @@ try{
             var j=await window.MKCasa.enviarVideoCliente(v,v.blob,null);
             v.casaNome=j.nome; v.casaUrl=j.urlCompleta; v.casaBase=j.base;
             try{ await idbPut("videos",v); }catch(e){}
-            status("✅ Foto/vídeo no Servidor MK (teu computador) e no apoio — visível na Central, na pasta do projeto.");
+            status("✅ Foto/vídeo no Servidor MK");
           }else{
-            status("⚠️ Foto/vídeo subiu só pro apoio — NÃO está no Servidor MK. Escaneie o QR da Central em ⚙ Servidores neste aparelho.",true);
+            status("⚠️ Foto/vídeo só no apoio — NÃO chegou no Servidor MK. Escaneie o QR em ⚙ Servidores.",true);
           }
         }catch(e){
           status("⚠️ Foto/vídeo no apoio, mas NÃO chegou no Servidor MK ("+((e&&e.message)||e)+").",true);
@@ -19790,7 +19793,7 @@ setTimeout(async function(){
         }catch(e){}
       }
     }
-    if(n||m)status("✅ Servidor MK atualizado: "+n+" projeto(s) e "+m+" foto(s)/vídeo(s) deste aparelho já estão lá, visíveis na Central.");
+    if(n||m)status("✅ Servidor MK atualizado");
   }catch(e){}
 },4000);
 /* foto do casal deste projeto entra na arte (30/12 12:29: a versao
@@ -19852,6 +19855,223 @@ document.addEventListener("click",function(e){
   var t=e.target;
   if(t&&t.closest&&t.closest("#btnPhoto,#cabineShoot,#btnComposeArt"))restaurarCasal();
 },true);
+})();
+</script>
+<!-- ===== CONFIGURACOES SEPARADAS 360 x TOTEM (30/12 14:35) =====
+     Ordem do dono: clicou em Plataforma 360, as configuracoes sao so da
+     Plataforma 360; esta no Totem, as configuracoes sao so do Totem.
+     Cada um na sua area, nada da outra area aparecendo.
+     Area segue o projeto aberto (v118TipoAberto/captureMode/body.totem);
+     na tela de Configuracoes da pra trocar de area nos botoes nomeados.
+     Compartilhado de verdade (Servidores/QR, grupo, contatos MK, instalar)
+     fica nas duas areas, porque e do sistema inteiro, nao de uma area. -->
+<style id="mk-config-separadas-css">
+.mk-area-oculto{display:none!important}
+#mkAreaTroca{display:flex;gap:10px;margin:14px 0}
+#mkAreaTroca button{flex:1;padding:16px 10px;border-radius:14px;border:2px solid #d4af37;background:#111;color:#fff;font:800 16px system-ui;cursor:pointer}
+#mkAreaTroca button.on{background:#f5c542;color:#111}
+#mkAreaTotemCard button{display:block;width:100%;margin:10px 0;padding:16px 14px;border-radius:14px;border:2px solid #d4af37;background:#f5c542;color:#111;font:800 16px system-ui;cursor:pointer;text-align:center}
+</style>
+<script id="mk-config-separadas-js">
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+var area="360";
+try{var salva=localStorage.getItem("mkAreaConfig");if(salva==="totem"||salva==="360")area=salva;}catch(e){}
+var ultimoProjeto=null;
+function modoProjeto(){
+  try{if(window.v118TipoAberto==="totem"||window.v118TipoAberto==="360")return window.v118TipoAberto;}catch(e){}
+  try{if(typeof captureMode!=="undefined"&&(captureMode==="totem"||captureMode==="360"))return captureMode;}catch(e){}
+  return document.body.classList.contains("totem")?"totem":"360";
+}
+function guardar(){try{localStorage.setItem("mkAreaConfig",area);}catch(e){}}
+function vis(el,mostrar){if(el&&el.classList)el.classList.toggle("mk-area-oculto",!mostrar);}
+function nomeArea(){return area==="totem"?"Totem":"Plataforma 360";}
+var REGRAS=[
+  [/Grupo \/ licen/,"ambas"],
+  [/Adicionar arte \/ moldura/,"360"],
+  [/^Grava/,"360"],
+  [/Cart.o de abertura/,"360"],
+  [/Spotify/,"360"],
+  [/Contatos da MK/,"ambas"],
+  [/no servidor \(5 dias\)/,"ambas"],
+  [/Google Drive/,"360"],
+  [/Apagar v.deos/,"360"],
+  [/Instalar o Captura/,"ambas"],
+  [/Extras do evento/,"360"],
+  [/Projeto aberto/,"ambas"],
+  [/Totem — arte/,"totem"]
+];
+function classeDoCard(titulo){
+  for(var i=0;i<REGRAS.length;i++){if(REGRAS[i][0].test(titulo))return REGRAS[i][1];}
+  return "ambas";
+}
+function montarTroca(){
+  var set=$("screen-settings");if(!set||$("mkAreaTroca"))return;
+  var box=document.createElement("div");box.id="mkAreaTroca";
+  [["360","🎥 Plataforma 360"],["totem","📸 Totem"]].forEach(function(par){
+    var b=document.createElement("button");b.type="button";
+    b.id="mkAreaBtn-"+par[0];b.textContent=par[1];
+    b.setAttribute("data-mk-area",par[0]);
+    b.onclick=function(){area=par[0];guardar();aplicar();};
+    box.appendChild(b);
+  });
+  var h2=set.querySelector("h2");
+  if(h2&&h2.parentNode)h2.parentNode.insertBefore(box,h2.nextSibling);
+  else set.appendChild(box);
+}
+function montarCardTotem(){
+  var set=$("screen-settings");if(!set||$("mkAreaTotemCard"))return;
+  var card=document.createElement("div");
+  card.className="setcard";card.id="mkAreaTotemCard";
+  var h=document.createElement("h3");h.textContent="📸 Totem — arte, foto e impressão";card.appendChild(h);
+  var p=document.createElement("p");p.className="mut";
+  p.textContent="Aqui é só do Totem: arte/moldura da foto (1080×1920 ou tira 720×2160), foto do casal, quadros e impressão. Nada da Plataforma 360 aparece nesta área.";
+  card.appendChild(p);
+  var b1=document.createElement("button");b1.type="button";
+  b1.textContent="💍 Molduras novas — Arte do Totem (casamento)";
+  b1.onclick=function(){
+    var alvo=$("mkMoldBtnConfig");
+    if(alvo&&alvo.click){alvo.click();return;}
+    try{if(window.__mkMoldurasNovas&&window.__mkMoldurasNovas.abrir)window.__mkMoldurasNovas.abrir();}catch(e){}
+  };
+  card.appendChild(b1);
+  var b2=document.createElement("button");b2.type="button";
+  b2.textContent="🎨 Arte do Totem — quadros, foto do casal e contagem";
+  b2.onclick=function(){
+    var folha=$("configSheet"),bd=$("sheetBackdrop");
+    if(folha)folha.classList.add("open");
+    if(bd)bd.classList.add("open");
+    aplicar();
+    var sec=$("secTotem");
+    if(sec&&sec.scrollIntoView)sec.scrollIntoView({behavior:"smooth",block:"start"});
+  };
+  card.appendChild(b2);
+  var p2=document.createElement("p");p2.className="mut";
+  p2.textContent="As fotos vão sozinhas para o servidor e ficam com QR por 5 dias. Imprimir é só no Totem. Para apagar uma foto, use a galeria do projeto Totem.";
+  card.appendChild(p2);
+  set.appendChild(card);
+}
+function aplicarSettings(){
+  var set=$("screen-settings");if(!set)return;
+  montarTroca();montarCardTotem();
+  var h2=set.querySelector("h2");
+  if(h2)h2.textContent="⚙ Configurações — "+nomeArea();
+  var sub=set.querySelector("p.mut");
+  if(sub)sub.textContent=area==="totem"
+    ?"Só o que é do Totem: arte da foto, molduras de casamento, impressão e fotos no servidor. Nada da Plataforma 360 aqui."
+    :"Só o que é da Plataforma 360: moldura do vídeo, gravação, música, vídeos no servidor e instalação. Nada do Totem aqui.";
+  ["360","totem"].forEach(function(a){
+    var b=$("mkAreaBtn-"+a);if(b)b.classList.toggle("on",a===area);
+  });
+  var cards=set.querySelectorAll(".setcard");
+  for(var i=0;i<cards.length;i++){
+    var h=cards[i].querySelector("h3");
+    var titulo=h?h.textContent.trim():"";
+    var classe=classeDoCard(titulo);
+    vis(cards[i],classe==="ambas"||classe===area);
+    if(/no servidor \(5 dias\)/.test(titulo)&&h){
+      h.textContent=area==="totem"?"☁ Fotos no servidor (5 dias)":"☁ Vídeos no servidor (5 dias)";
+      vis($("sbQualSel"),area==="360");
+      vis($("sbQualInfo"),area==="360");
+      vis($("btnSbExcluirTodos"),area==="360");
+      var rotulos=cards[i].querySelectorAll("label");
+      for(var j=0;j<rotulos.length;j++){
+        if(rotulos[j].getAttribute&&rotulos[j].getAttribute("for")==="sbQualSel")vis(rotulos[j],area==="360");
+      }
+    }
+    if(/Grupo \/ licen/.test(titulo)){
+      var pg=cards[i].querySelector("p.mut");
+      if(pg)pg.textContent=area==="totem"
+        ?"Quem está no mesmo grupo vê os mesmos projetos e fotos do Totem — apagou num aparelho, apaga em todos do grupo."
+        :"Quem está no mesmo grupo vê os mesmos projetos e vídeos da Plataforma 360 — apagou num aparelho, apaga em todos do grupo.";
+    }
+    if(/Instalar o Captura/.test(titulo)){
+      var itens=cards[i].querySelectorAll("li");
+      for(var k=0;k<itens.length;k++){
+        var t=itens[k].textContent||"";
+        var doTotem=/Totem|tira|impress|foto/i.test(t);
+        var do360=/v.deo|360|GIF|efeito|m.sica|Spotify|grava/i.test(t);
+        vis(itens[k],(doTotem&&do360)||(!doTotem&&!do360)||(area==="totem"?doTotem:do360));
+      }
+    }
+  }
+  vis($("mkMoldBtnConfig"),area==="totem");
+}
+function aplicarFolha(){
+  var folha=$("configSheet");if(!folha)return;
+  var h2=folha.querySelector("h2");
+  if(h2)h2.textContent="⚙ Configurar — "+nomeArea();
+  vis($("secFrame"),area==="360");
+  vis($("secTotem"),area==="totem");
+  vis($("secMusicSummary"),area==="360");
+  vis($("secFx"),area==="360");
+  vis($("secDur"),area==="360");
+  vis($("secIntro"),area==="360");
+  vis($("btnGoPreview"),area==="360");
+  vis($("mkMoldBtnEngrenagem"),area==="totem");
+  var nav=folha.querySelector(".ev-menu");
+  if(nav){
+    var botoes=nav.querySelectorAll("button");
+    for(var i=0;i<botoes.length;i++){
+      var b=botoes[i],t=(b.textContent||"").trim();
+      if(/M.sica de fundo|Efeitos|Tempo de grava/.test(t))vis(b,area==="360");
+      else if(/Layout de foto|Moldura da Plataforma|Arte do Totem/.test(t)){
+        vis(b,true);
+        b.textContent=area==="totem"?"Arte do Totem":"Moldura da Plataforma 360";
+        b.setAttribute("data-goto",area==="totem"?"secTotem":"secFrame");
+      }
+      else if(/Configura..es do sistema|Configura..es —/.test(t))b.textContent="Configurações — "+nomeArea();
+    }
+  }
+}
+function aplicarMenu(){
+  var painel=$("mk142Painel");
+  if(painel){
+    var botoes=painel.querySelectorAll("button");
+    for(var i=0;i<botoes.length;i++){
+      var b=botoes[i],a=b.getAttribute?b.getAttribute("data-mk142"):null;
+      if(a==="tv")vis(b,area==="360");
+      else if(a==="configurar")b.textContent="🎨 Configurar — "+nomeArea();
+      else if(a==="config")b.textContent="⚙ Configurações — "+nomeArea();
+    }
+  }
+  vis($("mk2MenuTV"),area==="360");
+  vis($("mk2MenuCast"),area==="360");
+  vis($("mk2MenuTotem"),area==="totem");
+}
+function aplicar(){
+  document.body.classList.toggle("mk-area-totem",area==="totem");
+  document.body.classList.toggle("mk-area-360",area==="360");
+  aplicarSettings();
+  aplicarFolha();
+  aplicarMenu();
+  ["mkMoldBtnEditar","mkMoldBtnCriar","mkMoldBtnMenu"].forEach(function(id){
+    vis($(id),area==="totem");
+  });
+}
+function vigiar(){
+  var mp=modoProjeto();
+  var cap=$("screen-capture"),folha=$("configSheet");
+  var naCaptura=!!(cap&&cap.classList.contains("on"));
+  var folhaAberta=!!(folha&&folha.classList.contains("open"));
+  var aberto=null;
+  try{aberto=window.v118TipoAberto||null;}catch(e){}
+  if(aberto&&(aberto==="totem"||aberto==="360")&&aberto!==ultimoProjeto){
+    ultimoProjeto=aberto;area=aberto;guardar();
+  }else if((naCaptura||folhaAberta)&&area!==mp){
+    area=mp;guardar();
+  }
+  aplicar();
+}
+window.__mkAreaConfig={
+  area:function(){return area;},
+  setArea:function(a){if(a==="totem"||a==="360"){area=a;guardar();aplicar();}},
+  aplicar:aplicar,
+  classeDoCard:classeDoCard
+};
+aplicar();
+setInterval(vigiar,700);
 })();
 </script>
 </body>
