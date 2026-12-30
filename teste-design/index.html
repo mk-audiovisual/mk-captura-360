@@ -5388,16 +5388,14 @@ async function confirmarCriarEventoReal(name){
   editingEventId = null;
   currentEventId = ev.id;
   window.v118TipoAberto = ev.tipoProjeto || window.v118TipoAberto;
-  if(st) st.textContent = eraEdicao ? "Projeto atualizado!" : "Projeto criado! Já pode usar — a pasta no servidor sobe sozinha por trás.";
+  if(st) st.textContent = eraEdicao ? "Projeto atualizado! Subindo pro servidor agora…" : "Projeto criado! Já pode usar — subindo pro servidor agora, outro celular já vai ver.";
   showScreen("screen-welcome");
-  var _evServidor = ev;
-  setTimeout(function(){
-    (async function(){
-      try{ if(typeof v135SalvarProjetoServidor==="function") await v135SalvarProjetoServidor(_evServidor); }catch(e){}
-      try{ agendarSyncGaleria(); }catch(e){}
-      if(!eraEdicao){ try{ await sbCriarPastaEvento(_evServidor); }catch(e){} }
-    })();
-  }, 30);
+  /* 30/12 11:40: sobe DIRETO pro servidor (imagem/logo + projeto +
+     galeria + indice), visivel na tela, sem travar a criacao. A
+     sincronizacao completa fica de reserva, nao e mais o caminho. */
+  try{ mkSubirProjetoAgora(ev, {novo: !eraEdicao}); }catch(e){}
+  /* reserva so depois: sincronizacao completa nao atropela a subida direta */
+  setTimeout(function(){ try{ agendarSyncGaleria(); }catch(e){} }, 20000);
   /* abrir/galeria tambem por tras: nao segura a criacao. Abre quando
      a gravacao terminar ou em 900ms (copia pendente cobre o resto). */
   var _abriuProjeto = false;
@@ -5948,7 +5946,7 @@ function copiarTextoFallback(txt){
   document.body.removeChild(ta);
 }
 /* Upload com barra de progresso (fetch não mostra o progresso de envio, por isso XMLHttpRequest). */
-function sbUploadArquivo(path, blob, onProgress, fonte){
+function sbUploadArquivo(path, blob, onProgress, fonte, opcoes){
   return new Promise(function(resolve, reject){
     var alvo = sbAlvo(fonte, path); var key = alvo.key;
     if(!key){ reject(new Error("Servidor não configurado neste aparelho.")); return; }
@@ -5960,7 +5958,7 @@ function sbUploadArquivo(path, blob, onProgress, fonte){
     /* v119: bucket CSMM so aceita video/mp4|webm — JSON/foto/moldura vao com tipo video/mp4 p/ nao serem recusados (conteudo nao muda) */
     xhr.setRequestHeader("Content-Type", (alvo.fonte==="csmm" && !/^video\/(mp4|webm)$/.test(blob.type||"")) ? "video/mp4" : (blob.type || "video/webm"));
     xhr.setRequestHeader("x-upsert", "true");
-    xhr.timeout = Math.max(180000, Math.min(1800000, (blob.size/1048576)*60000)); /* v76: tempo proporcional ao tamanho, ate 30min */
+    xhr.timeout = (opcoes && opcoes.timeoutMs) ? opcoes.timeoutMs : Math.max(180000, Math.min(1800000, (blob.size/1048576)*60000)); /* v76; 30/12 11:40: arquivo pequeno do projeto tem prazo curto p/ tentar de novo logo */
     if(xhr.upload && onProgress){
       xhr.upload.onprogress = function(e){ if(e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
     }
@@ -5974,7 +5972,7 @@ function sbUploadArquivo(path, blob, onProgress, fonte){
       if((xhr.status === 400 || xhr.status === 403 || xhr.status === 409) && !blob._sbRetry){
         blob._sbRetry = true;
         sbApagarArquivo(path, alvo.fonte).catch(function(){}).then(function(){
-          sbUploadArquivo(path, blob, onProgress, alvo.fonte).then(resolve, reject);
+          sbUploadArquivo(path, blob, onProgress, alvo.fonte, opcoes).then(resolve, reject);
         });
         return;
       }
@@ -6059,7 +6057,10 @@ function galMetaEvento(ev){
     date: ev.date || "", createdAt: ev.createdAt || 0, atualizadoEm: ev.atualizadoEm || ev.createdAt || 0,
     tipoProjeto: mkTipoDe(ev), areaPasta: mkAreaPasta(ev), pastaServidor: mkProjetoPasta(ev.id,ev),
     frame: ev.frame || null, fx: ev.fx || null, fxScope: ev.fxScope || null,
-    music: ev.music || null, framePng: ev.framePng || null, cfg: ev.cfg || null}; /* v38+v118 */
+    music: ev.music || null, spotifyTrack: ev.spotifyTrack || ev.music || null,
+    framePng: ev.framePng || null, framePngNome: ev.framePngNome || "",
+    totemExtra: ev.totemExtra || null, totemExtraName: ev.totemExtraName || "",
+    cfg: ev.cfg || null}; /* v38+v118; 30/12 11:40: indice leva imagem/logo/tudo */
 }
 function galMetaVideo(v){
   if(!v || !v.id) return null;
@@ -6083,6 +6084,7 @@ function galMesclarRegistro(atual, novo){
   if(_vencedor140){
     var _perdedor140=_vencedor140===novo?atual:novo;
     if(!_vencedor140.framePng && _perdedor140.framePng && !(_vencedor140.cfg&&_vencedor140.cfg.framePngRemovidoEm)) _vencedor140.framePng=_perdedor140.framePng;
+    if(!_vencedor140.totemExtra && _perdedor140.totemExtra) _vencedor140.totemExtra=_perdedor140.totemExtra;
     if(_perdedor140.cfg&&_perdedor140.cfg.totemEditor&&!(_vencedor140.cfg&&_vencedor140.cfg.totemEditor)){ _vencedor140.cfg=Object.assign({},_vencedor140.cfg||{},{totemEditor:_perdedor140.cfg.totemEditor}); }
     return _vencedor140;
   }
@@ -6136,6 +6138,19 @@ function galRegistrarExclusaoCompartilhada(tipo, id){
 async function galIndiceLocal(area){
   var idx = galIndiceVazio();
   var evs = await idbAll("events"), vids = await idbAll("videos");
+  /* 30/12 11:40: projeto recem-criado pode ainda nao estar no banco
+     do aparelho (gravacao por tras). A copia pendente entra no indice,
+     senao a sincronizacao sobe sem ele e o outro celular nao ve. */
+  try{
+    var _idsBanco = {}; evs.forEach(function(e){ _idsBanco[e.id] = true; });
+    for(var _pi = 0; _pi < localStorage.length; _pi++){
+      var _pk = localStorage.key(_pi);
+      if(_pk && _pk.indexOf("mk360ProjetoPendente:") === 0){
+        var _pev = mkProjetoPendenteLer(_pk.slice("mk360ProjetoPendente:".length));
+        if(_pev && _pev.id && !_idsBanco[_pev.id]) evs.push(_pev);
+      }
+    }
+  }catch(e){}
   evs.forEach(function(ev){ if((ev.grupo || "mk") !== galGrupo()) return; if(area&&mkTipoDe(ev)!==area) return; var m = galMetaEvento(ev); if(m) idx.eventos[m.id] = m; });
   var _soAp = galSoAparelho();
   vids.forEach(function(v){ if((v.grupo || "mk") !== galGrupo()) return; if(area&&mkTipoDe(v)!==area) return; if(_soAp[v.id] || v.semNuvem) return; /* v44: so-aparelho/sem-nuvem nao volta pro indice */ var m = galMetaVideo(v); if(m) idx.videos[m.id] = m; });
@@ -6254,7 +6269,8 @@ async function galAplicarIndice(idx){
         date: m.date, createdAt: m.createdAt || Date.now(), atualizadoEm: m.atualizadoEm || 0,
         tipoProjeto: mkTipoDe(m), areaPasta: mkAreaPasta(m),
         frame: m.frame, fx: m.fx, fxScope: m.fxScope, music: m.music || null, cfg: m.cfg || null,
-        framePng: m.framePng || null, remoto: true});
+        framePng: m.framePng || null, framePngNome: m.framePngNome || "",
+        totemExtra: m.totemExtra || null, totemExtraName: m.totemExtraName || "", remoto: true});
       mudou = true;
     } else if(m.name && ((m.atualizadoEm || 0) > (local.atualizadoEm || local.createdAt || 0) || (m.cfg && m.cfg.totemEditor && !(local.cfg && local.cfg.totemEditor)) || (m.framePng && !local.framePng && !(local.cfg&&local.cfg.framePngRemovidoEm)))){ /* v135+v140 moldura do servidor entra mesmo com copia local vazia mais nova */
       var _atualEv = await idbGet("events", m.id); /* v62: edicao local durante o sync nao e sobrescrita */
@@ -6267,6 +6283,9 @@ async function galAplicarIndice(idx){
       if(m.music !== undefined) local.music = m.music;
       if(m.cfg !== undefined && m.cfg) local.cfg = m.cfg; /* v38: config do projeto vem junto */
       if(m.framePng !== undefined){ local.framePng = m.framePng; if(!m.framePng) local.framePngData = ""; }
+      if(m.framePngNome) local.framePngNome = m.framePngNome;
+      if(m.totemExtra !== undefined) local.totemExtra = m.totemExtra;
+      if(m.totemExtraName) local.totemExtraName = m.totemExtraName;
       local.atualizadoEm = m.atualizadoEm;
       await idbPut("events", local); mudou = true;
     }
@@ -6331,6 +6350,21 @@ async function galBaixarMolduras(idx){
   var ids = Object.keys(idx.eventos || {});
   for(var i = 0; i < ids.length; i++){
     var m = idx.eventos[ids[i]];
+    /* 30/12 11:40: foto extra do Totem (casal/logo) baixa igual a moldura */
+    if(m.totemExtra && m.totemExtra.url){
+      try{
+        var _locEx = await idbGet("events", m.id);
+        if(_locEx && !(_locEx.totemExtraImgData && (_locEx.totemExtraBaixadoEm || 0) >= (m.totemExtra.atualizadoEm || 0))){
+          var _rEx = await fetchTimeout(m.totemExtra.url + "?t=" + Date.now(), {}, 20000);
+          if(_rEx.ok){
+            var _bEx = await _rEx.blob();
+            var _dEx = await new Promise(function(res){ var rd = new FileReader(); rd.onload = function(){ res(rd.result); }; rd.onerror = function(){ res(""); }; rd.readAsDataURL(_bEx); });
+            if(_dEx){ _locEx.totemExtraImgData = _dEx; _locEx.totemExtraName = m.totemExtra.nome || _locEx.totemExtraName || "imagem-casal.jpg"; _locEx.totemExtra = m.totemExtra; _locEx.totemExtraBaixadoEm = m.totemExtra.atualizadoEm || Date.now(); await idbPut("events", _locEx);
+              try{ localStorage.setItem("mk360TotemExtraImg:" + _locEx.id, _dEx); localStorage.setItem("mk360TotemExtraName:" + _locEx.id, _locEx.totemExtraName); }catch(e){} }
+          }
+        }
+      }catch(e){}
+    }
     if(!m.framePng || !m.framePng.url) continue;
     var local = await idbGet("events", m.id);
     if(!local) continue;
@@ -6360,6 +6394,187 @@ function agendarSyncGaleria(){
      so pra juntar mexidas seguidas. Ocupado (gravando/previa) pausa. */
   galSyncTimer = setTimeout(function(){ sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){}); }, 700);
 }
+
+/* ===== 30/12 11:40 (pedido do dono): projeto criado JA SOBE direto
+   pro servidor, outro celular abre e ve pronto com imagem/logo/tudo.
+   Causa de nao subir: a subida dependia da sincronizacao completa
+   (molduras de todos + baixar indice + descoberta + subir todos os
+   projetos + baixar molduras, e SO NO FIM o indice que o outro
+   celular le), lendo o banco do aparelho — onde o projeto novo
+   ainda nao estava (gravacao por tras). Qualquer falha no caminho
+   abortava antes do indice, em silencio, e cada upload pequeno
+   tinha prazo minimo de 3 minutos.
+   Agora, ao criar/editar: sobe DIRETO e em paralelo moldura/foto,
+   projeto.json, galeria.json e o fragmento do indice, com prazo
+   curto, aviso VISIVEL na tela e fila guardada no aparelho que
+   tenta de novo sozinha (5s/15s/45s/2min, ao voltar a internet e
+   ao abrir o aplicativo). Criar continua sem esperar nada. */
+var MK_SUBIR_FILA_KEY = "mk360SubirProjetoFila";
+var _mkSubindoProjeto = {}, _mkSubirDeNovo = {};
+function mkSubirStatus(txt, erro){
+  try{ if(typeof galSyncStatus === "function") galSyncStatus(txt, erro); }catch(e){}
+  try{
+    var el = document.getElementById("mkSubirProjetoStatus");
+    if(!el){
+      el = document.createElement("div");
+      el.id = "mkSubirProjetoStatus";
+      el.setAttribute("role", "status");
+      el.style.cssText = "position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9996;max-width:560px;margin:0 auto;padding:12px 16px;border-radius:14px;border:2px solid #d4af37;background:rgba(10,10,10,.94);color:#fff;font-weight:800;font-size:15px;text-align:center;box-shadow:0 8px 26px rgba(0,0,0,.55);pointer-events:none";
+      document.body.appendChild(el);
+    }
+    el.textContent = txt;
+    el.style.borderColor = erro ? "#ff7b72" : "#d4af37";
+    el.style.display = "block";
+    window._mkSubirStatusTxt = txt; window._mkSubirStatusErro = !!erro;
+    if(window._mkSubirStatusTimer) clearTimeout(window._mkSubirStatusTimer);
+    if(!erro && txt.indexOf("✅") === 0){
+      window._mkSubirStatusTimer = setTimeout(function(){ el.style.display = "none"; }, 7000);
+    }
+  }catch(e){}
+}
+/* tela do cliente (captura/previa) nao mostra o aviso do operador */
+setInterval(function(){
+  try{
+    var el = document.getElementById("mkSubirProjetoStatus");
+    if(!el || !window._mkSubirStatusTxt) return;
+    var cap = document.getElementById("screen-capture"), pv = document.getElementById("screen-preview");
+    var cliente = (cap && cap.classList.contains("on")) || (pv && pv.classList.contains("on"));
+    if(cliente) el.style.display = "none";
+    else if(el.style.display === "none" && window._mkSubirStatusTxt.indexOf("✅") !== 0) el.style.display = "block";
+  }catch(e){}
+}, 1000);
+function mkSubirFilaLer(){
+  try{ var o = JSON.parse(localStorage.getItem(MK_SUBIR_FILA_KEY) || "{}"); return (o && typeof o === "object") ? o : {}; }
+  catch(e){ return {}; }
+}
+function mkSubirFilaGravar(fila){
+  try{ localStorage.setItem(MK_SUBIR_FILA_KEY, JSON.stringify(fila)); }catch(e){}
+}
+function mkSubirFilaPor(ev, novo){
+  var fila = mkSubirFilaLer();
+  fila[ev.id] = {novo: !!(novo || (fila[ev.id] && fila[ev.id].novo)), tentativas: (fila[ev.id] && fila[ev.id].tentativas) || 0, em: Date.now()};
+  mkSubirFilaGravar(fila);
+}
+function mkSubirFilaTirar(id){
+  var fila = mkSubirFilaLer(); delete fila[id]; mkSubirFilaGravar(fila);
+}
+function mkExtraPath(evId, tipo){ return "_compartilhado/" + galGrupo() + "/" + mkAreaPasta(tipo) + "/extras/" + evId + ".jpg"; }
+function mkCompletarImagensProjeto(ev, novo){
+  /* imagem/logo pode viver so no localStorage (criacao Totem) */
+  try{
+    if(!ev.framePngData){
+      ev.framePngData = localStorage.getItem("mk360TotemFrame:" + ev.id) ||
+        (novo ? (localStorage.getItem("mk360TotemFrame:__novo_totem__") || "") : "") || ev.framePngData || "";
+      if(ev.framePngData && !ev.framePngNome) ev.framePngNome = localStorage.getItem("mk360TotemFrameName:" + ev.id) || "moldura-totem.png";
+    }
+    if(!ev.totemExtraImgData){
+      ev.totemExtraImgData = localStorage.getItem("mk360TotemExtraImg:" + ev.id) ||
+        (novo ? (localStorage.getItem("mk360TotemExtraImg:__novo_totem__") || "") : "") || "";
+      if(ev.totemExtraImgData && !ev.totemExtraName) ev.totemExtraName = localStorage.getItem("mk360TotemExtraName:" + ev.id) || "imagem-casal.jpg";
+    }
+  }catch(e){}
+  return ev;
+}
+async function mkSubirImagemProjeto(ev, campoData, campoMeta, caminho, nomePadrao){
+  var data = ev[campoData];
+  if(!data) return true;
+  var meta = ev[campoMeta];
+  if(meta && meta.path === caminho && (meta.atualizadoEm || 0) >= (ev.atualizadoEm || 0)) return true;
+  var blob = await (await fetch(data)).blob();
+  await sbUploadArquivo(caminho, blob, null, "csmm", {timeoutMs: 60000});
+  ev[campoMeta] = {nome: ev[campoMeta === "framePng" ? "framePngNome" : "totemExtraName"] || nomePadrao,
+    path: caminho, url: sbPublicUrl(caminho), atualizadoEm: ev.atualizadoEm || Date.now()};
+  return true;
+}
+async function mkSubirIndiceProjeto(ev){
+  /* fragmento do indice deste aparelho: e ele que o outro celular
+     le a cada 4s. Mescla com o que ja esta la, nao apaga ninguem. */
+  var area = mkTipoDe(ev), path = galIndicePath(area);
+  var frag = await galBaixarUmIndice(path); /* falha de rede = tenta de novo, nao sobrescreve no escuro */
+  if(!frag || typeof frag !== "object") frag = galIndiceVazio();
+  frag.eventos = frag.eventos || {}; frag.videos = frag.videos || {}; frag.excluidos = frag.excluidos || {};
+  var meta = galMetaEvento(ev);
+  meta.spotifyTrack = ev.spotifyTrack || ev.music || null;
+  frag.eventos[ev.id] = galMesclarRegistro(frag.eventos[ev.id], meta);
+  frag.grupo = galGrupo(); frag.tipoProjeto = area; frag.aparelho = galAparelhoId(); frag.atualizadoEm = Date.now();
+  await sbUploadArquivo(path, new Blob([JSON.stringify(frag)], {type: "application/json"}), null, "csmm", {timeoutMs: 30000});
+  return true;
+}
+async function mkSubirGaleriaProjeto(ev){
+  var data = {evento: ev.id, tipoProjeto: mkTipoDe(ev), area: mkAreaPasta(ev), pasta: mkProjetoPasta(ev.id, ev),
+    nome: ev.name || "", cliente: ev.client || "", data: ev.date || "", cfg: ev.cfg || null,
+    frame: ev.frame || null, fx: ev.fx || null, atualizadoEm: ev.atualizadoEm || 0,
+    geradoEm: new Date().toISOString(), diasValidade: SB360_DIAS, videos: []};
+  await sbUploadArquivo(mkProjetoPasta(ev.id, ev) + "/galeria.json",
+    new Blob([JSON.stringify(data)], {type: "application/json"}), null, null, {timeoutMs: 30000});
+  ev.pastaPendente = false;
+  return true;
+}
+function mkSubirProjetoAgora(ev, opcoes){
+  opcoes = opcoes || {};
+  if(!ev || !ev.id) return Promise.resolve(false);
+  mkSubirFilaPor(ev, opcoes.novo);
+  if(_mkSubindoProjeto[ev.id]){ _mkSubirDeNovo[ev.id] = {ev: ev, opcoes: opcoes}; return _mkSubindoProjeto[ev.id]; }
+  var p = (async function(){
+    mkCompletarImagensProjeto(ev, opcoes.novo);
+    mkSubirStatus("⬆️ Subindo o projeto “" + (ev.name || "") + "” pro servidor — outro celular já vai ver…");
+    var falhas = [];
+    function vigiar(nome, prom){ return Promise.resolve(prom).catch(function(e){ falhas.push(nome + ": " + ((e && e.message) || e)); }); }
+    /* 1) imagem/logo primeiro (projeto e indice ja apontam pra ela) */
+    await Promise.all([
+      vigiar("moldura", mkSubirImagemProjeto(ev, "framePngData", "framePng", galMolduraPath(ev.id, mkTipoDe(ev)), "moldura.png")),
+      vigiar("foto", mkSubirImagemProjeto(ev, "totemExtraImgData", "totemExtra", mkExtraPath(ev.id, mkTipoDe(ev)), "imagem-casal.jpg"))
+    ]);
+    /* copia pendente (se ainda existir) ganha os metadados da imagem */
+    try{ if(mkProjetoPendenteLer(ev.id)) mkProjetoPendenteSalvar(ev); }catch(e){}
+    /* 2) projeto + galeria + indice em paralelo, prazo curto */
+    var pernas = [
+      vigiar("projeto", (typeof v135SalvarProjetoServidor === "function")
+        ? v135SalvarProjetoServidor(ev, {timeoutMs: 30000}) : Promise.reject(new Error("sem salvador de projeto"))),
+      vigiar("indice", mkSubirIndiceProjeto(ev))
+    ];
+    if(opcoes.novo || ev.pastaPendente) pernas.push(vigiar("galeria", mkSubirGaleriaProjeto(ev)));
+    await Promise.all(pernas);
+    if(!falhas.length){
+      mkSubirFilaTirar(ev.id);
+      window.__mkProjetoNoServidor = ev.id;
+      mkSubirStatus("✅ Projeto “" + (ev.name || "") + "” no servidor — outro celular já vê pronto, com imagem e tudo.");
+      return true;
+    }
+    var fila = mkSubirFilaLer();
+    var tent = ((fila[ev.id] && fila[ev.id].tentativas) || 0) + 1;
+    if(fila[ev.id]){ fila[ev.id].tentativas = tent; mkSubirFilaGravar(fila); }
+    var espera = [5000, 15000, 45000, 120000][Math.min(tent - 1, 3)];
+    mkSubirStatus("⚠️ Projeto ainda não subiu (" + falhas.join(" · ") + "). Tentando de novo sozinho…", true);
+    setTimeout(function(){ mkSubirProjetoAgora(ev, opcoes); }, espera);
+    return false;
+  })();
+  _mkSubindoProjeto[ev.id] = p;
+  p.then(function(){
+    delete _mkSubindoProjeto[ev.id];
+    var deNovo = _mkSubirDeNovo[ev.id];
+    if(deNovo){ delete _mkSubirDeNovo[ev.id]; mkSubirProjetoAgora(deNovo.ev, deNovo.opcoes); }
+  });
+  return p;
+}
+window.mkSubirProjetoAgora = mkSubirProjetoAgora;
+/* fila guardada: abrir o aplicativo / internet voltar = tenta de novo */
+async function mkSubirFilaRetomar(){
+  var fila = mkSubirFilaLer(), ids = Object.keys(fila);
+  for(var i = 0; i < ids.length; i++){
+    var id = ids[i], ev = null;
+    try{
+      ev = await Promise.race([idbGet("events", id),
+        new Promise(function(res){ setTimeout(function(){ res(null); }, 1500); })]);
+    }catch(e){}
+    if(!ev) ev = mkProjetoPendenteLer(id);
+    if(ev && ev.id) mkSubirProjetoAgora(ev, {novo: !!(fila[id] && fila[id].novo)});
+    else mkSubirFilaTirar(id); /* projeto nao existe mais neste aparelho */
+  }
+}
+setTimeout(function(){ mkSubirFilaRetomar().catch(function(){}); }, 2500);
+try{ window.addEventListener("online", function(){ mkSubirFilaRetomar().catch(function(){}); }); }catch(e){}
+
 var _galAssinaturaRemota = null, _galPollRodando = false;
 function galAssinaturaIndice(idx){
   try{ return JSON.stringify({e:(idx&&idx.eventos)||{},v:(idx&&idx.videos)||{},x:(idx&&idx.excluidos)||{}}); }
@@ -13439,6 +13654,7 @@ function v118AgendarSalvarTotemProjeto(){
       v118LimparCfgDoOutro(ev);
       ev.atualizadoEm = Date.now(); ev.grupo = galGrupo();
       await idbPut("events", ev);
+      if(typeof mkSubirProjetoAgora === "function") mkSubirProjetoAgora(ev, {}); /* 30/12 11:40 */
       if(typeof agendarSyncGaleria === "function") agendarSyncGaleria();
     }catch(e){}
   }, 400);
@@ -15279,12 +15495,12 @@ setInterval(function(){
    projeto, area 360/Totem separada). Cache limpo/outro aparelho:
    sincroniza, baixa projeto.json/indice e volta igual, inclusive
    enquadramento do Totem. Sem criar projeto aleatorio. */
-async function v135SalvarProjetoServidor(ev){
+async function v135SalvarProjetoServidor(ev, opcoes){
   if(!ev||!ev.id) return false;
   var meta=(typeof galMetaEvento==="function")?galMetaEvento(ev):null; if(!meta) return false;
   meta.spotifyTrack=ev.spotifyTrack||ev.music||null; meta.framePngNome=ev.framePngNome||"";
   var blob=new Blob([JSON.stringify(meta)],{type:"application/json"});
-  await sbUploadArquivo(mkProjetoPasta(ev.id,ev)+"/projeto.json",blob,null,"csmm");
+  await sbUploadArquivo(mkProjetoPasta(ev.id,ev)+"/projeto.json",blob,null,"csmm",opcoes);
   return true;
 }
 var _v135Subindo=false;
