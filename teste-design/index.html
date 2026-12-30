@@ -17198,5 +17198,277 @@ setTimeout(auto,8000);setInterval(auto,600000);
 })();
 
 </script>
+<!-- ===== Totem cliente redesenhado (pedido do dono 30/12 00:54) =====
+     1) Inicio limpo: so o botao INICIAR (sem lateral, sem menu, sem selo).
+     2) Iniciar -> "Quem vai tirar a foto?" em tela cheia, grade bonita.
+     3) Escolheu -> voz fala o perfil e pede pra tocar em Iniciar;
+        tocou -> contagem e fotos na quantidade configurada (motor atual).
+     4) Final: foto + Imprimir / QR Code / WhatsApp / AirDrop + Iniciar
+        novamente; sem toque, volta sozinho pro inicio (barra de tempo;
+        tocar numa opcao pausa o retorno pra dar tempo de escanear).
+     Operador: botao discreto no inicio sai pro modo operador de sempre.
+     Nao mexe em motor, engrenagem/Servidores, fonte QR nem separacao
+     Totem x 360. Oficial v152 intocado (isto vive so na copia teste). -->
+<style id="mk-totem-cliente2-css">
+#mk2Totem{display:none!important}
+body.mkTotem2-sessao #mk122Tipos,body.mkTotem2-sessao #mk142Circulo,
+body.mkTotem2-sessao #mk142Painel,body.mkTotem2-sessao #mkTesteSelo,
+body.mkTotem2-sessao #mk137Sair,body.mkTotem2-sessao #mk125CabinePanel,
+body.mkTotem2-sessao #cabineExit,body.mkTotem2-sessao #cabineExit2{
+  display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+#mkTotem2{position:fixed;inset:0;z-index:100000;display:none;overflow:hidden;
+  background:radial-gradient(120% 90% at 50% 18%,rgba(240,180,41,.28),rgba(20,14,0,.72) 55%,#050505 100%),#050505;
+  color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;text-align:center}
+#mkTotem2.on{display:block}
+#mkTotem2 .tela{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:26px;padding:28px 22px calc(28px + env(safe-area-inset-bottom));box-sizing:border-box}
+#mkTotem2 .tela.on{display:flex}
+#mkTotem2 .btn-iniciar{background:linear-gradient(135deg,#ffe27a,#f0b429 55%,#b97e06);border:none;border-radius:999px;
+  padding:30px 84px;font:900 clamp(30px,7vw,46px) system-ui;color:#171200;cursor:pointer;
+  box-shadow:0 18px 54px rgba(240,180,41,.55),inset 0 2px 0 rgba(255,255,255,.65);animation:mkTotem2Pulso 1.6s ease infinite}
+#mkTotem2 .btn-iniciar:active{transform:scale(.97)}
+@keyframes mkTotem2Pulso{0%,100%{transform:scale(1)}50%{transform:scale(1.045)}}
+#mkTotem2Operador{position:absolute;bottom:calc(12px + env(safe-area-inset-bottom));right:14px;background:transparent;
+  color:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.25);border-radius:999px;padding:8px 14px;font:700 12px system-ui;cursor:pointer}
+#mkTotem2 h2{margin:0;font-size:clamp(30px,6.5vw,52px);font-weight:900;text-shadow:0 4px 26px #000}
+#mkTotem2 .grade{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;width:min(96vw,860px);flex:1;max-height:78dvh}
+#mkTotem2 .grade button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;
+  background:rgba(255,255,255,.06);border:2px solid rgba(212,175,55,.75);border-radius:24px;color:#fff;cursor:pointer;
+  font:900 clamp(17px,3.6vw,26px) system-ui;padding:14px 6px;backdrop-filter:blur(8px);box-shadow:0 10px 30px rgba(0,0,0,.45)}
+#mkTotem2 .grade button:active,#mkTotem2 .grade button.sel{background:linear-gradient(135deg,#ffe27a,#f0b429);color:#171200;transform:scale(.97)}
+#mkTotem2 .grade .emo{font-size:clamp(34px,7vw,58px);line-height:1}
+#mkTotem2 .perfil-emo{font-size:clamp(72px,16vw,130px);line-height:1;filter:drop-shadow(0 14px 34px rgba(0,0,0,.6))}
+#mkTotem2 .perfil-nome{font-size:clamp(34px,7vw,56px);font-weight:900;color:#ffe9a8;text-shadow:0 4px 26px #000}
+#mkTotem2 .perfil-frase{font-size:clamp(18px,4vw,26px);color:#fff;margin:0;text-shadow:0 2px 14px #000}
+#mkTotem2Trocar{background:transparent;border:none;color:rgba(255,255,255,.65);font:700 15px system-ui;cursor:pointer;text-decoration:underline}
+#mkTotem2Volta{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(76px + env(safe-area-inset-bottom));z-index:100001;
+  display:none;width:min(88vw,460px);text-align:center;color:#ffe9a8;font:800 14px system-ui;text-shadow:0 2px 10px #000}
+#mkTotem2Volta.on{display:block}
+#mkTotem2Volta .trilho{height:8px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden;margin-top:7px}
+#mkTotem2Volta .barra{height:100%;width:100%;background:linear-gradient(90deg,#ffe27a,#f0b429);border-radius:99px}
+@media (max-height:640px){#mkTotem2 .tela{gap:16px}#mkTotem2 .btn-iniciar{padding:22px 64px}}
+</style>
+<script id="mk-totem-cliente2-js">
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+var TEMPO_VOLTA_MS=20000; /* sem toque no final, volta pro inicio */
+var sessao=false, perfil="geral", timerVolta=null, timerBarra=null, finalVisto=false;
+var PERFIS={
+  geral:{emo:"👥",nome:"Geral",fala:"Beleza! Toque em Iniciar para começar a tirar as fotos."},
+  homem:{emo:"🙋‍♂️",nome:"Homem",fala:"Homem! Toque em Iniciar para começar a tirar as fotos."},
+  mulher:{emo:"🙋‍♀️",nome:"Mulher",fala:"Mulher! Toque em Iniciar para começar a tirar as fotos."},
+  casal:{emo:"💑",nome:"Casal",fala:"Casal! Toque em Iniciar para começar a tirar as fotos."},
+  familia:{emo:"👨‍👩‍👧",nome:"Família",fala:"Família! Toque em Iniciar para começar a tirar as fotos."},
+  amigas:{emo:"💅",nome:"Amigas",fala:"Amigas! Toque em Iniciar para começar a tirar as fotos."},
+  amigos:{emo:"🤝",nome:"Amigos",fala:"Amigos! Toque em Iniciar para começar a tirar as fotos."},
+  colegas:{emo:"🎉",nome:"Colegas",fala:"Colegas! Toque em Iniciar para começar a tirar as fotos."},
+  lgbt:{emo:"🏳️‍🌈",nome:"LGBT+",fala:"LGBT mais! Toque em Iniciar para começar a tirar as fotos."}
+};
+function falar(txt){
+  try{
+    if(window.mk126InterromperVoz)mk126InterromperVoz();
+    if(window.speechSynthesis){
+      speechSynthesis.cancel();
+      var u=new SpeechSynthesisUtterance(txt);u.lang="pt-BR";u.rate=.95;
+      speechSynthesis.speak(u);
+    }
+  }catch(e){}
+}
+function montar(){
+  if($("mkTotem2"))return;
+  var d=document.createElement("div");d.id="mkTotem2";
+  d.innerHTML=
+  '<div class="tela on" id="mkTotem2Inicio">'+
+    '<button type="button" class="btn-iniciar" id="mkTotem2BtnInicio">▶ Iniciar</button>'+
+  '</div>'+
+  '<div class="tela" id="mkTotem2Escolha">'+
+    '<h2>Quem vai tirar a foto?</h2>'+
+    '<div class="grade">'+Object.keys(PERFIS).map(function(k){
+      return '<button type="button" data-mktotem2="'+k+'"><span class="emo">'+PERFIS[k].emo+'</span><span>'+PERFIS[k].nome+'</span></button>';
+    }).join("")+'</div>'+
+  '</div>'+
+  '<div class="tela" id="mkTotem2Pronto">'+
+    '<div class="perfil-emo" id="mkTotem2Emo">👥</div>'+
+    '<div class="perfil-nome" id="mkTotem2Nome">Geral</div>'+
+    '<p class="perfil-frase">Toque em Iniciar para começar</p>'+
+    '<button type="button" class="btn-iniciar" id="mkTotem2BtnComecar">▶ Iniciar</button>'+
+    '<button type="button" id="mkTotem2Trocar">← trocar a escolha</button>'+
+  '</div>'+
+  '<button type="button" id="mkTotem2Operador">Operador</button>';
+  document.body.appendChild(d);
+  var v=document.createElement("div");v.id="mkTotem2Volta";
+  v.innerHTML='<span id="mkTotem2VoltaTxt"></span><div class="trilho"><div class="barra" id="mkTotem2Barra"></div></div>';
+  document.body.appendChild(v);
+
+  $("mkTotem2BtnInicio").onclick=function(){ mostrarTela("mkTotem2Escolha"); };
+  d.querySelectorAll("[data-mktotem2]").forEach(function(b){
+    b.onclick=function(){
+      perfil=b.getAttribute("data-mktotem2");
+      try{localStorage.setItem("mk122TipoGrupo",perfil);}catch(e){}
+      d.querySelectorAll("[data-mktotem2]").forEach(function(x){x.classList.toggle("sel",x===b);});
+      $("mkTotem2Emo").textContent=PERFIS[perfil].emo;
+      $("mkTotem2Nome").textContent=PERFIS[perfil].nome;
+      mostrarTela("mkTotem2Pronto");
+      falar(PERFIS[perfil].fala);
+      window.__mkTotem2Escolha=perfil;
+    };
+  });
+  $("mkTotem2Trocar").onclick=function(){ mostrarTela("mkTotem2Escolha"); };
+  $("mkTotem2BtnComecar").onclick=function(){
+    d.classList.remove("on");
+    document.body.classList.add("mk138-limpo","mk2-oculto");
+    finalVisto=false;
+    var bp=$("btnPhoto");
+    if(bp&&!bp.disabled){ bp.click(); }
+    else if(bp){ /* camera ainda abrindo: tenta ate liberar */
+      var tent=0,iv=setInterval(function(){
+        tent++;
+        if(!bp.disabled||tent>25){clearInterval(iv);if(!bp.disabled)bp.click();}
+      },400);
+    }
+  };
+  $("mkTotem2Operador").onclick=function(){
+    sessao=false;pararVolta();
+    d.classList.remove("on");
+    document.body.classList.remove("mkTotem2-sessao");
+    try{sessionStorage.setItem("mk2TotemOperador","1");}catch(e){}
+  };
+}
+function mostrarTela(id){
+  ["mkTotem2Inicio","mkTotem2Escolha","mkTotem2Pronto"].forEach(function(t){
+    var el=$(t);if(el)el.classList.toggle("on",t===id);
+  });
+  var op=$("mkTotem2Operador");if(op)op.style.display=(id==="mkTotem2Inicio")?"":"none";
+}
+function mostrarInicio(){
+  montar();pararVolta();finalVisto=false;sessao=true;
+  document.body.classList.add("mkTotem2-sessao");
+  mostrarTela("mkTotem2Inicio");
+  $("mkTotem2").classList.add("on");
+  window.__mkTotem2Tela="inicio";
+}
+window.__mkTotem2={mostrarInicio:mostrarInicio};
+
+/* entra no Totem -> cliente ve so Iniciar (operador sai pelo Operador) */
+var eraTotem=false;
+setInterval(function(){
+  try{
+    var cap=$("screen-capture");
+    var noTotem=!!(cap&&cap.classList.contains("on")&&document.body.classList.contains("totem"));
+    if(noTotem&&!eraTotem&&sessionStorage.getItem("mk2TotemOperador")!=="1"&&!sessao)mostrarInicio();
+    if(!noTotem&&sessao&&!finalAtivo()){
+      /* so encerra se voltou pra telas do operador (lista/galeria/config);
+         montar arte e previa fazem parte da sessao do cliente */
+      var atual=document.querySelector(".screen.on");
+      var telaOp=atual&&/screen-(events|welcome|gallery|settings)/.test(atual.id);
+      var ov=$("mkTotem2");
+      if(telaOp&&(!ov||!ov.classList.contains("on"))){sessao=false;document.body.classList.remove("mkTotem2-sessao");pararVolta();}
+    }
+    eraTotem=noTotem;
+  }catch(e){}
+},800);
+/* menu do operador: Totem do cliente abre ESTE fluxo */
+document.addEventListener("click",function(e){
+  var t=e.target&&e.target.closest?e.target.closest("#mk2MenuTotem"):null;
+  if(!t)return;
+  e.preventDefault();e.stopPropagation();
+  var p=$("mk142Painel");if(p)p.classList.remove("on");
+  try{sessionStorage.removeItem("mk2TotemOperador");}catch(err){}
+  try{if(typeof setCaptureMode==="function")setCaptureMode("totem");}catch(err){}
+  try{if(typeof showScreen==="function")showScreen("screen-capture");}catch(err){}
+  mostrarInicio();
+},true);
+
+/* ---------- final: foto + opcoes (inclui AirDrop) + volta sozinho ---------- */
+function finalAtivo(){
+  var sp=$("screen-preview"),cab=$("cabine");
+  return !!((sp&&sp.classList.contains("mk129-final")&&sp.classList.contains("on"))||
+            (cab&&cab.classList.contains("mk129-final")&&cab.classList.contains("on")));
+}
+function garantirAirDrop(){
+  [["mk129LateralPreview","preview"],["mk129LateralCabine","cabine"]].forEach(function(par){
+    var lat=$(par[0]);if(!lat||lat.querySelector("[data-mktotem2-air]"))return;
+    var b=document.createElement("button");b.type="button";
+    b.setAttribute("data-mktotem2-air",par[1]);
+    b.innerHTML='<span class="i">📤</span><span>AirDrop</span>';
+    b.onclick=function(){ compartilhar(par[1]); };
+    var wa=lat.querySelector('[data-mk129="wa"]');
+    if(wa)lat.insertBefore(b,wa);else lat.appendChild(b);
+  });
+  var again=$("mk136Again");
+  if(again&&sessao)again.textContent="▶ Iniciar novamente";
+}
+async function compartilhar(origem){
+  try{
+    if(origem==="preview"){
+      var b=$("btnSharePrev");
+      if(b&&!b.disabled){b.click();return;}
+      var b2=$("btnShare");if(b2&&!b2.disabled){b2.click();return;}
+    }
+    var src="";
+    if(origem==="cabine"){var st=$("cabineStrip");if(st)src=st.src;}
+    if(!src){var pv=$("photoPreview");if(pv)src=pv.src;}
+    if(!src)return;
+    var blob=await (await fetch(src)).blob();
+    var arq=new File([blob],"foto-totem-mk-audiovisual.jpg",{type:blob.type||"image/jpeg"});
+    if(navigator.canShare&&navigator.canShare({files:[arq]})){
+      await navigator.share({files:[arq],title:"Foto MK Audiovisual"});
+    }else{
+      var a=document.createElement("a");a.href=URL.createObjectURL(blob);
+      a.download="foto-totem-mk-audiovisual.jpg";document.body.appendChild(a);a.click();a.remove();
+    }
+  }catch(e){/* cancelou o compartilhar: fica na foto */}
+}
+function pararVolta(){
+  clearTimeout(timerVolta);clearInterval(timerBarra);
+  timerVolta=null;timerBarra=null;
+  var v=$("mkTotem2Volta");if(v)v.classList.remove("on");
+}
+function voltarAoInicio(){
+  pararVolta();
+  var painel=$("mk129Painel");if(painel)painel.classList.remove("on");
+  try{
+    if(window.__mk136&&__mk136.tirarNovamente)__mk136.tirarNovamente();
+    else if(typeof showScreen==="function")showScreen("screen-capture");
+  }catch(e){}
+  try{sessionStorage.removeItem("mk2TotemOperador");}catch(e){}
+  setTimeout(mostrarInicio,350);
+}
+function agendarVolta(){
+  pararVolta();
+  var v=$("mkTotem2Volta"),txt=$("mkTotem2VoltaTxt"),barra=$("mkTotem2Barra");
+  if(!v)return;
+  var resta=Math.round(TEMPO_VOLTA_MS/1000);
+  var pintar=function(){
+    if(txt)txt.textContent="Voltando ao início em "+resta+"s — toque numa opção pra ficar";
+    if(barra)barra.style.width=Math.max(0,(resta*1000/TEMPO_VOLTA_MS)*100)+"%";
+  };
+  v.classList.add("on");pintar();
+  timerBarra=setInterval(function(){resta--;if(resta>=0)pintar();},1000);
+  timerVolta=setTimeout(voltarAoInicio,TEMPO_VOLTA_MS);
+}
+setInterval(function(){
+  try{
+    garantirAirDrop();
+    if(!sessao)return;
+    if(finalAtivo()&&!finalVisto){finalVisto=true;agendarVolta();}
+    if(!finalAtivo()&&finalVisto){finalVisto=false;pararVolta();}
+  }catch(e){}
+},500);
+/* tocou numa opcao do final: pausa o retorno (QR/WhatsApp/Imprimir/AirDrop) */
+document.addEventListener("click",function(e){
+  if(!sessao||!finalVisto)return;
+  var t=e.target;if(!t||!t.closest)return;
+  if(t.closest("#mk136Again,#mk129Nova")){
+    e.preventDefault();e.stopPropagation();voltarAoInicio();return;
+  }
+  if(t.closest(".mk129-lateral button,#mk129Painel button,#mk129Painel input")){
+    pararVolta();
+  }
+},true);
+montar();
+})();
+</script>
+
 </body>
 </html>
