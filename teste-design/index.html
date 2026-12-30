@@ -1157,10 +1157,10 @@ window.MK360_VERSION = "v152";
 <div class="final-card" id="finalCard">
 <h3>Quase lá…</h3>
 <p id="finalCardSub">Aponte a câmera do celular para o QR Code e baixe o vídeo — ou toque em Enviar.</p>
-<p class="mut" style="margin:8px 0 0"><b>QR individual deste vídeo/foto — escolha a fonte</b> (CSMM é o padrão; se o Supabase falhar, entra a reserva: outro Supabase, depois Google Drive e por último o local no aparelho/offline):</p>
+<p class="mut" style="margin:8px 0 0"><b>QR individual deste vídeo/foto — escolha a fonte</b> (Servidor MK é o principal e recebe tudo; CSMM e Supabase MK são base de apoio/cache de partida — um caiu, o outro pega):</p>
 <div class="qr-fonte" role="group" aria-label="Fonte do QR individual">
-<button type="button" id="qrFonteCsmm">☁ QR Servidor CSMM</button>
-<button type="button" id="qrFonteServidor">☁ QR Servidor MK</button>
+<button type="button" id="qrFonteCsmm">☁ QR CSMM (apoio)</button>
+<button type="button" id="qrFonteServidor">☁ QR MK online (apoio)</button>
 <button type="button" id="qrFonteDrive" class="drive">📁 QR Google Drive</button>
 <button type="button" id="qrFonteOffline">📡 QR Offline (mesma rede)</button>
 <button type="button" id="qrFonteCasa">🖥 QR Servidor MK</button>
@@ -12909,7 +12909,7 @@ function driveSyncFonteUI(){
   if(bc) bc.classList.toggle("on", f === "csmm");
   driveFonteStatus(f === "drive"
     ? "📁 QR Google Drive escolhido — ao finalizar, sobe automático pro Drive e o QR principal baixa de lá."
-    : f === "csmm" ? "☁ QR Servidor CSMM escolhido — sobe automático e o QR principal baixa do servidor novo (5 dias)."
+    : f === "csmm" ? "☁ QR CSMM (apoio) escolhido — sobe automático e o QR principal baixa do servidor novo (5 dias)."
     : "☁ QR Servidor MK escolhido — o QR principal baixa do servidor (5 dias). Se travar, troque para CSMM ou Google Drive.");
 }
 async function driveMostrarQRPrincipal(){
@@ -18335,5 +18335,29 @@ window.__mkCravada={gravar:gravarCravada,ler:lerCravada,capturar:capturarEscolha
 })();
 </script>
 
+<script id="hibrido-sem-drive">
+/* Hibrido 30/12: Servidor MK principal; CSMM e Supabase MK = base de apoio/cache de partida; Google Drive FORA.
+   Oficial v152 intocado (Drive so sai da copia teste por enquanto). */
+(function(){
+ try{["mk360_qr_fonte","mk360_qr_fonte_360","mk360_qr_fonte_totem"].forEach(function(k){if(localStorage.getItem(k)==="drive")localStorage.setItem(k,"casa");});
+ localStorage.setItem("mk360_fonte_drive","0");}catch(e){}
+ function limpar(){
+  ["qrFonteDrive","chkFonteDrive","driveBox","driveStatus"].forEach(function(id){var e=document.getElementById(id);if(e){var p=e.closest("label")||e;p.style.display="none";}});
+  document.querySelectorAll(".drivebox,#fontesBox .drive").forEach(function(e){if(/Drive/i.test(e.textContent||"")&&e.id!=="fontesBox")e.style.display="none";});
+  document.querySelectorAll("h3,p,li,label,button").forEach(function(e){var x=(e.textContent||"").trim();
+   if(/^(📁 )?(QR Google Drive|Google Drive MK|Google Drive \(sobe)/.test(x))e.style.display="none";});
+  var st=document.getElementById("qrFonteStatus");
+  if(st&&/Drive/i.test(st.textContent))st.textContent="Servidor MK é o principal. CSMM e Supabase MK são base de apoio para continuar se ele parar.";
+ }
+ // bloqueia qualquer envio ao Drive vindo de codigo antigo
+ function travar(){ if(window.MK360Drive){ var d=window.MK360Drive;
+   d.qrFonte=function(){try{return localStorage.getItem("mk360_qr_fonte")==="drive"?"casa":(localStorage.getItem("mk360_qr_fonte")||"casa");}catch(e){return "casa";}};
+   d.enviar=d.enviarVideo=d.autoEnviar=function(){return Promise.reject(new Error("Google Drive fora do sistema"));};
+ }}
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){limpar();travar();});
+ else{limpar();travar();}
+ setInterval(function(){limpar();travar();},1500);
+})();
+</script>
 </body>
 </html>
