@@ -19461,7 +19461,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-sem-arte-herdada1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-servidor-mk-principal1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -19589,6 +19589,161 @@ try{
 document.addEventListener("click",function(e){
   var t=e.target;
   if(t&&t.closest&&t.closest("#btnPhoto,#cabineShoot"))limparArteQueNaoEDesteProjeto();
+},true);
+})();
+</script>
+
+<script>
+/* ===== Servidor MK principal recebe tudo (defeito grave 30/12 12:20) =====
+   Dono entrou no Servidor MK e nao viu projeto nenhum nem a foto que
+   acabou de tirar, embora o aviso dissesse "no servidor".
+   Causa raiz: projeto/foto/video subiam SO pro CSMM (apoio); o
+   Servidor MK local so recebia copia manual ou auto (desligada), e o
+   aviso nao nomeava o destino. Correcao: tudo espelha pro Servidor MK
+   (documentos mk360-teste/projeto-<id> + midia na pasta do projeto,
+   visivel na Central) e o aviso nomeia onde foi; sem QR escaneado,
+   avisa que NAO esta no Servidor MK. Ao abrir, projetos/midias que ja
+   existiam neste aparelho sobem sozinhos pro Servidor MK.
+   Foto do casal (12:21): a guarda sem-arte-herdada apagava a foto
+   extra/casal quando o registro local ainda nao tinha a chave deste
+   projeto, e a imagem carregava async depois de compor. Agora a foto
+   deste projeto e restaurada (registro/pendente/cfg) antes de compor. */
+(function(){
+"use strict";
+function cfgCasa(){ try{return JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}");}catch(e){return{};} }
+function casaOk(){ return !!(window.MKCasa&&window.MKCasa.configurada&&window.MKCasa.configurada()); }
+function status(txt,erro){ try{ if(typeof mkSubirStatus==="function") mkSubirStatus(txt,erro); }catch(e){} }
+function leve(v){ return JSON.parse(JSON.stringify(v,function(k,val){
+  if(val&&typeof val==="object"&&(val instanceof Blob||val instanceof ArrayBuffer))return undefined;
+  if(typeof val==="string"&&val.indexOf("blob:")===0)return undefined;
+  if(typeof val==="string"&&val.indexOf("data:")===0&&val.length>400000)return "";
+  return val;})); }
+async function midiaCasa(nome,dataUrl){
+  if(!dataUrl||dataUrl.indexOf("data:")!==0)return;
+  var blob=await (await fetch(dataUrl)).blob();
+  var f=new File([blob],nome,{type:blob.type||"image/png"});
+  await window.MKCasa.api.midiaEnviar(f,true);
+}
+async function espelharProjeto(ev){
+  if(!ev||!ev.id)return false;
+  if(!casaOk())return false;
+  var dados=leve(ev); dados.projeto=ev.name||ev.id; dados.origem="teste-design";
+  dados.espelhadoEm=new Date().toISOString();
+  await window.MKCasa.api.kvPut("mk360-teste","projeto-"+ev.id,dados);
+  try{ await midiaCasa(ev.id+"__moldura.png",ev.framePngData); }catch(e){}
+  try{ await midiaCasa(ev.id+"__foto-casal.jpg",ev.totemExtraImgData); }catch(e){}
+  try{
+    var cas=(ev.cfg&&ev.cfg.casamento)||null;
+    if(cas&&cas.casalData) await midiaCasa(ev.id+"__foto-casal.jpg",cas.casalData);
+  }catch(e){}
+  return true;
+}
+window.__mkEspelharProjetoCasa=espelharProjeto;
+try{
+  if(typeof mkSubirProjetoAgora==="function"&&!window.__mkCasaPrincipalProjeto){
+    window.__mkCasaPrincipalProjeto=true;
+    var _subirAntes=mkSubirProjetoAgora;
+    mkSubirProjetoAgora=function(ev,opcoes){
+      var p=_subirAntes(ev,opcoes);
+      return Promise.resolve(p).then(async function(ok){
+        try{
+          if(await espelharProjeto(ev)){
+            status("✅ Projeto \u201C"+(ev.name||"")+"\u201D no Servidor MK (teu computador) e no CSMM apoio — aparece na Central e outro celular vê pronto.");
+          }else{
+            status("⚠️ Projeto \u201C"+(ev.name||"")+"\u201D subiu só pro CSMM apoio — NÃO está no Servidor MK. Escaneie o QR da Central em ⚙ Servidores neste aparelho.",true);
+          }
+        }catch(e){
+          status("⚠️ Projeto \u201C"+(ev.name||"")+"\u201D no CSMM apoio, mas NÃO chegou no Servidor MK ("+((e&&e.message)||e)+"). Tentando de novo ao abrir.",true);
+        }
+        return ok;
+      });
+    };
+  }
+}catch(e){}
+try{
+  if(typeof sbEnviarVideo==="function"&&!window.__mkCasaPrincipalMidia){
+    window.__mkCasaPrincipalMidia=true;
+    var _enviarAntes=sbEnviarVideo;
+    sbEnviarVideo=async function(v,btn,opts){
+      var ok=await _enviarAntes(v,btn,opts);
+      if(ok&&v&&v.blob&&v.sbFonte!=="casa"){
+        try{
+          if(casaOk()){
+            var j=await window.MKCasa.enviarVideoCliente(v,v.blob,null);
+            v.casaNome=j.nome; v.casaUrl=j.urlCompleta; v.casaBase=j.base;
+            try{ await idbPut("videos",v); }catch(e){}
+            status("✅ Foto/vídeo no Servidor MK (teu computador) e no apoio — visível na Central, na pasta do projeto.");
+          }else{
+            status("⚠️ Foto/vídeo subiu só pro apoio — NÃO está no Servidor MK. Escaneie o QR da Central em ⚙ Servidores neste aparelho.",true);
+          }
+        }catch(e){
+          status("⚠️ Foto/vídeo no apoio, mas NÃO chegou no Servidor MK ("+((e&&e.message)||e)+").",true);
+        }
+      }
+      return ok;
+    };
+  }
+}catch(e){}
+/* ao abrir: o que ja existia neste aparelho sobe pro Servidor MK */
+setTimeout(async function(){
+  try{
+    if(!casaOk()||typeof idbAll!=="function")return;
+    var evs=await idbAll("events"), n=0;
+    for(var i=0;i<evs.length;i++){ try{ if(await espelharProjeto(evs[i]))n++; }catch(e){} }
+    var vids=await idbAll("videos"), m=0;
+    for(var j=0;j<vids.length;j++){
+      var v=vids[j];
+      if(v&&v.blob&&!v.casaNome&&v.sbUploadedAt){
+        try{ var r=await window.MKCasa.enviarVideoCliente(v,v.blob,null);
+          v.casaNome=r.nome; v.casaUrl=r.urlCompleta; v.casaBase=r.base;
+          try{ await idbPut("videos",v); }catch(e){} m++;
+        }catch(e){}
+      }
+    }
+    if(n||m)status("✅ Servidor MK atualizado: "+n+" projeto(s) e "+m+" foto(s)/vídeo(s) deste aparelho já estão lá, visíveis na Central.");
+  }catch(e){}
+},4000);
+/* foto do casal deste projeto entra na arte */
+function restaurarCasal(){
+  try{
+    var cur=(typeof currentEventId!=="undefined"&&currentEventId)||null; if(!cur)return;
+    var pend=(typeof mkProjetoPendenteLer==="function")?mkProjetoPendenteLer(cur):null;
+    var casRec=null; try{casRec=JSON.parse(localStorage.getItem("mkCasamento:"+cur)||"null");}catch(e){}
+    var casalData=(casRec&&casRec.casalData)||(pend&&pend.cfg&&pend.cfg.casamento&&pend.cfg.casamento.casalData)||"";
+    if(casalData&&typeof casCasalData!=="undefined"&&!casCasalData){
+      casCasalData=casalData;
+      if(casRec&&casRec.id&&typeof casAplicarCfg==="function")casAplicarCfg(casRec,true);
+    }
+    if(casalData&&typeof casCasalImg!=="undefined"&&!casCasalImg){
+      var im=new Image(); im.src=casalData;
+      if(im.complete&&im.naturalWidth)casCasalImg=im;
+      else im.onload=function(){casCasalImg=im;};
+    }
+    var extra=(pend&&pend.totemExtraImgData)||"";
+    if(extra){
+      try{ if(!localStorage.getItem("mk360TotemExtraImg:"+cur))localStorage.setItem("mk360TotemExtraImg:"+cur,extra); }catch(e){}
+      if(typeof totemExtraImg!=="undefined"&&!totemExtraImg){
+        var im2=new Image(); im2.src=extra;
+        if(im2.complete&&im2.naturalWidth)totemExtraImg=im2;
+        else im2.onload=function(){totemExtraImg=im2;};
+      }
+    }
+  }catch(e){}
+}
+window.__mkRestaurarCasal=restaurarCasal;
+try{
+  if(typeof composeTotemArt==="function"&&!window.__mkCasalCompose){
+    window.__mkCasalCompose=true;
+    var _composeAntesCasal=composeTotemArt;
+    composeTotemArt=function(shots,layout){
+      restaurarCasal();
+      return _composeAntesCasal(shots,layout);
+    };
+  }
+}catch(e){}
+document.addEventListener("click",function(e){
+  var t=e.target;
+  if(t&&t.closest&&t.closest("#btnPhoto,#cabineShoot"))restaurarCasal();
 },true);
 })();
 </script>
