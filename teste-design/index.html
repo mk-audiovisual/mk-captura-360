@@ -2018,22 +2018,77 @@ function loadQR(){
    negada ou falhar, aparece a mensagem em português + UM botão de tentar de
    novo (btnCamRetry), que só aparece nesse caso. */
 var camOpening = false;
+var camGen=0, camUltimoQuadro=0, camUltimoTempo=-1, camVigiaTimer=null, camReaberturas=0;
+function camSaudeDecisao(o){
+  if(!o.tela || o.gravando) return "esperar";
+  if(!o.temStream || o.trackEnded || o.muted || o.pausado || o.ready<2) return "reabrir";
+  if(o.agora-o.ultimoQuadro>2500) return "reabrir";
+  return "ok";
+}
+function camOcupada(){ try{ return !!((typeof rec!=="undefined"&&rec&&rec.state==="recording")||window._contando||window._photoBusy||(typeof totemBusy!=="undefined"&&totemBusy)); }catch(e){ return false; } }
+function camMarcarQuadro(gen){
+  var v=$("cam"); if(!v||gen!==camGen) return;
+  if(v.requestVideoFrameCallback){ v.requestVideoFrameCallback(function(){ if(gen!==camGen) return; camUltimoQuadro=Date.now(); camReaberturas=0; camMarcarQuadro(gen); }); }
+}
+function camVigia(){
+  if(camVigiaTimer) return;
+  camVigiaTimer=setInterval(function(){
+    var cap=$("screen-capture"), v=$("cam");
+    if(!cap||!cap.classList.contains("on")||document.hidden) return;
+    if(v&&v.readyState>=2&&!v.paused&&v.currentTime!==camUltimoTempo){ camUltimoTempo=v.currentTime; if(!v.requestVideoFrameCallback){ camUltimoQuadro=Date.now(); camReaberturas=0; } }
+    var tr=null; try{ tr=stream&&stream.getVideoTracks?stream.getVideoTracks()[0]:null; }catch(e){}
+    var d=camSaudeDecisao({tela:true,gravando:camOcupada()||camOpening,temStream:!!(stream&&v&&v.srcObject),trackEnded:!!(!tr||tr.readyState==="ended"),muted:!!(tr&&tr.muted),pausado:!!(!v||v.paused),ready:v?v.readyState:0,agora:Date.now(),ultimoQuadro:camUltimoQuadro||Date.now()});
+    if(d==="reabrir"&&!camOpening){
+      if(camReaberturas>=3){ $("camStatus").textContent="A câmera travou. Toque para tentar de novo."; var rb=$("btnCamRetry"); if(rb) rb.style.display=""; return; }
+      camReaberturas++; $("camStatus").textContent="A câmera travou na imagem antiga. Reabrindo sozinha...";
+      openCamera(true);
+    }
+  },700);
+}
+function camComPrazo(promessa,ms,nome){
+  return Promise.race([promessa,new Promise(function(_,rej){ setTimeout(function(){ rej(new Error(nome)); },ms); })]);
+}
+async function camEsperarQuadroVivo(v,gen){
+  var inicio=Date.now(), t0=v.currentTime;
+  while(Date.now()-inicio<4000){
+    if(gen!==camGen) throw new Error("camera-trocou");
+    if(v.readyState>=2&&v.videoWidth>0&&!v.paused&&(v.currentTime!==t0||Date.now()-inicio>900&&v.currentTime>0)){ camUltimoQuadro=Date.now(); camUltimoTempo=v.currentTime; return true; }
+    await new Promise(function(r){ setTimeout(r,120); });
+  }
+  throw new Error("camera-congelada");
+}
+document.addEventListener("visibilitychange",function(){ if(!document.hidden){ var cap=$("screen-capture"); if(cap&&cap.classList.contains("on")&&!camOcupada()&&(!stream||$("cam").paused||Date.now()-camUltimoQuadro>2500)) openCamera(true); } });
+window.addEventListener("pageshow",function(){ var cap=$("screen-capture"); if(cap&&cap.classList.contains("on")&&!camOcupada()&&(!stream||$("cam").paused)) openCamera(true); });
 async function openCamera(force){
   if(camOpening) return;
-  if(!force && stream && $("cam") && $("cam").srcObject){ return; }
+  if(!force && stream && $("cam") && $("cam").srcObject){
+    var _v0=$("cam"), _tr0=null; try{ _tr0=stream.getVideoTracks()[0]; }catch(e){}
+    if(_tr0&&_tr0.readyState==="live"&&!_tr0.muted&&!_v0.paused&&_v0.readyState>=2&&Date.now()-camUltimoQuadro<2500){ camVigia(); return; }
+    force=true;
+  }
   camOpening = true;
+  var gen=++camGen; camUltimoQuadro=Date.now(); camUltimoTempo=-1;
+  $("btnRec").disabled=true; $("btnPhoto").disabled=true; $("btnFlip").disabled=true;
   var retryBtn = $("btnCamRetry"); if(retryBtn) retryBtn.style.display = "none";
   $("camStatus").textContent = "Abrindo a câmera...";
   try{
-    if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); }
+    if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream=null; }
+    var vLimpa=$("cam"); if(vLimpa){ try{ vLimpa.pause(); }catch(e){} vLimpa.srcObject=null; vLimpa.removeAttribute("src"); try{ vLimpa.load(); }catch(e){} } /* limpa o ultimo quadro: imagem antiga nunca fica na tela */
     /* Qualidade TOTAL da câmera: antes o pedido era só 1280x720 (720p em
        paisagem) e o vídeo final 720x1280 (retrato) era recortado desse
        quadro pequeno — por isso a imagem saía ruim mesmo com câmera boa.
        Agora pede Full HD (1920x1080) e 30 quadros por segundo; o navegador
        entrega o máximo que o celular suporta. O vídeo final continua
        720x1280 (formato da moldura), mas desenhado a partir da fonte Full HD. */
-    var _cid=""; try{_cid=localStorage.getItem('mk360CamId')||'';}catch(e){} var _vc=_cid?{deviceId:{exact:_cid}}:{facingMode:facing}; stream = await navigator.mediaDevices.getUserMedia({video:Object.assign(_vc,{ width:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?1280:1920}, height:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?720:1080}, frameRate:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?24:30,max:30}}), audio:true});
-    var v = $("cam"); v.srcObject = stream; await v.play();
+    var _cid=""; try{_cid=localStorage.getItem('mk360CamId')||'';}catch(e){} var _vc=_cid?{deviceId:{exact:_cid}}:{facingMode:facing}; var _pedido=navigator.mediaDevices.getUserMedia({video:Object.assign(_vc,{ width:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?1280:1920}, height:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?720:1080}, frameRate:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?24:30,max:30}}), audio:true});
+    _pedido.then(function(st){ if(gen!==camGen){ try{ st.getTracks().forEach(function(t){t.stop();}); }catch(e){} } }).catch(function(){});
+    stream = await camComPrazo(_pedido,12000,"camera-demorou");
+    if(gen!==camGen){ try{ stream.getTracks().forEach(function(t){t.stop();}); }catch(e){} return; }
+    var v = $("cam"); v.srcObject = stream;
+    await camComPrazo(v.play(),5000,"camera-play-demorou");
+    await camEsperarQuadroVivo(v,gen);
+    try{ var _tr=stream.getVideoTracks()[0]; if(_tr){ _tr.onended=function(){ if(gen===camGen&&!camOcupada()){ camUltimoQuadro=0; } }; _tr.onmute=function(){ if(gen===camGen&&!camOcupada()){ camUltimoQuadro=0; } }; } }catch(e){}
+    camMarcarQuadro(gen); camVigia();
     $("camStatus").textContent = captureMode === "totem" ? "Câmera aberta. Posicione a pessoa na frente do totem." : "Câmera aberta. Posicione o celular na plataforma 360.";
     $("btnRec").disabled = false; $("btnPhoto").disabled = false; $("btnFlip").disabled = false;
     if($("chkMotion") && $("chkMotion").checked){ motionPrev = null; motionHits = 0; motionTick(); }
@@ -2046,7 +2101,7 @@ async function openCamera(force){
     /* v32: camera salva invalida ou microfone negado nao pode travar o evento:
        limpa a camera salva e tenta de novo (1 vez) pelo facingMode. */
     var _salva=""; try{ _salva=localStorage.getItem("mk360CamId")||""; }catch(e2){}
-    if(_salva && !window._mk360CamRetry){ window._mk360CamRetry=true; try{ localStorage.removeItem("mk360CamId"); }catch(e3){} setTimeout(function(){ openCamera(true); }, 60); return; }
+    if((_salva || String(e&&e.message||"").indexOf("camera-")===0) && !window._mk360CamRetry){ window._mk360CamRetry=true; try{ localStorage.removeItem("mk360CamId"); }catch(e3){} setTimeout(function(){ openCamera(true); }, 60); return; }
     window._mk360CamRetry=false;
     $("camStatus").textContent = "A câmera não abriu. Toque para tentar de novo.";
     if(retryBtn) retryBtn.style.display = "";
@@ -2055,8 +2110,9 @@ async function openCamera(force){
   }finally{ camOpening = false; }
 }
 function stopCamera(){
+  camGen++; camUltimoQuadro=0; camUltimoTempo=-1;
   if(stream){ stream.getTracks().forEach(function(t){ t.stop(); }); stream = null; }
-  var v = $("cam"); if(v) v.srcObject = null;
+  var v = $("cam"); if(v){ try{ v.pause(); }catch(e){} v.srcObject = null; v.removeAttribute("src"); try{ v.load(); }catch(e){} }
   $("camStatus").textContent = "Câmera fechada.";
   $("btnRec").disabled = true; $("btnPhoto").disabled = true; $("btnFlip").disabled = true;
   stopFrameOverlay();
@@ -19590,7 +19646,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-nome-salvo-arte1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-camera-viva1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
