@@ -18054,5 +18054,286 @@ window.__mkTotemVolta={mostrarCliente:mostrarCliente,molduraManda:molduraManda,
   operador:function(){return operadorNestaPermanencia;}};
 })();
 </script>
+<!-- ===== MOLDURA CRAVADA + CONFERIR SERVIDOR (30/12 07:52) =====
+     Defeito: escolhia moldura pre-definida, configurava, Pronto, iniciava
+     e as fotos saiam com a moldura anterior (Biblica PNG). Causa: o Pronto
+     so fechava a tela; a escolha vivia na memoria (casAtual) e num save
+     assincrono, e ao (re)abrir o projeto a restauracao/servidor reaplicava
+     a configuracao antiga por cima — a captura lia a moldura velha.
+     Correcao: a escolha vira registro CRAVADO do projeto (local + projeto
+     no aparelho + sincronizacao), reaplicado ao abrir, antes de tirar foto
+     e na montagem final. So sai se o operador tirar de proposito
+     ("Usar sem modelo" ou modelo manual de quadrados).
+     Novo: botao "Conferir se esta tudo certo" em Servidores (engrenagem),
+     pro operador ver fonte, Servidor MK, projeto/moldura e ultimo envio.
+     Oficial v152 intocado. -->
+<style id="mk-cravada-css">
+.mkConferirBtn{display:block;width:100%;margin-top:12px;background:#123d22;color:#d8ffe2;
+border:2px solid #2e9e5b;border-radius:14px;padding:16px 14px;font:800 17px system-ui;text-align:center;cursor:pointer}
+.mkConferirRes{margin-top:10px;border:1px solid #555;border-radius:14px;padding:13px 14px;
+background:#0d0d0d;color:#eee;font:600 15px/1.55 system-ui;text-align:left;word-break:break-word}
+.mkConferirRes b{color:#ffe9a8}
+</style>
+<script id="mk-moldura-cravada-js">
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+function esc(t){return String(t==null?"":t).replace(/[&<>"']/g,function(c){
+  return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function alvoAtual(){
+  try{ if(window.__mkCasEventoAlvo) return window.__mkCasEventoAlvo; }catch(e){}
+  try{ if(typeof currentEventId!=="undefined"&&currentEventId) return currentEventId; }catch(e){}
+  try{ if(typeof editingEventId!=="undefined"&&editingEventId) return editingEventId; }catch(e){}
+  return null;
+}
+function projetoAberto(){
+  try{ return (typeof currentEventId!=="undefined"&&currentEventId)||null; }catch(e){ return null; }
+}
+function lerJSON(k){ try{ return JSON.parse(localStorage.getItem(k)||"null"); }catch(e){ return null; } }
+function lerCravada(id){ return id?lerJSON("mkMolduraCravada:"+id):null; }
+
+/* grava a escolha como registro do projeto: aparelho + projeto (sincroniza) */
+function gravarCravada(id,cfg,semProjeto){
+  if(!id||id==="__criando360__") return;
+  cfg=cfg||{}; cfg.id=cfg.id||null; cfg.projeto=id; cfg._ts=cfg._ts||Date.now();
+  try{ localStorage.setItem("mkMolduraCravada:"+id,JSON.stringify(cfg)); }catch(e){}
+  if(cfg.id){ try{ localStorage.setItem("mkCasamento:"+id,JSON.stringify(cfg)); }catch(e){} }
+  if(semProjeto) return;
+  try{
+    if(typeof idbGet==="function"&&typeof idbPut==="function"&&id!=="__novo_totem__"){
+      idbGet("events",id).then(function(ev){
+        if(!ev) return;
+        ev.cfg=ev.cfg||{};
+        ev.cfg.casamento=cfg; ev.cfg.molduraCravada=cfg;
+        ev.atualizadoEm=Math.max(Date.now(),(ev.atualizadoEm||0)+1);
+        return idbPut("events",ev);
+      }).then(function(){
+        try{ if(typeof agendarSyncGaleria==="function") agendarSyncGaleria(); }catch(e){}
+        try{ if(typeof salvarConfigProjeto==="function"&&projetoAberto()===id) salvarConfigProjeto(); }catch(e){}
+      }).catch(function(){});
+    }
+  }catch(e){}
+}
+function capturarEscolha(){
+  var alvo=alvoAtual(); if(!alvo) return;
+  var id=null;
+  try{ id=(window.__mkCas&&__mkCas.atual)?__mkCas.atual():null; }catch(e){}
+  if(!id) return;
+  var cfg=lerJSON("mkCasamento:"+alvo)||{};
+  cfg.id=id; cfg._ts=Date.now();
+  gravarCravada(alvo,cfg,false);
+}
+function tirarCravada(){
+  var alvo=alvoAtual(); if(!alvo) return;
+  gravarCravada(alvo,{id:null,campos:{},casalData:"",_ts:Date.now()},false);
+}
+
+/* reaplica a moldura cravada do projeto aberto (abrir/servidor nao desfaz) */
+function reaplicar(){
+  var cur=projetoAberto(); if(!cur) return false;
+  try{ if(window.__mkCasEventoAlvo&&window.__mkCasEventoAlvo!==cur) return false; }catch(e){}
+  var crav=lerCravada(cur);
+  if(!crav||!crav.id) return false;
+  var atual=null;
+  try{ atual=(window.__mkCas&&__mkCas.atual)?__mkCas.atual():null; }catch(e){}
+  if(atual!==crav.id&&window.__mkCas&&__mkCas.aplicarCfg){
+    __mkCas.aplicarCfg(crav,true);
+    try{ localStorage.setItem("mkCasamento:"+cur,JSON.stringify(crav)); }catch(e){}
+    return true;
+  }
+  return false;
+}
+/* outro aparelho escolheu: adota a cravada mais nova vinda do projeto */
+var _ultimaAdocao=0;
+function adotarDoProjeto(){
+  var cur=projetoAberto(); if(!cur) return;
+  if(Date.now()-_ultimaAdocao<4000) return; _ultimaAdocao=Date.now();
+  try{
+    if(typeof idbGet!=="function") return;
+    idbGet("events",cur).then(function(ev){
+      var remoto=ev&&ev.cfg&&(ev.cfg.molduraCravada||ev.cfg.casamento);
+      if(!remoto||!remoto.id) return;
+      var local=lerCravada(cur);
+      if(!local||(remoto._ts||0)>(local._ts||0)){
+        gravarCravada(cur,remoto,true); reaplicar();
+      }
+    }).catch(function(){});
+  }catch(e){}
+}
+
+/* escolher / configurar / Pronto = cravar na hora, antes de fechar a tela */
+document.addEventListener("click",function(e){
+  var t=e.target; if(!t||!t.closest) return;
+  if(t.closest("[data-mkcas]")){ setTimeout(capturarEscolha,60); return; }
+  if(t.closest("#mkMoldFecharBaixo,#mkMoldFecharTopo")){ capturarEscolha(); return; }
+  if(t.closest("#mkCasSem")){ setTimeout(tirarCravada,60); return; }
+  if(t.closest("[data-mk2m]")){ setTimeout(tirarCravada,60); return; }
+  if(t.closest("#btnPhoto,#cabineShoot")){ reaplicar(); return; }
+},true);
+var _capTimer=null;
+document.addEventListener("input",function(e){
+  var t=e.target;
+  if(t&&/^mkCas(Nome1|Nome2|Data|Titulo|Frase|Ref|Iniciais)$/.test(t.id||"")){
+    clearTimeout(_capTimer); _capTimer=setTimeout(capturarEscolha,350);
+  }
+},true);
+
+/* montagem final: a cravada manda, nunca a moldura anterior */
+try{
+  if(typeof composeTotemArt==="function"&&!window.__mkCravadaCompose){
+    window.__mkCravadaCompose=true;
+    var _composeAntes=composeTotemArt;
+    composeTotemArt=function(shots,layout){
+      reaplicar();
+      var crav=lerCravada(projetoAberto());
+      if(crav&&crav.id&&window.__mkCas&&__mkCas.arte){
+        var c=__mkCas.arte(shots); if(c) return c;
+      }
+      return _composeAntes(shots,layout);
+    };
+  }
+}catch(e){}
+
+/* ---------- conferir se esta tudo certo (operador) ---------- */
+function fonteNome(f){
+  return {csmm:"☁ Servidor CSMM (online)",servidor:"☁ Servidor MK — nuvem (online)",
+    drive:"📁 Google Drive",offline:"📡 Offline — mesma rede Wi-Fi",
+    casa:"🖥 Servidor MK — seu computador"}[f]||f||"—";
+}
+function fonteDe(area){
+  try{ return localStorage.getItem("mk360_qr_fonte_"+area)||localStorage.getItem("mk360_qr_fonte")||"csmm"; }
+  catch(e){ return "csmm"; }
+}
+function fetchTempo(url,op,ms){
+  op=op||{};
+  if(typeof AbortController!=="undefined"){
+    var ac=new AbortController(); op.signal=ac.signal;
+    setTimeout(function(){ try{ac.abort();}catch(e){} },ms||8000);
+  }
+  return fetch(url,op);
+}
+function quando(ts){
+  if(!ts) return "—";
+  var d=new Date(ts); if(isNaN(d)) return String(ts);
+  return d.toLocaleString("pt-BR");
+}
+async function conferir(resEl){
+  var linhas=[],erros=0,avisos=0;
+  function ok(t){ linhas.push("✅ "+t); }
+  function aviso(t){ avisos++; linhas.push("⚠️ "+t); }
+  function erro(t){ erros++; linhas.push("❌ "+t); }
+  resEl.style.display="block";
+  resEl.innerHTML="Conferindo… um instante.";
+  try{
+    reaplicar();
+    var cur=projetoAberto(),ev=null;
+    if(cur&&typeof idbGet==="function"){ try{ ev=await idbGet("events",cur); }catch(e){} }
+    if(ev) ok("Projeto aberto: <b>"+esc(ev.name||ev.client||cur)+"</b>");
+    else if(cur) aviso("Projeto aberto neste aparelho, mas não achei os dados dele aqui.");
+    else aviso("Nenhum projeto aberto agora. Abra o projeto do evento e confira de novo.");
+
+    var crav=lerCravada(cur),atual=null;
+    try{ atual=(window.__mkCas&&__mkCas.atual)?__mkCas.atual():null; }catch(e){}
+    if(crav&&crav.id){
+      if(atual===crav.id) ok("Moldura cravada neste projeto e ativa na captura (modelo "+esc(crav.id)+").");
+      else erro("Moldura cravada é o modelo "+esc(crav.id)+", mas a captura está com outra. Feche e abra o projeto; se repetir, escolha a moldura de novo e aperte Pronto.");
+    }else if(atual) aviso("Tem modelo de casamento ativo, mas ainda não cravado. Abra Molduras novas e aperte Pronto pra cravar.");
+    else ok("Sem moldura pré-definida neste projeto — vale a moldura PNG do projeto, se houver.");
+
+    ok("Fonte do QR do Totem: <b>"+esc(fonteNome(fonteDe("totem")))+"</b>");
+    ok("Fonte do QR da 360: <b>"+esc(fonteNome(fonteDe("360")))+"</b>");
+
+    var casa=lerJSON("mk-casa-cfg-v1")||{};
+    var base=String(casa.url||"").trim().replace(/\/+$/,"");
+    var temChave=!!String(casa.chave||"").trim();
+    if(fonteDe("totem")==="casa"||fonteDe("360")==="casa"){
+      if(!base||!temChave) erro("A fonte escolhida é o Servidor MK do computador, mas este aparelho ainda não tem endereço/chave. Escaneie o QR de acesso no botão dourado acima.");
+    }
+    if(base&&temChave){
+      var host=base; try{ host=new URL(base).host; }catch(e){}
+      ok("Endereço do Servidor MK guardado neste aparelho: <b>"+esc(host)+"</b> (chave guardada, não mostro).");
+      if(location.protocol==="https:"&&/^http:\/\//i.test(base)&&!/^http:\/\/(localhost|127\.0\.0\.1)/i.test(base)){
+        erro("O endereço guardado é http e esta página é https: o navegador bloqueia. Escaneie o QR com o endereço de fora (https).");
+      }else{
+        try{
+          var rp=await fetchTempo(base+"/api/casa/ping",{headers:{"X-MK-Chave":String(casa.chave)}},8000);
+          if(rp.status===401) erro("O Servidor MK respondeu, mas recusou a chave deste aparelho. Escaneie o QR de acesso de novo.");
+          else if(!rp.ok) erro("O Servidor MK respondeu com erro "+rp.status+". Confira se o computador está ligado e o servidor aberto.");
+          else{
+            ok("Servidor MK do computador respondeu: ligado e chave aceita.");
+            try{
+              var rd=await fetchTempo(base+"/api/documentos/mk360-teste/reserva-projetos",
+                {headers:{"X-MK-Chave":String(casa.chave)}},10000);
+              if(rd.ok){
+                var doc=await rd.json(),d=(doc&&doc.dados)||{};
+                ok("Cópia de projetos no Servidor MK: de <b>"+esc(quando(d.geradoEm))+"</b>.");
+                var evs=d.eventos||[],achado=null,i;
+                for(i=0;i<evs.length;i++) if(cur&&evs[i].id===cur) achado=evs[i];
+                if(cur&&achado){
+                  ok("Este projeto está na cópia do servidor.");
+                  var casServ=achado.cfg&&(achado.cfg.molduraCravada||achado.cfg.casamento);
+                  if(crav&&crav.id){
+                    if(casServ&&casServ.id===crav.id) ok("Moldura igual no servidor e neste aparelho.");
+                    else aviso("A moldura deste aparelho ainda não bate com a cópia do servidor. Envie a cópia de novo pelo painel do Servidor MK.");
+                  }
+                }else if(cur) aviso("Este projeto ainda não está na cópia do Servidor MK. Envie a cópia pelo painel do Servidor MK.");
+                var vids=(d.videosMeta||[]).filter(function(v){ return !cur||v.eventId===cur; });
+                if(vids.length){
+                  var ult=vids.reduce(function(a,v){ return Math.max(a,v.createdAt||0); },0);
+                  ok("Último envio guardado no servidor: <b>"+esc(quando(ult))+"</b> ("+vids.length+" na lista).");
+                }else aviso("Nenhum envio deste projeto na lista do servidor ainda.");
+              }else if(rd.status===404) aviso("Servidor MK ligado, mas ainda sem cópia de projetos. Envie a cópia pelo painel do Servidor MK.");
+              else aviso("Não consegui ler a cópia de projetos do servidor (erro "+rd.status+").");
+            }catch(e2){ aviso("Servidor respondeu ao ping, mas a cópia de projetos não leu agora."); }
+          }
+        }catch(e3){
+          erro("Não consegui falar com o Servidor MK do computador. Confira: computador ligado, servidor aberto, internet em casa e endereço de fora atual (o túnel muda se reiniciar).");
+        }
+      }
+    }else{
+      aviso("Este aparelho ainda não está ligado ao Servidor MK do computador (sem endereço/chave). Escaneie o QR de acesso no botão dourado acima.");
+    }
+
+    if(ev&&typeof sbPublicUrl==="function"&&typeof mkProjetoPasta==="function"){
+      try{
+        var urlProj=sbPublicUrl(mkProjetoPasta(ev.id,ev)+"/projeto.json");
+        var rj=await fetchTempo(urlProj+"?t="+Date.now(),{},8000);
+        if(rj.ok){
+          var pj=await rj.json();
+          ok("Projeto também está no servidor online (atualizado em "+esc(quando(pj.atualizadoEm))+").");
+          var casOn=pj.cfg&&(pj.cfg.molduraCravada||pj.cfg.casamento);
+          if(crav&&crav.id&&casOn&&casOn.id!==crav.id)
+            aviso("No servidor online a moldura ainda é outra; ela iguala na próxima sincronização deste aparelho.");
+        }else aviso("Não achei este projeto no servidor online ainda (pode sincronizar em instantes).");
+      }catch(e4){ aviso("Não consegui conferir o servidor online agora (internet?)."); }
+    }
+  }catch(e){
+    erro("A conferência tropeçou: "+esc(e&&e.message||e));
+  }
+  var veredito=erros?("<b>❌ Tem coisa pra arrumar antes do evento.</b>")
+    :(avisos?"<b>⚠️ Quase lá: veja os avisos acima.</b>":"<b>✅ Tudo certo: sistema batendo com o servidor.</b>");
+  resEl.innerHTML=veredito+"<br>"+linhas.join("<br>");
+  return {erros:erros,avisos:avisos,linhas:linhas};
+}
+function montarConferidor(){
+  ["mkServidoresSec","mkServidoresSet"].forEach(function(secId){
+    var sec=$(secId); if(!sec) return;
+    if(sec.querySelector&&sec.querySelector(".mkConferirBtn")) return;
+    var btn=document.createElement("button");
+    btn.type="button"; btn.className="mkConferirBtn";
+    btn.textContent="✅ Conferir se está tudo certo";
+    var res=document.createElement("div");
+    res.className="mkConferirRes"; res.style.display="none";
+    btn.onclick=function(){ conferir(res); };
+    sec.appendChild(btn); sec.appendChild(res);
+  });
+}
+montarConferidor(); reaplicar();
+setInterval(function(){ montarConferidor(); reaplicar(); adotarDoProjeto(); },900);
+window.__mkCravada={gravar:gravarCravada,ler:lerCravada,capturar:capturarEscolha,
+  reaplicar:reaplicar,conferir:conferir};
+})();
+</script>
+
 </body>
 </html>
