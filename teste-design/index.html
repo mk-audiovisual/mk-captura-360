@@ -1342,7 +1342,7 @@ window.MK360_VERSION = "v152";
 <option value="leve">Leve — economiza espaço (recomendado)</option>
 <option value="maxima">Máxima — mesma do aparelho</option>
 </select>
-<p class="mut" id="sbQualInfo">Duas qualidades: o vídeo guardado neste aparelho é qualidade total (8 Mbps, 720×1280, ~32 MB em 31 s) e é ele que vai no AirDrop, no Google Drive e no download. Para o servidor vai uma cópia boa 720×1280 e para o WhatsApp uma cópia 478×850, no padrão do vídeo que o WhatsApp aceitou.</p>
+<p class="mut" id="sbQualInfo">Duas qualidades: o vídeo guardado neste aparelho é qualidade total (10 Mbps, 720×1280, ~40 MB em 31 s) e é ele que vai no AirDrop, no Google Drive e no download. Para o servidor vai uma cópia boa 720×1280 e para o WhatsApp uma cópia 478×850, no padrão do vídeo que o WhatsApp aceitou.</p>
 <button class="btn sec" id="btnSbCleanup">🧹 Verificar e apagar expirados agora</button>
 <button class="btn sec" id="btnSbExcluirTodos" style="border-color:#b3232a;color:#ff8a8a">🗑 Excluir todos os vídeos deste evento</button>
 <p class="mut" id="sbCleanupStatus"></p>
@@ -1898,6 +1898,7 @@ function drawSparkles(ctx, W, H, elapsed, bh){
   });
 }
 function drawVideoCover(ctx, video, W, H){
+  try{ ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; }catch(e){}
   var vw = video.videoWidth || 720, vh = video.videoHeight || 1280;
   var s = Math.max(W/vw, H/vh), dw = vw*s, dh = vh*s;
   var _f=filterCSS();
@@ -2046,7 +2047,7 @@ async function openCamera(force){
        Agora pede Full HD (1920x1080) e 30 quadros por segundo; o navegador
        entrega o máximo que o celular suporta. O vídeo final continua
        720x1280 (formato da moldura), mas desenhado a partir da fonte Full HD. */
-    var _cid=""; try{_cid=localStorage.getItem('mk360CamId')||'';}catch(e){} var _vc=_cid?{deviceId:{exact:_cid}}:{facingMode:facing}; var _pedido=navigator.mediaDevices.getUserMedia({video:Object.assign(_vc,{ width:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?1280:1920}, height:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?720:1080}, frameRate:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?24:30,max:30}}), audio:true});
+    var _cid=""; try{_cid=localStorage.getItem('mk360CamId')||'';}catch(e){} var _vc=_cid?{deviceId:{exact:_cid}}:{facingMode:facing}; var _pedido=navigator.mediaDevices.getUserMedia({video:Object.assign(_vc,{ width:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?1280:1920}, height:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?720:1080}, frameRate:{ideal:(typeof aparelhoFraco==='function'&&aparelhoFraco())?24:30,max:30}}), audio:{echoCancellation:{ideal:false},noiseSuppression:{ideal:false},autoGainControl:{ideal:false},sampleRate:{ideal:48000}}}); /* qualidade-top: microfone cru */
     _pedido.then(function(st){ if(gen!==camGen){ try{ st.getTracks().forEach(function(t){t.stop();}); }catch(e){} } }).catch(function(){});
     stream = await camComPrazo(_pedido,12000,"camera-demorou");
     if(gen!==camGen){ try{ stream.getTracks().forEach(function(t){t.stop();}); }catch(e){} return; }
@@ -2214,10 +2215,10 @@ function motionTick(){
    (H.264, que o WhatsApp reproduz) quando o navegador suportar; se não
    suportar, cai para WebM VP9. O tipo do arquivo final segue o formato
    gravado (extForBlob), nunca fixo em ".webm". */
-var REC_BITS = aparelhoFraco() ? 6000000 : 8000000; /* v111: arquivo TOTAL (AirDrop/Drive/download/galeria) 8Mbps 720x1280, ~32MB em 31,7s; aparelho fraco 6Mbps ~25MB. WhatsApp recebe copia propria (gerarCopiaWhatsApp), nao este arquivo. */ /* v55: qualidade maxima 720x1280, arquivo unico ja com moldura */ /* v35: final mais leve (era 5 Mbps): previa decodifica lisa e upload ~28% mais rapido no 4G, qualidade visivel igual em 720x1280 */ /* v31 fluido */ /* v29 fluido */ /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
+var REC_BITS = aparelhoFraco() ? 6000000 : 10000000; /* qualidade-top master 10Mbps aparelho/AirDrop; upload na copia leve */ /* v111: arquivo TOTAL (AirDrop/Drive/download/galeria) 8Mbps 720x1280, ~32MB em 31,7s; aparelho fraco 6Mbps ~25MB. WhatsApp recebe copia propria (gerarCopiaWhatsApp), nao este arquivo. */ /* v55: qualidade maxima 720x1280, arquivo unico ja com moldura */ /* v35: final mais leve (era 5 Mbps): previa decodifica lisa e upload ~28% mais rapido no 4G, qualidade visivel igual em 720x1280 */ /* v31 fluido */ /* v29 fluido */ /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
    O vídeo CRU (gravação original) NÃO fica guardado: depois de renderizar o
    vídeo final ele é excluído da memória (discardRawVideo) — ver showFinal. */
-var REC_BITS_LIGHT = 3800000; /* v111: copia boa (servidor/WhatsApp) 3,8Mbps 720x1280 */
+var REC_BITS_LIGHT = 4600000; /* qualidade-top copia servidor/QR 4,6Mbps ~19MB/31s */ /* v111: copia boa (servidor/WhatsApp) 3,8Mbps 720x1280 */
 var WHATS_ALVO_BYTES = 15 * 1024 * 1024; /* v111: copia WhatsApp abaixo do limite ~16MB */
 function bitsWhatsApp(durSeg){ /* v119: padrao do video-modelo que o WhatsApp aceitou: 478x850, High, tv/BT.709, ~1,45Mbps video + AAC 128k */
   return 1450000;
@@ -3195,7 +3196,7 @@ function spMusicTracks(){
       if(musicAC.state === "suspended"){ musicAC.resume(); }
       var src = musicAC.createMediaElementSource(musicEl);
       musicDest = musicAC.createMediaStreamDestination();
-      src.connect(musicDest);
+      try{ var _limM = musicAC.createDynamicsCompressor(); _limM.threshold.value = -3; _limM.knee.value = 0; _limM.ratio.value = 20; _limM.attack.value = 0.003; _limM.release.value = 0.25; src.connect(_limM); _limM.connect(musicDest); musicEl._musicLim = _limM; }catch(e){ src.connect(musicDest); } /* qualidade-top limitador */
       try{ musicEl.muted = false; }catch(e){}
       if(!musicSilenciada){ try{ src.connect(musicAC.destination); musicEl._musicAudivelConectado = true; }catch(e){} }
       else { musicEl._musicAudivelConectado = false; }
@@ -3752,7 +3753,7 @@ function recordCanvas(canvas, srcVideo, durationMs, onFrame){
     var cs = canvasStreamWithAudio(canvas, srcVideo);
     var mr;
     var mime = pickMime();
-    try{ mr = new MediaRecorder(cs, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS, audioBitsPerSecond:128000} : {videoBitsPerSecond:REC_BITS, audioBitsPerSecond:128000}); /* v55 */ }
+    try{ mr = new MediaRecorder(cs, mime ? {mimeType:mime, videoBitsPerSecond:REC_BITS, audioBitsPerSecond:192000} : {videoBitsPerSecond:REC_BITS, audioBitsPerSecond:192000}); /* qualidade-top audio 192k */ }
     catch(e){ reject(e); return; }
     /* Segundo gravador, ao mesmo tempo, sobre o MESMO stream do canvas:
        grava a versão leve (6 Mbps) que vai para o servidor, enquanto o
@@ -5735,7 +5736,7 @@ function reencodificarLeve(blob, bitsOpt, dimOpt){ /* v119 dimOpt {w,h} p/ copia
       var mime = pickMime();
       var chunks = [];
       var mr;
-      var _bitsLeve = bitsOpt || REC_BITS_LIGHT; try{ mr = new MediaRecorder(cs, mime ? {mimeType:mime, videoBitsPerSecond:_bitsLeve, audioBitsPerSecond:128000} : {videoBitsPerSecond:_bitsLeve, audioBitsPerSecond:128000}); }
+      var _bitsLeve = bitsOpt || REC_BITS_LIGHT; try{ mr = new MediaRecorder(cs, mime ? {mimeType:mime, videoBitsPerSecond:_bitsLeve, audioBitsPerSecond:160000} : {videoBitsPerSecond:_bitsLeve, audioBitsPerSecond:160000} /* qualidade-top copia QR audio 160k */); }
       catch(e){ URL.revokeObjectURL(src.src); reject(e); return; }
       mr.ondataavailable = function(e){ if(e.data && e.data.size) chunks.push(e.data); };
       mr.onstop = function(){ URL.revokeObjectURL(src.src); resolve(new Blob(chunks, {type: baseMime(mime || (mr && mr.mimeType) || "")})); }; /* v66 */
@@ -9604,7 +9605,7 @@ if(typeof applyEventConfig === "function"){
       var micSrc = musicAC.createMediaStreamSource(stream);
       var gain = musicAC.createGain();
       gain.gain.value = musicEl ? 0.45 : 1.0;
-      micSrc.connect(gain); gain.connect(musicDest);
+      var lim = null; try{ lim = musicAC.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.003; lim.release.value = 0.25; }catch(e){} micSrc.connect(gain); if(lim){ gain.connect(lim); lim.connect(musicDest); } else gain.connect(musicDest); /* qualidade-top limitador */
       cleanup = function(){ try{ micSrc.disconnect(); }catch(e){} try{ gain.disconnect(); }catch(e){} };
       return {tracks: musicDest.stream.getAudioTracks(), cleanup: cleanup};
     }catch(e){
@@ -9657,10 +9658,10 @@ if(typeof applyEventConfig === "function"){
     window._v55 = st;
 
     var canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
-    var ctx = canvas.getContext("2d");
+    var ctx = canvas.getContext("2d"); try{ ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; }catch(e){}
     var off = null, octx = null;
     if(needsFx){
-      off = document.createElement("canvas"); off.width = 540; off.height = 960; /* v79: quadro do efeito leve; final continua 720x1280 */
+      off = document.createElement("canvas"); var _qTop = !(typeof aparelhoFraco === "function" && aparelhoFraco()); off.width = _qTop ? 720 : 540; off.height = _qTop ? 1280 : 960; /* qualidade-top quadro cheio, fraco leve */ /* v79: quadro do efeito leve; final continua 720x1280 */
       octx = off.getContext("2d");
     }
     function desenhar(elapsed){
@@ -9678,11 +9679,11 @@ if(typeof applyEventConfig === "function"){
       if(off.toBlob){
         st._toBlobBusy = true;
         st.framePromises.push(new Promise(function(res){
-          try{ off.toBlob(function(b){ st._toBlobBusy = false; if(b) st.frames[idx] = b; res(); }, "image/jpeg", 0.85); }
+          try{ off.toBlob(function(b){ st._toBlobBusy = false; if(b) st.frames[idx] = b; res(); }, "image/jpeg", (off.width >= 720 ? 0.92 : 0.85)); } /* qualidade-top JPEG 0.92 */
           catch(e){ st._toBlobBusy = false; res(); }
         }));
       } else {
-        try{ st.frames[idx] = off.toDataURL("image/jpeg", 0.85); }catch(e){}
+        try{ st.frames[idx] = off.toDataURL("image/jpeg", (off.width >= 720 ? 0.92 : 0.85)); }catch(e){}
       }
     }
 
@@ -10740,7 +10741,7 @@ body.totem #screen-capture #btnRec{display:none!important}
         var esds = fullBox("esds", 0, 0, u8concat([
           new Uint8Array([0x03, 23 + asc.length, 0x00, 0x02, 0x00]),
           new Uint8Array([0x04, 13, 0x40, 0x15, (bufferDB >> 16) & 255, (bufferDB >> 8) & 255, bufferDB & 255]),
-          u32(160000), u32(128000),
+          u32(Math.round((a.bitrate || 128000) * 1.25)), u32(a.bitrate || 128000), /* qualidade-top esds real */
           new Uint8Array([0x05, asc.length]), asc,
           new Uint8Array([0x06, 0x01, 0x02])
         ]));
@@ -10896,7 +10897,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     gain.gain.setValueAtTime(1, 0);
     gain.gain.setValueAtTime(1, Math.max(0, durSeg - 0.8));
     gain.gain.linearRampToValueAtTime(0, durSeg);
-    src.connect(gain); gain.connect(off.destination);
+    try{ var limOff = off.createDynamicsCompressor(); limOff.threshold.value = -3; limOff.knee.value = 0; limOff.ratio.value = 20; limOff.attack.value = 0.003; limOff.release.value = 0.25; src.connect(gain); gain.connect(limOff); limOff.connect(off.destination); }catch(e){ src.connect(gain); gain.connect(off.destination); } /* qualidade-top limitador */
     src.start(0, inicio);
     var rendered = await off.startRendering();
     var samples = [], asc = null, erro = null;
@@ -10910,7 +10911,7 @@ body.totem #screen-capture #btnRec{display:none!important}
       },
       error: function(e){ erro = e; }
     });
-    var cfg = {codec:"mp4a.40.2", sampleRate:sampleRate, numberOfChannels:2, bitrate:128000};
+    var cfg = {codec:"mp4a.40.2", sampleRate:sampleRate, numberOfChannels:2, bitrate:192000 /* qualidade-top AAC musica 192k */};
     if(window.AudioEncoder.isConfigSupported){
       var sup = await AudioEncoder.isConfigSupported(cfg);
       if(!sup || !sup.supported){ try{ enc.close(); }catch(e){} return null; }
@@ -10933,7 +10934,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     await enc.flush();
     try{ enc.close(); }catch(e){}
     if(erro || !samples.length) return null;
-    return {sampleRate:sampleRate, channels:2, asc:asc, samples:samples};
+    return {sampleRate:sampleRate, channels:2, asc:asc, samples:samples, bitrate:192000};
   }
 
 
@@ -10988,7 +10989,7 @@ body.totem #screen-capture #btnRec{display:none!important}
        processar). 720x1280 a ~3,7Mbps mantem qualidade visivel e o
        WhatsApp recomprime de qualquer jeito. */
     var durSegEnc = (order.length * 2) / fps;
-    var bitsEnc = (opt134&&opt134.bits) || ((typeof aparelhoFraco === "function" && aparelhoFraco()) ? 6000000 : 8000000); /* v111: master qualidade total; copia WhatsApp e gerada ao compartilhar */
+    var bitsEnc = (opt134&&opt134.bits) || ((typeof aparelhoFraco === "function" && aparelhoFraco()) ? 6000000 : 10000000); /* qualidade-top master 10Mbps; v111: master qualidade total; copia WhatsApp e gerada ao compartilhar */
     var codecs = (opt134&&opt134.codecs) || ["avc1.640028", "avc1.64001F", "avc1.4D4028", "avc1.4D401F", "avc1.42E028", "avc1.42E01F"]; /* v105: High primeiro */
     var cfg = null;
     for(var c = 0; c < codecs.length && !cfg; c++){
@@ -11018,7 +11019,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     });
     enc.configure(cfg);
     var canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
-    var ctx = canvas.getContext("2d");
+    var ctx = canvas.getContext("2d"); try{ ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; }catch(e){}
     var total = order.length * 2;
     for(var i = 0; i < total; i++){
       var im = order[Math.floor(i / 2)];
@@ -11063,7 +11064,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     /* v98: mesmo teto de tamanho da via WebCodecs + trilha AAC de
        silencio (video sem audio e recusado pelo WhatsApp). */
     var durSegRes = order.length / fpsOrigem;
-    var bitsRes = (typeof aparelhoFraco === "function" && aparelhoFraco()) ? 6000000 : 8000000; /* v111: reserva tambem master total */
+    var bitsRes = (typeof aparelhoFraco === "function" && aparelhoFraco()) ? 6000000 : 10000000; /* qualidade-top reserva */ /* v111: reserva tambem master total */
     var streamRes = cs, actxRes = null;
     try{
       var ACRes = window.AudioContext || window.webkitAudioContext;
@@ -11076,7 +11077,7 @@ body.totem #screen-capture #btnRec{display:none!important}
         streamRes = new MediaStream(cs.getVideoTracks().concat(destRes.stream.getAudioTracks()));
       }
     }catch(e){ streamRes = cs; }
-    var mr = new MediaRecorder(streamRes, {mimeType:mime, videoBitsPerSecond:bitsRes, audioBitsPerSecond:128000});
+    var mr = new MediaRecorder(streamRes, {mimeType:mime, videoBitsPerSecond:bitsRes, audioBitsPerSecond:192000}); /* qualidade-top reserva audio 192k */
     var pedacos = [];
     var fim = new Promise(function(res, rej){
       mr.ondataavailable = function(e){ if(e.data && e.data.size) pedacos.push(e.data); };
@@ -19615,7 +19616,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-auditoria-sem-4041";
+var VERSAO_PAGINA="mk-captura-360-teste-design-qualidade-top1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
