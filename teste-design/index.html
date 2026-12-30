@@ -3376,8 +3376,11 @@ function aplicarMolduraTotem(dataUrl, nome, avisar){
     if(token !== _totemArteToken) return;
     totemFrameImg = im; totemFrameName = nome || "moldura-totem.png"; updateTotemFrameUI(); /* v145: ja vale pra foto/arte */
     var exata = (im.naturalWidth===1080&&im.naturalHeight===1920)||(im.naturalWidth===720&&im.naturalHeight===2160);
+    /* 30/12 10:50: a moldura manda — medida sai da proporcao dela,
+       sem o operador escolher medida/quantidade/modelo na criacao. */
+    try{ totemMedida = (im.naturalHeight/Math.max(1,im.naturalWidth)>2.4) ? "tira" : "normal"; }catch(e){}
     var norm = dataUrl;
-    if(!exata){ try{ var d=(typeof totemDims==="function")?totemDims():{w:1080,h:1920}; var c=document.createElement("canvas"); c.width=d.w; c.height=d.h; var x=c.getContext("2d"); x.drawImage(im,0,0,d.w,d.h); /* v119: tela toda */ norm=c.toDataURL("image/png"); }catch(e){} }
+    if(!exata){ try{ var d=(totemMedida==="tira")?{w:720,h:2160}:{w:1080,h:1920}; var c=document.createElement("canvas"); c.width=d.w; c.height=d.h; var x=c.getContext("2d"); x.drawImage(im,0,0,d.w,d.h); /* v119: tela toda */ norm=c.toDataURL("image/png"); }catch(e){} }
     var im2 = new Image();
     im2.onload = function(){ if(token!==_totemArteToken) return; totemFrameImg=im2; totemFrameName=nome||"moldura-totem.png"; try{ localStorage.setItem(v118ChaveTotem("mk360TotemFrame"),norm); localStorage.setItem(v118ChaveTotem("mk360TotemFrameName"),totemFrameName); }catch(e){} if(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem()) window._v118TotemFramePendenteData=norm; window._v118TotemFrameMexeu=true; if(typeof agendarSalvarConfig==="function"&&window.v118TipoAberto==="totem") agendarSalvarConfig(); updateTotemFrameUI(); try{if(typeof totemEditorDesenhar==="function")totemEditorDesenhar();}catch(e){} if(avisar) alert("Moldura do Totem adicionada! Ela vale só no Totem, separada da moldura da Plataforma 360."); };
     im2.src = norm;
@@ -5206,7 +5209,7 @@ $("btnConfirmCreateEvent").addEventListener("click", async function(){
   finally{ window._criandoEvento = false; if(_bce) _bce.disabled = false; }
 });
 async function confirmarCriarEventoReal(name){
-  var st = $("createEventStatus"); if(st) st.textContent = "Criando o evento e a pasta dele no servidor...";
+  var st = $("createEventStatus"); if(st) st.textContent = "Criando o projeto neste aparelho...";
   var frame = {theme: "ouro", topText: ("MK AUDIOVISUAL" || "").trim(), bottomText: ("PLATAFORMA 360" || "").trim()};
   var fx = lerFxCriar();
   var scope = lerScopeCriar(); if(scope === "all" && typeof fxScope !== "undefined" && fxScope) scope = fxScope; /* v94: sem chips de scope na tela, nao zera o scope salvo */
@@ -5243,17 +5246,29 @@ async function confirmarCriarEventoReal(name){
     /* v32: editar o projeto num aparelho sem a arte carregada NAO apaga a
        arte que o outro colocou — projeto e um so nos dois celulares. */
   }catch(e){}
+  /* 30/12 10:50: criar NAO espera servidor. Antes eram dois uploads em
+     fila (projeto.json + galeria.json, timeout minimo de 3 min cada) e a
+     tela ficava presa em "Criando...". Agora grava no aparelho, abre na
+     hora e o servidor sobe por tras; pastaPendente faz tentar de novo
+     ao abrir/sincronizar se a internet falhar. */
+  if(!eraEdicao) ev.pastaPendente = true;
   await idbPut("events", ev);
-  if(typeof v135SalvarProjetoServidor==="function"){ try{ await v135SalvarProjetoServidor(ev); }catch(e){} } /* v135 */
-  agendarSyncGaleria(); /* evento compartilhado: aparece no outro aparelho */
-  var pastaOk = true;
-  if(!eraEdicao){ pastaOk = await sbCriarPastaEvento(ev); }
   emCriacaoEvento = false;
   editingEventId = null;
-  await openEvent(ev.id);
-  if(st) st.textContent = "";
+  currentEventId = ev.id;
+  window.v118TipoAberto = ev.tipoProjeto || window.v118TipoAberto;
+  if(st) st.textContent = eraEdicao ? "Projeto atualizado!" : "Projeto criado! Já pode usar — a pasta no servidor sobe sozinha por trás.";
   showScreen("screen-welcome");
-  alert(eraEdicao ? ("Projeto " + (ev.tipoProjeto==="totem"?"Totem":"Plataforma 360") + " atualizado!") : (pastaOk ? ("Projeto " + (ev.tipoProjeto==="totem"?"Totem":"Plataforma 360") + " criado, separado do outro! A pasta dele já está no servidor e a galeria já funciona.") : ("Projeto " + (ev.tipoProjeto==="totem"?"Totem":"Plataforma 360") + " criado, separado do outro! Sem internet agora — a pasta dele no servidor é criada sozinha quando a internet voltar.")));
+  var _evServidor = ev;
+  setTimeout(function(){
+    (async function(){
+      try{ if(typeof v135SalvarProjetoServidor==="function") await v135SalvarProjetoServidor(_evServidor); }catch(e){}
+      try{ agendarSyncGaleria(); }catch(e){}
+      if(!eraEdicao){ try{ await sbCriarPastaEvento(_evServidor); }catch(e){} }
+    })();
+  }, 30);
+  /* abrir/galeria tambem por tras: nao segura a criacao */
+  setTimeout(function(){ try{ openEvent(ev.id); }catch(e){} }, 60);
 }
 $("btnBackCreateEvent").addEventListener("click", function(){
   emCriacaoEvento = false; editingEventId = null;
@@ -7400,7 +7415,7 @@ function totemLayoutName(l){
   return "foto única";
 }
 function totemDefaultLayout(n){ return n === 2 ? "lado" : (n >= 3 ? "tira" : "unica"); }
-function totemCfgKey(){ return "mk360TotemCfg:" + (currentEventId || "sem-evento"); }
+function totemCfgKey(){ try{ if(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem()) return "mk360TotemCfg:__novo_totem__"; }catch(e){} return "mk360TotemCfg:" + (currentEventId || "sem-evento"); }
 function loadTotemCfg(){
   var cfg = null;
   try{ cfg = JSON.parse(localStorage.getItem(totemCfgKey()) || "null"); }catch(e){} /* v118: sem fallback global — cada projeto Totem tem o seu */
@@ -7417,7 +7432,7 @@ function saveTotemCfg(){
   try{
     var cfg = JSON.stringify({count: totemCount, layout: totemLayout, medida: totemMedida, editor: totemEditorAtual(), _ts: Date.now()}); /* v117+v118 */
     localStorage.setItem(totemCfgKey(), cfg);
-    if(window.v118TipoAberto==="totem" && typeof v118AgendarSalvarTotemProjeto==="function") v118AgendarSalvarTotemProjeto(); if(window.v118TipoAberto==="totem" && typeof agendarSalvarConfig==="function" && !window._mk38Aplicando) agendarSalvarConfig(); /* v135 */
+    if(!(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem())){ if(window.v118TipoAberto==="totem" && typeof v118AgendarSalvarTotemProjeto==="function") v118AgendarSalvarTotemProjeto(); if(window.v118TipoAberto==="totem" && typeof agendarSalvarConfig==="function" && !window._mk38Aplicando) agendarSalvarConfig(); } /* v135; na criacao nao grava no projeto antigo */
   }catch(e){}
 }
 function setTotemCount(n){
@@ -13364,32 +13379,44 @@ function _v118InjetarUI(){
       var box = document.createElement("div"); box.id = "v118TotemCreateBox"; box.style.display = "none";
       box.innerHTML =
         '<h4>🖼 Moldura individual deste projeto Totem</h4>' +
-        '<p class="mut">PNG transparente na medida escolhida: <b>foto normal 1080×1920</b> ou <b>tira 720×2160</b>, centro transparente, encaixe completo. Esta moldura vale só neste projeto Totem — não usa a moldura do projeto 360.</p>' +
+        '<p class="mut">Suba o PNG transparente da moldura do cliente, na medida que ela já tem. <b>O sistema detecta sozinho</b> a medida e os quadros transparentes onde as fotos encaixam — não precisa escolher medida, quantidade nem modelo. Esta moldura vale só neste projeto Totem.</p>' +
         '<button type="button" class="btn sec" id="btnV118TotemFrame">🖼 Adicionar moldura do Totem PNG</button>' +
         '<img id="v118TotemFramePreview" alt="Prévia da moldura do Totem" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px;background:#fff">' +
         '<p class="mut" id="v118TotemFrameInfo">Moldura do Totem: nenhuma adicionada. Adicione o PNG — ela fica no servidor e aparece em todos os aparelhos.</p>' +
         '<button type="button" class="btn ghost" id="btnV118RemoveTotemFrame" style="display:none">✕ Remover moldura do Totem</button>' +
-        '<label for="v118TotemMedidaSel">Medida do Totem</label>' +
-        '<select id="v118TotemMedidaSel"><option value="normal">🖼 Foto normal 1080×1920</option><option value="tira">📜 Tira 720×2160</option></select>' +
-        '<label for="v118TotemCountSel">Quantas fotos na arte</label>' +
-        '<select id="v118TotemCountSel"><option value="1">1 foto</option><option value="2">2 fotos</option><option value="3">3 fotos</option><option value="4">4 fotos</option></select>' +
-        '<label for="v118TotemLayoutSel">Modelo da arte</label>' +
-        '<select id="v118TotemLayoutSel"><option value="unica">📷 Foto única</option><option value="lado">↔️ Lado a lado</option><option value="tira">📜 Tira vertical</option><option value="grade">🔲 Grade 2×2</option></select>' +
-        '<p class="mut">🎛️ Enquadramento dos quadrados, texto e foto do casal: depois de salvar, abra este projeto Totem e ajuste no <b>Editor de enquadramento do Totem</b> (Configurar a cabine → Arte do Totem). Fica salvo só neste projeto.</p>';
+        '<div id="v118QuadrosAutoInfo" style="border:2px solid #d4af37;border-radius:14px;padding:12px 14px;margin:10px 0;background:rgba(212,175,55,.10);font-weight:800;color:#ffe9a8">🖼 Quadros automáticos: 1 quadro = 1 foto. Suba a moldura e os quadros dela entram sozinhos.</div>' +
+        '<div id="v118QuadrosBtns" style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">' +
+        '<button type="button" class="btn sec" id="btnV118AddQuadro" style="flex:1;min-width:150px">➕ Adicionar quadro de foto</button>' +
+        '<button type="button" class="btn ghost" id="btnV118DelQuadro" style="flex:1;min-width:150px">➖ Tirar um quadro</button></div>' +
+        '<p class="mut">🎛️ Quantos quadros tiver, tantas fotos o Totem pede. Depois de criar, posicione cada quadro, texto e foto do casal no <b>Editor de enquadramento do Totem</b> (Configurar a cabine → Arte do Totem). Fica salvo só neste projeto.</p>';
       cards[1].appendChild(box);
       $("btnV118TotemFrame").addEventListener("click", function(){ var f = $("totemFrameFile"); if(f) f.click(); });
       $("btnV118RemoveTotemFrame").addEventListener("click", function(){ var b = $("btnRemoveTotemFrame"); if(b) b.click(); _v118SyncTotemCreateInfo(); });
-      $("v118TotemMedidaSel").addEventListener("change", function(){ totemMedida = this.value === "tira" ? "tira" : "normal"; if(typeof syncTotemChips === "function") syncTotemChips(); });
-      $("v118TotemCountSel").addEventListener("change", function(){ totemCount = parseInt(this.value, 10) || 1; if(typeof totemLayoutsFor === "function" && totemLayoutsFor(totemCount).indexOf(totemLayout) < 0) totemLayout = totemDefaultLayout(totemCount); _v118SyncTotemCreateSel(); if(typeof syncTotemChips === "function") syncTotemChips(); });
-      $("v118TotemLayoutSel").addEventListener("change", function(){ totemLayout = this.value; if(typeof syncTotemChips === "function") syncTotemChips(); });
+      $("btnV118AddQuadro").addEventListener("click", function(){ if(window.__mkQuadros&&__mkQuadros.adicionar)__mkQuadros.adicionar(); _v118SyncTotemCreateSel(); });
+      $("btnV118DelQuadro").addEventListener("click", function(){ if(window.__mkQuadros&&__mkQuadros.remover)__mkQuadros.remover(); _v118SyncTotemCreateSel(); });
     }
   }
 }
 function _v118SyncTotemCreateSel(){
-  var m = $("v118TotemMedidaSel"), c = $("v118TotemCountSel"), l = $("v118TotemLayoutSel");
-  if(m) m.value = (typeof totemMedida !== "undefined" && totemMedida === "tira") ? "tira" : "normal";
-  if(c) c.value = String((typeof totemCount !== "undefined" && totemCount >= 1 && totemCount <= 8) ? totemCount : 1);
-  if(l) l.value = (typeof totemLayout !== "undefined" && totemLayout) ? totemLayout : "unica";
+  /* quadros automaticos na criacao: mostra o que a moldura/editor mandam */
+  var info = $("v118QuadrosAutoInfo"); if(!info) return;
+  var n = 1;
+  try{ var e=(typeof totemEditorAtual==="function")?totemEditorAtual():null;
+    n=Math.max(1,Math.min(8,parseInt(e&&e.quadros,10)||((e&&e.rects&&e.rects.length)||totemCount||1)));
+    if(typeof totemCount!=="undefined") totemCount=n;
+  }catch(err){}
+  var temMoldura = (typeof totemFrameImg!=="undefined"&&!!totemFrameImg);
+  var preDefinida = false;
+  try{ preDefinida = !!((window.__mkCas&&__mkCas.atual)?__mkCas.atual():null); }catch(e){}
+  var btns = $("v118QuadrosBtns");
+  /* regra 30/12 10:51: pre-definida ja pronta, sem escolher formato;
+     quadros/ajuste fino so na arte nova adicionada por ele/Mayara. */
+  if(btns) btns.style.display = (temMoldura && !preDefinida) ? "flex" : "none";
+  info.textContent = preDefinida
+    ? "💍 Moldura pré-definida já pronta — não precisa escolher tirinha, quantidade nem foto reta."
+    : temMoldura
+      ? "🖼 Arte nova: " + n + (n===1?" quadro = 1 foto":" quadros = "+n+" fotos") + " — detectados da moldura. Adicione/tire quadros e faça o ajuste fino no editor."
+      : "🖼 Arte nova do cliente: suba o PNG e os quadrozinhos entram automáticos pra enquadrar com ajuste fino. Moldura pré-definida já vem pronta, sem escolher formato.";
 }
 function _v118SyncTotemCreateInfo(){
   var has = (typeof totemFrameImg !== "undefined" && !!totemFrameImg);
@@ -13407,7 +13434,7 @@ function v118SyncCreateUI(ev){
   if(titulo) titulo.textContent = (editando ? "Editar projeto " : "Criar projeto ") + (t === "totem" ? "Totem" : "Plataforma 360");
   if(btn) btn.textContent = editando ? "✓ Salvar alterações" : ("✓ Criar projeto " + (t === "totem" ? "Totem" : "Plataforma 360"));
   if(banner) banner.textContent = t === "totem"
-    ? "📸 Projeto Totem — separado do projeto 360. Aqui entram só a moldura do Totem, a medida, as fotos da arte e o editor do Totem."
+    ? "📸 Projeto Totem — separado do projeto 360. Suba a moldura: medida e quadros entram automáticos."
     : "🎥 Projeto Plataforma 360 — separado do projeto Totem. Aqui entram só a moldura 720×1280, os efeitos e a música do vídeo.";
   var create = $("screen-event-create");
   if(create){
@@ -18491,7 +18518,7 @@ MKPresenca.iniciar({sistema:"mk-360", nome:"Plataforma 360", podeComecar:functio
      quadros quiser (1 a 8) e o sistema pede exatamente esse numero de
      fotos. Modelos pre-prontos continuam. Oficial v152 intocado. -->
 <style id="mk-quadros-css">
-#totemMedidaRow,#totemCountRow,#totemLayoutRow{display:none!important}
+#totemMedidaRow,#totemCountRow,#totemLayoutRow,#totemLayoutRowArt,#mk2Modelos{display:none!important}
 .mkQuadrosBtns{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .mkQuadrosBtns button{flex:1;min-width:150px}
 #mkQuadrosInfo{border:2px solid #d4af37;border-radius:14px;padding:12px 14px;margin:10px 0;
@@ -18533,13 +18560,14 @@ function sincronizarQuantidade(){
   var info=$("mkQuadrosInfo");
   if(info)info.textContent="🖼 "+n+(n===1?" quadro = 1 foto":" quadros = "+n+" fotos")+
     ". Arraste cada quadro pra onde a foto encaixa na moldura. Adicione ou tire quadros aqui — o Totem pede exatamente esse número de fotos.";
+  try{if(typeof _v118SyncTotemCreateSel==="function")_v118SyncTotemCreateSel();}catch(err){}
 }
 function salvarTudo(){
   sincronizarQuantidade();
   try{if(typeof saveTotemCfg==="function")saveTotemCfg();}catch(e){}
   try{if(typeof totemEditorDesenhar==="function")totemEditorDesenhar();}catch(e){}
   try{if(typeof totemEditorSyncSliders==="function")totemEditorSyncSliders();}catch(e){}
-  try{if(typeof salvarConfigProjeto==="function")salvarConfigProjeto();}catch(e){}
+  try{if(!(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem())&&typeof salvarConfigProjeto==="function")salvarConfigProjeto();}catch(e){}
   gravarMolduraPronta();
 }
 function adicionarQuadro(){
@@ -18588,6 +18616,13 @@ function simplificarTela(){
     if(h&&/^H4$/i.test(h.tagName))h.style.display="none";
   });
   var hint=$("totemLayoutHint"); if(hint)hint.style.display="none";
+  var hintArt=$("totemLayoutHintArt"); if(hintArt)hintArt.style.display="none";
+  document.querySelectorAll("#screen-totem-art h3").forEach(function(h){
+    if(/Medida do Totem|Modelo da arte/.test(h.textContent)){
+      h.style.display="none";
+      var nx=h.nextElementSibling; if(nx)nx.style.display="none";
+    }
+  });
   var tira=document.querySelector("[data-mk2m='tira3']");
   if(tira)tira.style.display="none";
   document.querySelectorAll("[data-cabine-qtd]").forEach(function(c){
@@ -18602,11 +18637,20 @@ function simplificarTela(){
     });
   }
   montarQuadros();
+  /* quadros/ajuste fino so na arte nova adicionada; pre-definida pronta */
+  var arteNova = false;
+  try{ arteNova = (typeof totemFrameImg!=="undefined"&&!!totemFrameImg) && !casamentoAtivo(); }catch(e){}
+  var qi=$("mkQuadrosInfo"); if(qi)qi.style.display=arteNova?"":"none";
+  document.querySelectorAll(".mkQuadrosBtns").forEach(function(b){b.style.display=arteNova?"flex":"none";});
+  var edBox=$("totemEditorBox");
+  if(edBox)edBox.style.display=casamentoAtivo()?"none":"";
+  try{if(typeof _v118SyncTotemCreateSel==="function")_v118SyncTotemCreateSel();}catch(e){}
 }
 
 /* ---------- 2) moldura pronta nao some ---------- */
 function chavePronta(id){return "mkMolduraPronta:"+id;}
 function gravarMolduraPronta(){
+  if(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem())return; /* criando: nao grava no projeto antigo */
   var id=projetoAtual(); if(!id)return;
   try{
     var e=quadrosAtuais();
@@ -18837,9 +18881,11 @@ try{
             for(var i=0;i<evs.length;i++)if(chaveProjeto(evs[i])===k){igual=evs[i];break;}
             if(igual){
               emCriacaoEvento=false;editingEventId=null;
-              await openEvent(igual.id);
+              currentEventId=igual.id;
+              var _stDup=$("createEventStatus");
+              if(_stDup)_stDup.textContent="Esse projeto já existe — abri ele pra você. Um de cada, sem duplicado.";
               if(typeof showScreen==="function")showScreen("screen-welcome");
-              alert("Esse projeto já existe — abri ele pra você. Um de cada, sem duplicado.");
+              setTimeout(function(){try{openEvent(igual.id);}catch(e){}},60);
               return;
             }
           }
