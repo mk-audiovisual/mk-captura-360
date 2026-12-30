@@ -19646,7 +19646,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-camera-viva1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-imprimir-a4-1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -20166,6 +20166,88 @@ window.__mkAreaConfig={
 };
 aplicar();
 setInterval(vigiar,700);
+})();
+</script>
+
+<!-- ===== IMPRIMIR A4 PAPEL FOTO (30/12 15:58) =====
+     Folha A4: foto normal sai 2 iguais (uma pra cada pessoa),
+     tirinha sai 3 tirinhas lado a lado. Linhas de corte tracejadas.
+     So Totem imprime (regra existente). Oficial intocado. -->
+<script id="mk-imprimir-a4-js">
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+/* layout puro: recebe largura/altura da arte, devolve o desenho da folha */
+function layoutA4(w,h){
+  var tirinha=(w>0&&h/w>=2.2);
+  if(tirinha)return{tipo:"tirinha",copias:3,orientacao:"retrato",
+    celula:{larguraMm:64,alturaMm:287},margemMm:5,vaoMm:4};
+  return{tipo:"foto",copias:2,orientacao:"retrato",
+    celula:{larguraMm:200,alturaMm:141.5},margemMm:5,vaoMm:4};
+}
+function srcAtual(){
+  var ids=["cabineStrip","photoPreview","gifPreview"];
+  for(var i=0;i<ids.length;i++){var el=$(ids[i]);
+    if(el&&el.src&&el.style.display!=="none"&&/^data:image|^blob:/.test(el.src))return el.src;}
+  try{if(typeof finalBlob!=="undefined"&&finalBlob&&/^image\//.test(finalBlob.type))
+    return URL.createObjectURL(finalBlob);}catch(e){}
+  return "";
+}
+function htmlFolha(src,lay){
+  var celula='<div class="cel"><img src="'+src+'"></div>';
+  var corpo="",i;
+  for(i=0;i<lay.copias;i++)corpo+=celula;
+  var dir=lay.tipo==="tirinha"?"row":"column";
+  return '<!doctype html><title>Imprimir A4 — MK Audiovisual</title><style>'+
+   '@page{size:A4 portrait;margin:0}'+
+   '*{box-sizing:border-box}html,body{margin:0;padding:0}'+
+   '.folha{width:210mm;height:297mm;padding:'+lay.margemMm+'mm;display:flex;'+
+   'flex-direction:'+dir+';gap:'+lay.vaoMm+'mm;background:#fff}'+
+   '.cel{width:'+lay.celula.larguraMm+'mm;height:'+lay.celula.alturaMm+'mm;'+
+   'display:flex;align-items:center;justify-content:center;overflow:hidden;'+
+   'outline:0.3mm dashed #bbb;outline-offset:-0.15mm}'+
+   '.cel img{max-width:100%;max-height:100%;object-fit:contain;display:block}'+
+   '</style><div class="folha">'+corpo+'</div>';
+}
+function imprimirA4(src){
+  if(!src){alert("Imprimir vale para a foto/arte do Totem pronta.");return false;}
+  var img=new Image();
+  img.onload=function(){
+    var lay=layoutA4(img.naturalWidth,img.naturalHeight);
+    var fr=document.createElement("iframe");
+    fr.style.cssText="position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden";
+    document.body.appendChild(fr);
+    var doc=fr.contentWindow.document;
+    doc.open();doc.write(htmlFolha(src,lay));doc.close();
+    var feito=false;
+    var vai=function(){if(feito)return;feito=true;
+      try{fr.contentWindow.focus();fr.contentWindow.print();}
+      catch(e){var w=window.open("","_blank");
+        if(w){w.document.write(htmlFolha(src,lay)+
+          '<script>setTimeout(function(){window.print()},400)<\/script>');
+          w.document.close();}}
+      setTimeout(function(){try{fr.remove();}catch(e){}},60000);};
+    var imgs=doc.querySelectorAll("img"),restam=imgs.length;
+    if(!restam)vai();
+    imgs.forEach(function(im){
+      if(im.complete){if(--restam<=0)vai();}
+      else{im.onload=im.onerror=function(){if(--restam<=0)vai();};}});
+    setTimeout(vai,2500);
+    window.__mkImprimirA4Ultimo={tipo:lay.tipo,copias:lay.copias,em:Date.now()};
+  };
+  img.onerror=function(){alert("Não consegui abrir a impressão neste aparelho.");};
+  img.src=src;
+  return true;
+}
+/* intercepta TODOS os botoes de imprimir do Totem antes dos antigos */
+document.addEventListener("click",function(e){
+  var t=e.target&&e.target.closest?
+    e.target.closest('#mk2BtnPrint,[data-mk2v="print"],#cabinePrint,.mk129-lateral [data-mk129="print"]'):null;
+  if(!t)return;
+  e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();
+  imprimirA4(srcAtual());
+},true);
+window.__mkImprimirA4={layout:layoutA4,html:htmlFolha,imprimir:imprimirA4,src:srcAtual};
 })();
 </script>
 </body>
