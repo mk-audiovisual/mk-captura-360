@@ -9,6 +9,21 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<!-- Totem cliente: lateral antiga/menu/selo/sair NUNCA piscam antes do Iniciar.
+     CSS no head (antes de qualquer pintura) esconde no modo totem; operador
+     libera com html.mk-op (botao Operador ou sessao de operador). -->
+<style id="mk-totem-sem-piscar">
+html:not(.mk-op) body.totem #mk122Tipos,
+html:not(.mk-op) body.totem #mk125CabinePanel,
+html:not(.mk-op) body.totem #mk142Circulo,
+html:not(.mk-op) body.totem #mk142Painel,
+html:not(.mk-op) body.totem #mkTesteSelo,
+html:not(.mk-op) body.totem #mk137Sair,
+html:not(.mk-op) body.totem #cabineExit,
+html:not(.mk-op) body.totem #cabineExit2{
+  display:none!important;opacity:0!important;visibility:hidden!important;pointer-events:none!important}
+</style>
+<script>try{if(sessionStorage.getItem("mk2TotemOperador")==="1")document.documentElement.classList.add("mk-op");}catch(e){}</script>
 <!-- REPÓRTER DE ERROS — Central MK (tabela erros_mk no Supabase): avisa a Central quando algo quebra neste aplicativo. Não mostra nada na tela e nunca trava o aplicativo. -->
 <script>
 (function () {
@@ -17264,15 +17279,25 @@ var PERFIS={
   colegas:{emo:"🎉",nome:"Colegas",fala:"Colegas! Toque em Iniciar para começar a tirar as fotos."},
   lgbt:{emo:"🏳️‍🌈",nome:"LGBT+",fala:"LGBT mais! Toque em Iniciar para começar a tirar as fotos."}
 };
-function falar(txt){
+function falar(txt,audio){
+  /* voz padrao MK pre-gravada (voz/perfil-*.mp3); voz do aparelho
+     (speechSynthesis/Google) SO se o audio falhar */
+  try{ if(window.mk126InterromperVoz)mk126InterromperVoz(); }catch(e){}
+  var reserva=function(){
+    try{
+      if(window.speechSynthesis){
+        speechSynthesis.cancel();
+        var u=new SpeechSynthesisUtterance(txt);u.lang="pt-BR";u.rate=.95;
+        speechSynthesis.speak(u);
+      }
+    }catch(e){}
+  };
+  if(!audio){reserva();return;}
   try{
-    if(window.mk126InterromperVoz)mk126InterromperVoz();
-    if(window.speechSynthesis){
-      speechSynthesis.cancel();
-      var u=new SpeechSynthesisUtterance(txt);u.lang="pt-BR";u.rate=.95;
-      speechSynthesis.speak(u);
-    }
-  }catch(e){}
+    var a=new Audio("voz/"+audio);
+    a.onerror=reserva;
+    var pr=a.play(); if(pr&&pr.catch)pr.catch(reserva);
+  }catch(e){reserva();}
 }
 function montar(){
   if($("mkTotem2"))return;
@@ -17309,7 +17334,7 @@ function montar(){
       $("mkTotem2Emo").textContent=PERFIS[perfil].emo;
       $("mkTotem2Nome").textContent=PERFIS[perfil].nome;
       mostrarTela("mkTotem2Pronto");
-      falar(PERFIS[perfil].fala);
+      falar(PERFIS[perfil].fala,"perfil-"+perfil+".mp3");
       window.__mkTotem2Escolha=perfil;
     };
   });
@@ -17330,6 +17355,7 @@ function montar(){
   $("mkTotem2Operador").onclick=function(){
     sessao=false;pararVolta();
     d.classList.remove("on");
+    document.documentElement.classList.add("mk-op");
     document.body.classList.remove("mkTotem2-sessao");
     try{sessionStorage.setItem("mk2TotemOperador","1");}catch(e){}
   };
@@ -17342,6 +17368,7 @@ function mostrarTela(id){
 }
 function mostrarInicio(){
   montar();pararVolta();finalVisto=false;sessao=true;
+  document.documentElement.classList.remove("mk-op");
   document.body.classList.add("mkTotem2-sessao");
   mostrarTela("mkTotem2Inicio");
   $("mkTotem2").classList.add("on");
@@ -17366,7 +17393,7 @@ setInterval(function(){
     }
     eraTotem=noTotem;
   }catch(e){}
-},800);
+},150);
 /* menu do operador: Totem do cliente abre ESTE fluxo */
 document.addEventListener("click",function(e){
   var t=e.target&&e.target.closest?e.target.closest("#mk2MenuTotem"):null;
