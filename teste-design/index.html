@@ -16904,5 +16904,107 @@ window.__mkCas={aplicar:function(id){ casAplicarCfg({id:id,campos:null,casalData
 })();
 </script>
 
+<script>
+/* ===== MK CASA (29/12/2026): fonte reserva Servidor de casa (MK Banco Casa) =====
+   Camada aditiva: NÃO troca a fonte principal (CSMM/Drive/offline no 360;
+   Supabase na Galeria) nem apaga dado nenhum. Endereço+chave ficam SÓ neste
+   aparelho (localStorage mk-casa-cfg-v1); trocar o túnel = editar o campo.
+   Página https + endereço http://IP = navegador BLOQUEIA (mixed content);
+   de fora de casa use o endereço https do túnel. */
+(function(){
+"use strict";
+var SISTEMA="mk360-teste", ROTULO="Plataforma 360 (teste)";
+function cfg(){try{return JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}");}catch(e){return{};}}
+function salvarCfg(c){try{localStorage.setItem("mk-casa-cfg-v1",JSON.stringify(c));}catch(e){}}
+function base(){return String(cfg().url||"").trim().replace(/\/+$/,"");}
+function cab(){return {"X-MK-Chave":String(cfg().chave||"")};}
+function misto(){var u=base();return location.protocol==="https:"&&/^http:\/\//i.test(u)&&!/^http:\/\/(localhost|127\.0\.0\.1)/i.test(u);}
+async function chamar(rota,op){
+  if(!base())throw new Error("Preencha o endereço do servidor de casa.");
+  if(misto())throw new Error("Esta página é https e o endereço é http: o navegador bloqueia. Use o endereço https do túnel (o IP 192.168... só funciona em página http/local).");
+  op=op||{};op.headers=Object.assign({},cab(),op.headers||{});
+  var r=await fetch(base()+rota,op);
+  if(r.status===401)throw new Error("Chave recusada pelo servidor de casa.");
+  if(!r.ok)throw new Error("Servidor de casa respondeu "+r.status+".");
+  return r;
+}
+var api={
+  ping:async function(){return (await chamar("/api/casa/ping")).json();},
+  kvPut:async function(sistema,chave,dados){return (await chamar("/api/documentos",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({sistema:sistema,chave:chave,dados:dados})})).json();},
+  kvGet:async function(sistema,chave){return (await chamar("/api/documentos/"+encodeURIComponent(sistema)+"/"+encodeURIComponent(chave))).json();},
+  kvLista:async function(sistema){return (await chamar("/api/documentos?sistema="+encodeURIComponent(sistema)+"&limite=200")).json();},
+  midiaLista:async function(){return (await chamar("/api/midia/"+SISTEMA)).json();},
+  midiaEnviar:async function(file,publico){
+    var r=await chamar("/api/midia/"+SISTEMA+"?nome="+encodeURIComponent(file.name||"arquivo.mp4")+"&publico="+(publico?"1":"0"),
+      {method:"POST",headers:{"Content-Type":file.type||"application/octet-stream"},body:file});
+    var j=await r.json();j.urlCompleta=base()+j.url;return j;
+  }
+};
+window.MKCasa={api:api,cfg:cfg,sistema:SISTEMA};
+function semBlob(v){return JSON.parse(JSON.stringify(v,function(k,val){
+  if(val&&typeof val==="object"&&(val instanceof Blob||val instanceof ArrayBuffer))return undefined;
+  if(typeof val==="string"&&val.indexOf("blob:")===0)return undefined;return val;}));}
+window.__mkCasaEnviar=async function(){
+  var eventos=(typeof idbAll==="function")?await idbAll("events"):[];
+  var videos=(typeof idbAll==="function")?await idbAll("videos"):[];
+  var local={};for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);
+    if(k&&/^(mk360|mkCasamento)/.test(k))local[k]=localStorage.getItem(k);}
+  var dados={geradoEm:new Date().toISOString(),origem:"teste-design",eventos:semBlob(eventos),
+    videosMeta:videos.map(function(v){return{id:v.id,eventId:v.eventId,name:v.name||"",createdAt:v.createdAt||0,sbLink:v.sbLink||"",tipo:v.tipo||""};}),
+    local:local};
+  try{await api.kvPut(SISTEMA,"reserva-projetos",dados);}
+  catch(e){ /* moldura grande demais: reserva sem dataURL gigante, avisando */
+    dados.eventos=JSON.parse(JSON.stringify(dados.eventos,function(k,val){
+      return (typeof val==="string"&&val.indexOf("data:")===0&&val.length>400000)?"":val;}));
+    dados.semMolduraGrande=true;await api.kvPut(SISTEMA,"reserva-projetos",dados);
+    return "Cópia guardada na casa: "+eventos.length+" projeto(s) (moldura muito grande ficou de fora desta cópia).";}
+  return "Cópia guardada na casa: "+eventos.length+" projeto(s), "+videos.length+" vídeo(s)/foto(s) na lista.";
+};
+window.__mkCasaRestaurar=async function(){
+  var doc=await api.kvGet(SISTEMA,"reserva-projetos"),d=doc.dados||{};
+  var n=0;for(var i=0;i<(d.eventos||[]).length;i++){if(typeof idbPut==="function"){await idbPut("events",d.eventos[i]);n++;}}
+  Object.keys(d.local||{}).forEach(function(k){try{localStorage.setItem(k,d.local[k]);}catch(e){}});
+  return n+" projeto(s) restaurado(s) da casa (cópia de "+(d.geradoEm||"?")+"). Feche e abra o sistema pra ver a lista atualizada.";
+};
+
+function el(tag,css,txt){var e=document.createElement(tag);if(css)e.style.cssText=css;if(txt)e.textContent=txt;return e;}
+var btn=el("button","position:fixed;right:10px;bottom:10px;z-index:99990;background:#111;color:#f5c542;border:1px solid #f5c542;border-radius:999px;padding:9px 14px;font:700 14px system-ui;box-shadow:0 4px 16px rgba(0,0,0,.5)","🏠 Casa");
+btn.type="button";btn.title="Servidor de casa (reserva)";
+var painel=el("div","position:fixed;inset:0;z-index:99991;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;padding:14px");
+var caixa=el("div","background:#141414;color:#f3ead2;border:1px solid #f5c542;border-radius:16px;max-width:520px;width:100%;max-height:92vh;overflow:auto;padding:18px;font:15px/1.5 system-ui");
+caixa.innerHTML="<h2 style='margin:0 0 4px;color:#f5c542;font-size:20px'>🏠 Servidor de casa — "+ROTULO+"</h2>"+
+"<p style='margin:0 0 12px'>Fonte <b>reserva</b>: guarda cópia dos projetos e mídia no computador de casa. A fonte principal continua a de sempre; nada é apagado.</p>"+
+"<label>Endereço (túnel https ou IP de casa)<br><input id='mkCasaUrl' style='width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #555;background:#000;color:#fff' placeholder='https://....trycloudflare.com'></label>"+
+"<label style='display:block;margin-top:10px'>Chave do servidor (fica só neste aparelho)<br><input id='mkCasaChave' type='password' style='width:100%;box-sizing:border-box;padding:11px;border-radius:10px;border:1px solid #555;background:#000;color:#fff'></label>"+
+"<label style='display:block;margin:12px 0'><input id='mkCasaAuto' type='checkbox'> Enviar cópia de reserva sozinho (ao abrir e a cada 10 min)</label>"+
+"<div id='mkCasaStatus' style='min-height:44px;background:#000;border:1px solid #444;border-radius:10px;padding:10px;margin-bottom:12px'></div>"+
+"<div style='display:grid;gap:9px'>"+
+"<button id='mkCasaTestar' style='padding:13px;border-radius:11px;border:0;background:#f5c542;color:#111;font-weight:800'>Salvar e testar ligação</button>"+
+"<button id='mkCasaEnviar' style='padding:13px;border-radius:11px;border:1px solid #f5c542;background:#222;color:#f5c542;font-weight:700'>Enviar cópia dos projetos pra casa agora</button>"+
+"<button id='mkCasaRestaurar' style='padding:13px;border-radius:11px;border:1px solid #888;background:#222;color:#eee'>Restaurar cópia da casa neste aparelho (não apaga nada)</button>"+
+"<button id='mkCasaVer' style='padding:13px;border-radius:11px;border:1px solid #888;background:#222;color:#eee'>Ver o que já tem guardado na casa</button>"+
+"<label style='padding:13px;border-radius:11px;border:1px solid #888;background:#222;color:#eee;text-align:center;cursor:pointer'>Enviar vídeo/foto pra casa e gerar link (QR)<input id='mkCasaArquivo' type='file' accept='video/*,image/*,audio/*' style='display:none'></label>"+
+"<button id='mkCasaFechar' style='padding:12px;border-radius:11px;border:0;background:#333;color:#fff'>Fechar</button></div>";
+painel.appendChild(caixa);
+function status(t){var s=caixa.querySelector("#mkCasaStatus");if(s)s.textContent=t;}
+function lerCampos(){var c={url:caixa.querySelector("#mkCasaUrl").value.trim(),chave:caixa.querySelector("#mkCasaChave").value.trim(),auto:caixa.querySelector("#mkCasaAuto").checked};salvarCfg(c);return c;}
+btn.onclick=function(){var c=cfg();caixa.querySelector("#mkCasaUrl").value=c.url||"http://192.168.1.82:8787";caixa.querySelector("#mkCasaChave").value=c.chave||"";caixa.querySelector("#mkCasaAuto").checked=!!c.auto;painel.style.display="flex";status(misto()?"⚠️ Endereço http numa página https: o navegador bloqueia. Troque pelo endereço https do túnel quando ele existir.":"Preencha endereço e chave e toque em testar.");};
+caixa.querySelector("#mkCasaFechar").onclick=function(){painel.style.display="none";};
+painel.addEventListener("click",function(e){if(e.target===painel)painel.style.display="none";});
+caixa.querySelector("#mkCasaTestar").onclick=async function(){lerCampos();status("Testando…");try{var j=await api.ping();status("✅ Ligado no servidor de casa (versão "+j.versao+"). Endereço e chave guardados neste aparelho.");}catch(e){status("⚠️ "+e.message);}};
+caixa.querySelector("#mkCasaEnviar").onclick=async function(){lerCampos();status("Enviando cópia…");try{status("✅ "+await window.__mkCasaEnviar());}catch(e){status("⚠️ "+e.message);}};
+caixa.querySelector("#mkCasaRestaurar").onclick=async function(){lerCampos();if(!confirm("Restaurar a cópia da casa neste aparelho? Nada é apagado: projetos com mesmo código são atualizados."))return;status("Restaurando…");try{status("✅ "+await window.__mkCasaRestaurar());}catch(e){status("⚠️ "+e.message);}};
+caixa.querySelector("#mkCasaVer").onclick=async function(){lerCampos();status("Consultando…");try{
+  var kv=await api.kvLista(SISTEMA),md=await api.midiaLista();
+  status("Na casa: "+(kv.documentos||[]).length+" documento(s) ["+(kv.documentos||[]).map(function(d){return d.chave;}).join(", ")+"] e "+(md.midia||[]).length+" mídia(s).");
+}catch(e){status("⚠️ "+e.message);}};
+caixa.querySelector("#mkCasaArquivo").onchange=async function(ev){lerCampos();var f=ev.target.files[0];ev.target.value="";if(!f)return;status("Subindo "+f.name+"…");try{var j=await api.midiaEnviar(f,true);status("✅ Guardado na casa. Link do QR (copie): "+j.urlCompleta);try{await navigator.clipboard.writeText(j.urlCompleta);}catch(e){}}catch(e){status("⚠️ "+e.message);}};
+function montar(){if(!document.body)return setTimeout(montar,300);document.body.appendChild(btn);document.body.appendChild(painel);}
+montar();
+async function auto(){var c=cfg();if(!c.auto||!c.url||!c.chave||misto())return;try{await window.__mkCasaEnviar();}catch(e){}}
+setTimeout(auto,8000);setInterval(auto,600000);
+})();
+
+</script>
 </body>
 </html>
