@@ -824,22 +824,11 @@ window.MK360_VERSION = "v152";
 <input id="musicFileCap" type="file" accept="audio/*" style="display:none">
 <p class="mut" id="musicNameCap">Sem música — o vídeo final sai sem áudio de fundo.</p>
 <div class="drivebox" id="spBox">
-<b>🎵 Música de fundo (prévia de 30 segundos)</b>
+<b>🎵 Música do TikTok (prévia de 30 segundos)</b>
 <div class="music-tabs">
-<button class="music-tab on" id="btnMusicTabSp" type="button">🎵 Spotify</button>
-<button class="music-tab" id="btnMusicTabIt" type="button">🔥 Tops do TikTok / do momento</button>
+<button class="music-tab on" id="btnMusicTabIt" type="button">🔥 Tops do TikTok / do momento</button>
 </div>
-<div id="musicPaneSp">
-<p class="mut" id="spStatus">Toque em Conectar meu Spotify: abre direto no Spotify já conectado neste celular.</p>
-<button class="btn sec" id="btnSpGoSettings" style="display:none">⚙ Abrir Configurações do Spotify</button>
-<div id="spSearchRow" style="display:none;margin-top:8px">
-<input id="spQuery" placeholder="Buscar música — ex.: nome da música ou do artista">
-<button class="btn" id="btnSpSearch">🔍 Buscar</button>
-</div>
-<p class="mut" id="spSearchStatus"></p>
-<div id="spResults" style="margin-top:8px"></div>
-</div>
-<div id="musicPaneIt" style="display:none">
+<div id="musicPaneIt">
 <p class="mut">Busca sem precisar de login nem de conta — é só digitar e escolher. As músicas que estão no TikTok aparecem aqui.</p>
 <input id="itQuery" placeholder="Buscar música — ex.: nome da música ou do artista">
 <button class="btn" id="btnItSearch">🔍 Buscar</button>
@@ -862,14 +851,13 @@ window.MK360_VERSION = "v152";
 <p class="mut">O vídeo final usa a música a partir desse ponto. Na prévia de 30 segundos dá para escolher dentro desses 30s; mandando o arquivo da música inteira do aparelho, dá para puxar até qualquer ponto, tipo o refrão.</p>
 </div>
 <div style="margin-top:10px">
-<b>🔎 Ouvir no YouTube / TikTok</b>
-<p class="mut">Abre a busca lá fora só para você ouvir e escolher a música. O aplicativo não baixa o áudio do YouTube nem do TikTok — para a música entrar no vídeo, escolha ela aqui na busca acima ou mande o arquivo da música do aparelho.</p>
+<b>🔎 Ouvir no TikTok</b>
+<p class="mut">Abre a busca no TikTok só para você ouvir e escolher a música. O aplicativo não baixa o áudio do TikTok — para a música entrar no vídeo, escolha ela aqui na busca acima ou mande o arquivo da música do aparelho.</p>
 <div style="display:flex;gap:8px">
-<button class="btn sec" id="btnMusicYouTube" type="button">▶ Buscar no YouTube</button>
 <button class="btn sec" id="btnMusicTikTok" type="button">🎵 Buscar no TikTok</button>
 </div>
 </div>
-<p class="mut">O Spotify e as Músicas do momento só deixam gravar o trechinho de 30 segundos da prévia da música. Se o vídeo for mais longo que 30 segundos, a música termina e o vídeo continua sem ela. Não dá para gravar a música inteira, mas dá para escolher onde ela começa dentro da prévia (arraste até o refrão no controle abaixo). Com o arquivo da música inteira do aparelho, dá para começar em qualquer ponto.</p>
+<p class="mut">As músicas do TikTok / do momento só deixam gravar o trechinho de 30 segundos da prévia da música. Se o vídeo for mais longo que 30 segundos, a música termina e o vídeo continua sem ela. Não dá para gravar a música inteira, mas dá para escolher onde ela começa dentro da prévia (arraste até o refrão no controle abaixo). Com o arquivo da música inteira do aparelho, dá para começar em qualquer ponto.</p>
 </div>
 </div>
 </div>
@@ -1279,7 +1267,7 @@ window.MK360_VERSION = "v152";
 <section class="screen" id="screen-settings">
 <div class="backrow"><button class="back" id="btnBackSettings">← Voltar</button></div>
 <h2>Configurações</h2>
-<p class="mut">Só o que é do sistema: moldura, gravação, Spotify, vídeos no servidor e instalação. Os eventos ficam na aba Eventos.</p>
+<p class="mut">Só o que é do sistema: moldura, gravação, música do TikTok, vídeos no servidor e instalação. Os eventos ficam na aba Eventos.</p>
 
 <div class="setcard">
 <h3>👥 Grupo / licença</h3>
@@ -1334,28 +1322,6 @@ window.MK360_VERSION = "v152";
 <option value="ambos">Ícone da MK + nome do evento</option>
 <option value="plataforma">Só "Plataforma 360"</option>
 </select>
-</div>
-
-<div class="setcard only-360" id="spSettingsCard">
-<h3>🎵 Música do Spotify</h3>
-<p class="mut">Escolha a música do tema no Spotify para tocar embaixo do vídeo. O Spotify só deixa gravar a prévia de 30 segundos da música — não a música inteira.</p>
-<label for="spClientId">Client ID do Spotify</label>
-<input id="spClientId" placeholder="Cole aqui o Client ID do aplicativo Spotify">
-<button class="btn" id="btnSpLogin">🎵 Conectar meu Spotify</button>
-<button class="btn sec" id="btnSpLogout" style="display:none">Sair do Spotify</button>
-<p class="mut" id="spAuthStatus">Não conectado ao Spotify.</p>
-<p class="mut">Sem conta no Spotify? Ao criar o evento tem a aba "Músicas do momento", que busca música sem precisar de login.</p>
-<details>
-<summary>Como criar o aplicativo no Spotify (passo a passo)</summary>
-<ol>
-<li>Abra <b>developer.spotify.com/dashboard</b> e entre com a sua conta do Spotify.</li>
-<li>Toque em <b>Create app</b> e dê um nome (exemplo: MK Captura 360).</li>
-<li>Em <b>Redirect URIs</b>, cole estes dois endereços, um de cada vez, tocando em Add: <b>https://360.mkaudiovisualoficial.com.br/</b> e <b>https://mk-audiovisual.github.io/mk-captura-360/</b></li>
-<li>Copie o <b>Client ID</b> que aparece no painel do aplicativo e cole no campo acima.</li>
-<li>Toque em <b>Conectar meu Spotify</b>: abre direto no Spotify já conectado neste celular, é só confirmar uma vez.</li>
-</ol>
-<p class="mut">É grátis e não precisa de senha nenhuma aqui: o login é feito na página do Spotify.</p>
-</details>
 </div>
 
 <div class="setcard">
@@ -1440,7 +1406,7 @@ window.MK360_VERSION = "v152";
 <li>O <b>tempo do vídeo final</b> depende dos efeitos marcados: cada um ocupa só um trecho (o reverso, por voltar o loop inteiro, alonga mais). O tempo estimado aparece na configuração dos efeitos. GIF usa no máximo 3 segundos de gravação, com a mesma sequência.</li>
 <li>Não há <b>estabilização</b> de imagem nem remoção de fundo por IA, e não há impressão de fotos: este aplicativo faz o vídeo da Plataforma 360 e a foto/tira do Totem.</li>
 <li>A <b>música de fundo</b> pode não entrar no vídeo final em alguns celulares — nesse caso o vídeo sai sem música e o original com áudio continua guardado.</li>
-<li>O <b>Spotify</b> só deixa gravar a prévia de 30 segundos da música — não a música inteira. Dentro desses 30 segundos dá para escolher onde ela começa (arraste até o refrão). A busca precisa de internet; sem internet, a música já escolhida continua entrando no vídeo final.</li>
+<li>A <b>música do TikTok</b> só deixa gravar a prévia de 30 segundos — não a música inteira. Dentro desses 30 segundos dá para escolher onde ela começa (arraste até o refrão). A busca precisa de internet; sem internet, a música já escolhida continua entrando no vídeo final.</li>
 <li>As <b>Músicas do momento</b> (iTunes) também só deixam gravar a prévia de 30 segundos — não a música inteira. A busca precisa de internet; a música já escolhida continua entrando no vídeo final sem internet.</li>
 <li>O <b>início por movimento</b> pode disparar se a luz mudar ou alguém passar atrás.</li>
 <li>Não há gravação em <b>240 quadros por segundo</b>: o celular grava no máximo o que a câmera do navegador permite, geralmente 30.</li>
@@ -3125,7 +3091,7 @@ async function ensureMusicPlaying(){
 }
 /* Nome da fonte da música escolhida, para mostrar na tela. */
 function musicSourceLabel(){
-  return (chosenTrack && chosenTrack.source === "itunes") ? "Músicas do momento" : "Spotify";
+  return "TikTok / músicas do momento";
 }
 function spUpdateChosenUI(){
   var mi = $("musicInfo"), mc = $("musicNameCap"), box = $("spChosen");
@@ -12800,8 +12766,8 @@ function renderTikTok(){
     var d=document.createElement("div"); d.className="ev-item";
     d.innerHTML="<b>"+(i+1)+". "+esc2(name)+"</b><br><span class=\"mut\">"+esc2(artist)+"</span>"+
       '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">'+
-      '<a class="btn sec" target="_blank" rel="noopener" href="https://open.spotify.com/search/'+q+'">🎵 Spotify</a>'+
-      '<a class="btn sec" target="_blank" rel="noopener" href="https://www.youtube.com/results?search_query='+q+'">▶ YouTube</a>'+
+      '<a class="btn sec" target="_blank" rel="noopener" href="https://www.tiktok.com/search?q='+q+'">🎵 TikTok</a>'+
+      
       '<button class="btn sec" type="button" data-a="choose">⭐ Escolher pra festa</button></div>';
     d.querySelector('[data-a="choose"]').addEventListener("click",function(){
       saveChosen(name,artist,"Mais tocadas do TikTok "+ttYear+" ("+(ttKind==="br"?"brasileiras":"internacionais")+")");
@@ -16669,9 +16635,9 @@ body{background:#0a0a0c!important}
   var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='TESTE — design novo';document.body.appendChild(selo);
   function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent.indexOf('TESTE')<0)av.textContent='TESTE design novo (base v152)';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
-  var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','spBox','btnMusicYouTube','btnMusicTikTok','btnDriveQrTotal'];
+  var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
-  var textos=[/e-?mail/i,/relat[óo]rio|resumo.*whatsapp/i,/slideshow|apresenta[çc][ãa]o.*galeria/i,/baixar todos/i,/fechar evento/i,/licen[çc]a|c[óo]digo do grupo/i,/spotify|tiktok|youtube/i,/ultra ?wide|balan[çc]o de cor|temperatura|matiz/i,/filtro de v[íi]deo/i,/client id|pasta do drive|ver v[íi]deos do drive/i,/contatos edit/i,/qualidade do servidor/i,/ip (manual|local)/i];
+  var textos=[/e-?mail/i,/relat[óo]rio|resumo.*whatsapp/i,/slideshow|apresenta[çc][ãa]o.*galeria/i,/baixar todos/i,/fechar evento/i,/licen[çc]a|c[óo]digo do grupo/i,/spotify|youtube/i,/ultra ?wide|balan[çc]o de cor|temperatura|matiz/i,/filtro de v[íi]deo/i,/client id|pasta do drive|ver v[íi]deos do drive/i,/contatos edit/i,/qualidade do servidor/i,/ip (manual|local)/i];
   var apagarVistos=0;
   document.querySelectorAll('button,a,label').forEach(function(el){
     var t=(el.textContent||'').trim();if(!t||t.length>80)return;
@@ -16770,7 +16736,7 @@ body.mk2-gravando #screen-capture .cam-abinhas,body.mk2-gravando #screen-capture
 #btnRec,#btnPhoto{box-shadow:0 0 0 6px rgba(240,180,41,.30),0 10px 34px rgba(0,0,0,.6)!important}
 #btnStopRec{background:linear-gradient(135deg,#ff5a5a,#c40000)!important;color:#fff!important;font-weight:900;border-radius:999px!important;padding:18px 34px!important;font-size:20px!important}
 /* 14. Sem Spotify/YouTube */
-#btnMusicTabSp,#spBox,#btnMusicYouTube,#btnSpLogin,#btnSpLogout,#spClientId{display:none!important}
+#btnMusicTabSp,#musicPaneSp,#spSettingsCard,#btnMusicYouTube,#btnSpLogin,#btnSpLogout,#spClientId{display:none!important}
 #btnMusicTikTok{display:inline-block!important}
 /* TV apresentacao */
 #mk2TV{position:fixed;inset:0;background:#000;z-index:100000;display:none;overflow:hidden}
@@ -19646,7 +19612,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-imprimir-a4-1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-so-tiktok1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -20248,6 +20214,34 @@ document.addEventListener("click",function(e){
   imprimirA4(srcAtual());
 },true);
 window.__mkImprimirA4={layout:layoutA4,html:htmlFolha,imprimir:imprimirA4,src:srcAtual};
+})();
+</script>
+
+<!-- 30/12 16:08: so TikTok na musica da 360 (Spotify fora de vez) -->
+<style id="mk-so-tiktok-css">
+#btnMusicTabSp,#musicPaneSp,#spSettingsCard,#mk100SpBox,#mk101SpSetup,#btnMusicYouTube{display:none!important}
+#spBox{visibility:visible}
+#musicPaneIt{display:block!important}
+#btnMusicTabIt,#btnMusicTikTok{display:inline-block!important}
+</style>
+<script id="mk-so-tiktok-js">
+(function(){
+function soTikTok(){
+  ["btnMusicTabSp","musicPaneSp","spSettingsCard","mk100SpBox","mk101SpSetup","btnMusicYouTube"].forEach(function(id){
+    var e=document.getElementById(id); if(e)e.remove();
+  });
+  var box=document.getElementById("spBox");
+  if(box)box.classList.remove("mk-teste-escondido");
+  var pane=document.getElementById("musicPaneIt");
+  if(pane){pane.style.display="block";pane.classList.remove("mk-teste-escondido");}
+  var tab=document.getElementById("btnMusicTabIt");
+  if(tab){tab.classList.remove("mk-teste-escondido");tab.classList.add("on");}
+  var tk=document.getElementById("btnMusicTikTok");
+  if(tk){tk.classList.remove("mk-teste-escondido");tk.style.display="inline-block";}
+  window.__mkSoTikTok={spotifyNaTela:!!document.querySelector("#btnMusicTabSp,#musicPaneSp,#spSettingsCard"),
+    tiktokVisivel:!!(pane&&pane.style.display!=="none"),em:Date.now()};
+}
+soTikTok(); setInterval(soTikTok,1500);
 })();
 </script>
 </body>
