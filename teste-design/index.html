@@ -4760,6 +4760,69 @@ function idbDel(store, key){
     tx.onabort = function(){ rej(tx.error || new Error("A gravação no aparelho foi interrompida.")); };
   }); });
 }
+/* 30/12 11:34 (foto do dono): o aviso "Demorou mais que o normal"
+   apareceu e o projeto NAO criou. Causa: criar esperava o
+   idbPut("events") terminar, e a gravacao no banco do aparelho
+   ficou pendurada mais de 10s (banco ocupado pelas sincronizacoes
+   de fundo / muitas abas abertas) — o vigia destravou o botao,
+   mas projeto nenhum tinha nascido na tela.
+   Correcao: criar NAO espera banco nem rede. O projeto nasce na
+   hora, fica guardado numa copia pendente no aparelho, a tela abre
+   na hora e a gravacao no banco vai por tras com tentativas.
+   Se fechar o aplicativo no meio, na proxima abertura a copia
+   pendente grava sozinha. */
+function mkProjetoPendenteSalvar(ev){
+  try{
+    localStorage.setItem("mk360ProjetoPendente:" + ev.id, JSON.stringify(ev));
+  }catch(e){
+    try{
+      var leve = Object.assign({}, ev);
+      delete leve.framePngData; delete leve.totemExtraImgData; delete leve.framePng;
+      localStorage.setItem("mk360ProjetoPendente:" + ev.id, JSON.stringify(leve));
+    }catch(e2){}
+  }
+}
+function mkProjetoPendenteLer(id){
+  try{
+    var cru = localStorage.getItem("mk360ProjetoPendente:" + id);
+    return cru ? JSON.parse(cru) : null;
+  }catch(e){ return null; }
+}
+function mkGravarProjetoFundo(ev){
+  var copia = ev;
+  var tentativa = 0;
+  function tentar(){
+    tentativa++;
+    return Promise.race([
+      idbPut("events", copia),
+      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("banco demorou")); }, 6000); })
+    ]).then(function(){
+      try{ localStorage.removeItem("mk360ProjetoPendente:" + copia.id); }catch(e){}
+      window.__mkProjetoGravado = copia.id;
+      return true;
+    }).catch(function(){
+      /* banco pendurado: forca reabrir na proxima tentativa */
+      try{ dbPromise = null; }catch(e){}
+      if(tentativa >= 5) return false; /* copia pendente fica p/ proxima abertura */
+      return new Promise(function(res){ setTimeout(res, tentativa * 1500); }).then(tentar);
+    });
+  }
+  var p = tentar();
+  window._mkGravarFundo = p;
+  return p;
+}
+/* copias pendentes de uma criacao interrompida gravam sozinhas */
+setTimeout(function(){
+  try{
+    for(var i = 0; i < localStorage.length; i++){
+      var k = localStorage.key(i);
+      if(k && k.indexOf("mk360ProjetoPendente:") === 0){
+        var evP = mkProjetoPendenteLer(k.slice("mk360ProjetoPendente:".length));
+        if(evP && evP.id) mkGravarProjetoFundo(evP);
+      }
+    }
+  }catch(e){}
+}, 1500);
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
 async function downloadBlob(blob, name){
   if(window.mkCorrigirMp4WhatsApp && /\.mp4$/i.test(name || "")) blob = await window.mkCorrigirMp4WhatsApp(blob); /* v107 */
@@ -4838,7 +4901,15 @@ async function loadEvents(){
   }catch(e){ $("eventList").innerHTML = '<p class="mut">Não consegui abrir a lista de eventos neste navegador.</p>'; }
 }
 async function openEvent(id){
-  var ev = await idbGet("events", id); if(!ev) return;
+  var ev = null;
+  try{
+    ev = await Promise.race([
+      idbGet("events", id),
+      new Promise(function(res){ setTimeout(function(){ res(null); }, 1500); })
+    ]);
+  }catch(e){}
+  if(!ev) ev = mkProjetoPendenteLer(id); /* 30/12 11:34: banco lento nao segura abrir */
+  if(!ev) return;
   mkRegistrarTipoProjeto(ev);
   currentEventId = id;
   $("eventOpen").style.display = "block";
@@ -5242,7 +5313,7 @@ $("btnConfirmCreateEvent").addEventListener("click", async function(){
        trava de duplicado impede criar dois iguais. */
     await Promise.race([
       confirmarCriarEventoReal(name),
-      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("demorou")); }, 10000); })
+      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("demorou")); }, 5000); })
     ]);
   }
   catch(e){
@@ -5266,7 +5337,13 @@ async function confirmarCriarEventoReal(name){
   var eraEdicao = !!editingEventId;
   var ev;
   if(eraEdicao){
-    ev = await idbGet("events", editingEventId);
+    try{
+      ev = await Promise.race([
+        idbGet("events", editingEventId),
+        new Promise(function(res){ setTimeout(function(){ res(null); }, 1500); })
+      ]);
+    }catch(e){ ev = null; }
+    if(!ev) ev = mkProjetoPendenteLer(editingEventId);
     if(!ev){ ev = {id: editingEventId, createdAt: Date.now()}; }
     if(ev.fxScope) scope = ev.fxScope; /* v94: editar nome/data nao apaga o scope dos efeitos */
     ev.name = name; ev.date = $("evDate").value || ""; ev.client = ($("evClient").value || "").trim();
@@ -5302,7 +5379,11 @@ async function confirmarCriarEventoReal(name){
      hora e o servidor sobe por tras; pastaPendente faz tentar de novo
      ao abrir/sincronizar se a internet falhar. */
   if(!eraEdicao) ev.pastaPendente = true;
-  await idbPut("events", ev);
+  /* 30/12 11:34: NAO espera o banco do aparelho (pendurou >10s na
+     foto dele e o projeto nao nasceu). Copia pendente guarda na
+     hora, a tela abre ja e a gravacao vai por tras com tentativas. */
+  mkProjetoPendenteSalvar(ev);
+  var _gravandoFundo = mkGravarProjetoFundo(ev);
   emCriacaoEvento = false;
   editingEventId = null;
   currentEventId = ev.id;
@@ -5317,8 +5398,15 @@ async function confirmarCriarEventoReal(name){
       if(!eraEdicao){ try{ await sbCriarPastaEvento(_evServidor); }catch(e){} }
     })();
   }, 30);
-  /* abrir/galeria tambem por tras: nao segura a criacao */
-  setTimeout(function(){ try{ openEvent(ev.id); }catch(e){} }, 60);
+  /* abrir/galeria tambem por tras: nao segura a criacao. Abre quando
+     a gravacao terminar ou em 900ms (copia pendente cobre o resto). */
+  var _abriuProjeto = false;
+  function _abrirProjetoCriado(){
+    if(_abriuProjeto) return; _abriuProjeto = true;
+    try{ openEvent(ev.id); }catch(e){}
+  }
+  _gravandoFundo.then(_abrirProjetoCriado);
+  setTimeout(_abrirProjetoCriado, 900);
 }
 $("btnBackCreateEvent").addEventListener("click", function(){
   emCriacaoEvento = false; editingEventId = null;
