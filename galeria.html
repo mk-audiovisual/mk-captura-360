@@ -362,15 +362,74 @@ function buscarPrincipal(){
     });
   });
 }
+/* 30/12 17:23 (defeito do dono): relatorio 4/4 mas galeria vazia.
+   Causa: principal sem a rota nova (404) + apoio com indice vazio.
+   Regra: galeria espelha o Servidor MK principal; apoio so se der
+   errado — e NUNCA vazia havendo video em algum servidor. Principal
+   vazio com apoio cheio mostra o apoio; os dois cheios mesclam sem
+   duplicar (link do principal ganha). */
+var _fonteGaleria = ""; /* "principal" | "apoio" | "" — aviso discreto */
+function chaveNomeMidia(v){
+  /* Mesmo video, tres nomes: principal "projeto__id_nome.mp4", apoio
+     API "id_nome.mp4", galeria.json "nome.mp4". Normaliza pra mesclar. */
+  var base = String((v && (v.caminho || v.nome)) || "").split("/").pop().toLowerCase();
+  var i = base.indexOf("__"); if(i >= 0) base = base.slice(i + 2);
+  var m = base.match(/^id[a-z0-9]{6,}_(.+)$/); if(m) base = m[1];
+  return base;
+}
+function mesclarListas(principal, apoio){
+  var out = [], vistos = {};
+  (principal || []).forEach(function(v){
+    if(!v) return;
+    var k = chaveNomeMidia(v);
+    if(k && vistos[k]) return;
+    if(k) vistos[k] = v;
+    out.push(v);
+  });
+  (apoio || []).forEach(function(v){
+    if(!v) return;
+    var k = chaveNomeMidia(v);
+    if(k && vistos[k]){
+      /* duplicado: link do principal fica; apoio completa os dados */
+      var p = vistos[k];
+      if(!p.convidado && v.convidado) p.convidado = v.convidado;
+      if(!p.tamanho && v.tamanho) p.tamanho = v.tamanho;
+      if(!p.criadoEm && v.criadoEm) p.criadoEm = v.criadoEm;
+      if(p.diasRestantes === null || p.diasRestantes === undefined) p.diasRestantes = v.diasRestantes;
+      return;
+    }
+    if(k) vistos[k] = v;
+    out.push(v);
+  });
+  return out;
+}
+function buscarApoio(){
+  return Promise.all([listarPorAPI().catch(function(){ return null; }),
+                      lerGaleriaJson().catch(function(){ return null; }),
+                      listarSubindo().catch(function(){ return []; })])
+  .then(function(r){
+    var lista = mesclarListas(r[0] || [], (r[1] && r[1].videos) || []);
+    _fonteGaleria = lista.length ? "apoio" : "";
+    return [lista, r[1], r[2]];
+  });
+}
 function buscarDados(){
   return buscarPrincipal().then(function(principal){
-    /* principal respondeu: espelho manda, apoio nem entra */
-    return [principal, lerGaleriaJson().catch(function(){ return null; }), []];
+    if(principal && principal.length){
+      /* principal tem video: ele manda. Indice do apoio entra so pra
+         nome do evento/convidado e pra nao esconder video que so
+         existe no apoio (mescla sem duplicar, await de verdade). */
+      return lerGaleriaJson().catch(function(){ return null; }).then(function(json){
+        _fonteGaleria = "principal";
+        return [mesclarListas(principal, (json && json.videos) || []), json, []];
+      });
+    }
+    /* principal respondeu vazio: apoio pode ter — nunca galeria vazia
+       havendo video em algum servidor */
+    return buscarApoio();
   }).catch(function(){
-    /* deu errado no principal: apoio CSMM/MK como antes */
-    return listarPorAPI().catch(function(){ return null; }).then(function(api){
-      return Promise.all([Promise.resolve(api), lerGaleriaJson().catch(function(){ return null; }), listarSubindo()]);
-    });
+    /* deu errado no principal (404/sem rota/fora do ar): apoio CSMM/MK */
+    return buscarApoio();
   });
 }
 function chaveLista(lista){
@@ -393,7 +452,7 @@ function aplicarResultado(res){
     if(porJson && porJson.nome){
       todos.forEach(function(v){
         var jv = null;
-        for(var i=0;i<porJson.videos.length;i++){ if(porJson.videos[i].caminho === v.caminho){ jv = porJson.videos[i]; break; } }
+        for(var i=0;i<porJson.videos.length;i++){ if(porJson.videos[i].caminho === v.caminho || chaveNomeMidia(porJson.videos[i]) === chaveNomeMidia(v)){ jv = porJson.videos[i]; break; } }
         if(jv){ v.convidado = jv.convidado || v.convidado; v.leve = jv.leve; v.tamanho = v.tamanho || jv.tamanho; }
       });
     }
@@ -463,7 +522,7 @@ function atualizarGaleria(){
       var bar = card.querySelector(".sub-bar"); if(bar) bar.style.width = sv.pct + "%";
     });
     var ln = $("liveNote");
-    if(ln){ ln.style.display = ""; ln.textContent = "🔄 Ao vivo — atualiza sozinha a cada 3 segundos • última atualização " + new Date().toLocaleTimeString("pt-BR"); }
+    if(ln){ ln.style.display = ""; ln.textContent = "🔄 Ao vivo — atualiza sozinha a cada 3 segundos • última atualização " + new Date().toLocaleTimeString("pt-BR") + (_fonteGaleria === "principal" ? " • Servidor MK" : _fonteGaleria === "apoio" ? " • servidor reserva" : ""); }
   }).catch(function(){ /* sem internet nesta volta: tenta de novo em 3 s */ })
   .then(function(){ atualizando = false; });
 }
