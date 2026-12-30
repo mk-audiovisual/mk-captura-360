@@ -17848,5 +17848,211 @@ window.__mkMoldurasNovas={abrir:abrir,fechar:fechar};
 #mk122Tipos,#mk125CabinePanel{display:none!important}
 body.totem #mk125BtnQuadradosCap{margin-right:0!important}
 </style>
+<!-- ===== TOTEM CLIENTE VOLTA + MOLDURA MANDA + IMPRIMIR SO TOTEM (30/12 07:34) =====
+     Regressao: sumiu perfil/Iniciar, so camera vazia. Causa: a sessao de
+     operador ficava gravada (sessionStorage) e, ao voltar pro Totem, a tela
+     do cliente nunca reabria; com a lateral antiga escondida, sobrava a
+     camera vazia. Correcao: operador vale so nesta permanencia na captura;
+     saiu/reentrou/reabriu, cliente ve Iniciar de novo. Botao Operador FICA
+     (dono gostou); dentro do operador, so configuracao (menu + bolinha),
+     SEM lateral de perfil antiga. Perfil so depois do Iniciar do cliente.
+     Moldura manda: modelo de casamento ou PNG escolhido define sozinho
+     quantidade/layout/medida e os quadrados; nao perguntar formato.
+     Imprimir e so do Totem: fora da 360 (final/galeria). Oficial intocado. -->
+<style id="mk-totem-volta-css">
+/* operador: configuracao visivel, lateral de perfil antiga nunca */
+html.mk-op body.totem #mk122Tipos,html.mk-op body.totem #mk125CabinePanel{display:none!important}
+html.mk-op body.totem #mk142Circulo{opacity:1!important;visibility:visible!important;pointer-events:auto!important}
+#mkTotem2Operador{display:block!important}
+/* imprimir so no Totem (separacao total Totem x 360) */
+html:not(.mk-eh-totem) #mk2BtnPrint,
+html:not(.mk-eh-totem) [data-mk2v="print"],
+html:not(.mk-eh-totem) #cabinePrint,
+html:not(.mk-eh-totem) .mk129-lateral [data-mk129="print"]{display:none!important}
+/* moldura escolhida manda: formato manual some, fica o aviso */
+body.mk-moldura-manda #totemMedidaRow,body.mk-moldura-manda #totemCountRow,
+body.mk-moldura-manda #totemLayoutRow,body.mk-moldura-manda #mk2Modelos{display:none!important}
+#mkMolduraMandaInfo{display:none;border:2px solid #d4af37;border-radius:14px;padding:13px 14px;
+margin:12px 0;background:rgba(212,175,55,.10);font:800 16px/1.45 system-ui;color:#ffe9a8}
+body.mk-moldura-manda #mkMolduraMandaInfo{display:block}
+</style>
+<script id="mk-totem-volta-js">
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+var operadorNestaPermanencia=false, eraTotem=false, overlayForaDesde=0;
+
+/* reabrir/recarregar sempre comeca no cliente (Iniciar), nao preso no operador */
+try{sessionStorage.removeItem("mk2TotemOperador");}catch(e){}
+document.documentElement.classList.remove("mk-op");
+
+function ehTotem(){
+  try{
+    if(window.v118TipoAberto==="totem")return true;
+    if(typeof captureMode!=="undefined"&&captureMode==="totem")return true;
+  }catch(e){}
+  return document.body.classList.contains("totem");
+}
+function naCapturaTotem(){
+  var cap=$("screen-capture");
+  return !!(cap&&cap.classList.contains("on")&&document.body.classList.contains("totem"));
+}
+function ocupado(){
+  try{return !!(window._contando||window._photoBusy||(typeof totemBusy!=="undefined"&&totemBusy));}catch(e){return false;}
+}
+function finalAtivo(){
+  var sp=$("screen-preview"),cab=$("cabine");
+  return !!((sp&&sp.classList.contains("mk129-final")&&sp.classList.contains("on"))||
+            (cab&&cab.classList.contains("mk129-final")&&cab.classList.contains("on")));
+}
+function mostrarCliente(){
+  operadorNestaPermanencia=false;
+  try{sessionStorage.removeItem("mk2TotemOperador");}catch(e){}
+  document.documentElement.classList.remove("mk-op");
+  document.body.classList.remove("mk138-limpo","mk2-oculto");
+  if(window.__mkTotem2&&__mkTotem2.mostrarInicio)__mkTotem2.mostrarInicio();
+}
+/* botao Operador FICA; clicou, so configuracao do operador, sem perfil */
+document.addEventListener("click",function(e){
+  var t=e.target;if(!t||!t.closest)return;
+  if(t.closest("#mkTotem2Operador")){
+    operadorNestaPermanencia=true;
+    setTimeout(function(){
+      document.body.classList.remove("mk138-limpo","mk2-oculto");
+      var lat=$("mk122Tipos");if(lat)lat.style.display="none";
+      var pan=$("mk125CabinePanel");if(pan)pan.style.display="none";
+    },60);
+  }
+  if(t.closest("#mk2MenuTotem"))operadorNestaPermanencia=false;
+  /* imprimir fora do Totem nao entra, nem por clique forcado */
+  if(t.closest('#mk2BtnPrint,[data-mk2v="print"],#cabinePrint,.mk129-lateral [data-mk129="print"]')&&!ehTotem()){
+    e.preventDefault();e.stopPropagation();
+  }
+},true);
+
+/* ---------- a moldura manda no formato ---------- */
+var pngAnalisadoSrc="", pngInfo=null;
+function aplicarFormato(n,layout,medida,rects){
+  try{
+    if(typeof totemCount==="undefined")return;
+    totemCount=Math.max(1,Math.min(4,n));totemLayout=layout;totemMedida=medida;
+    if(rects&&rects.length&&typeof totemEditorAtual==="function"){
+      var ed=totemEditorAtual();
+      for(var i=0;i<4;i++)ed.rects[i]=rects[Math.min(i,rects.length-1)];
+      ed.moldura={escala:1,x:0,y:0};totemEditor=ed;
+    }else if(typeof totemEditorPadrao==="function"){
+      totemEditor=totemEditorPadrao();
+    }
+    if(typeof saveTotemCfg==="function")saveTotemCfg();
+    if(typeof syncTotemChips==="function")syncTotemChips();
+    if(typeof totemEditorDesenhar==="function")totemEditorDesenhar();
+  }catch(e){}
+}
+/* buracos transparentes da moldura PNG = quadrados ja definidos nela */
+function analisarPng(img){
+  try{
+    var W=180,H=Math.max(60,Math.round(180*img.naturalHeight/img.naturalWidth));
+    var c=document.createElement("canvas");c.width=W;c.height=H;
+    var x=c.getContext("2d",{willReadFrequently:true});x.drawImage(img,0,0,W,H);
+    var d=x.getImageData(0,0,W,H).data,seen=new Uint8Array(W*H),boxes=[];
+    function transp(i){return d[i*4+3]<40;}
+    for(var p=0;p<W*H;p++){
+      if(seen[p]||!transp(p))continue;
+      var fila=[p];seen[p]=1;var minx=W,miny=H,maxx=0,maxy=0,area=0;
+      while(fila.length){
+        var q=fila.pop(),qx=q%W,qy=(q/W)|0;area++;
+        if(qx<minx)minx=qx;if(qx>maxx)maxx=qx;if(qy<miny)miny=qy;if(qy>maxy)maxy=qy;
+        var viz=[q-1,q+1,q-W,q+W];
+        for(var v=0;v<4;v++){var r=viz[v];
+          if(r<0||r>=W*H||seen[r]||!transp(r))continue;
+          if(Math.abs((r%W)-qx)>1)continue;
+          seen[r]=1;fila.push(r);}
+      }
+      var bw=maxx-minx+1,bh=maxy-miny+1;
+      if(area>W*H*0.04&&bw>W*0.25&&bh>H*0.06)
+        boxes.push({x:minx/W,y:miny/H,w:bw/W,h:bh/H,area:area});
+    }
+    boxes.sort(function(a,b){return (Math.abs(a.y-b.y)>0.08)?a.y-b.y:a.x-b.x;});
+    if(boxes.length>4)boxes=boxes.slice(0,4);
+    return boxes;
+  }catch(e){return [];}
+}
+function formatoDaMoldura(){
+  /* 1) modelo de casamento: slots de cabine mandam (3 fotos) */
+  var casId=null;
+  try{casId=(window.__mkCas&&__mkCas.atual)?__mkCas.atual():null;}catch(e){}
+  if(casId){
+    var tirinha=(casId===3);
+    return {n:3,layout:"tira",medida:tirinha?"tira":"normal",rects:null,
+      txt:"💍 A moldura manda: este modelo tira 3 fotos"+(tirinha?" e sai em tira 720×2160":"")+", encaixadas nos quadrados do modelo. Não precisa escolher formato."};
+  }
+  /* 2) moldura PNG do Totem: medida e buracos transparentes mandam */
+  var img=null;
+  try{img=(typeof totemFrameImg!=="undefined")?totemFrameImg:null;}catch(e){}
+  if(img&&img.naturalWidth){
+    if(pngAnalisadoSrc!==img.src){
+      pngAnalisadoSrc=img.src;
+      var medida=(img.naturalHeight/img.naturalWidth>2.4)?"tira":"normal";
+      var boxes=analisarPng(img),n=boxes.length||((typeof totemCount!=="undefined")?totemCount:1);
+      var layout=n<=1?"unica":(n===2&&(boxes[1]&&boxes[0]&&Math.abs(boxes[1].x-boxes[0].x)>Math.abs(boxes[1].y-boxes[0].y))?"lado":(n===4&&boxes[1]&&Math.abs(boxes[1].x-boxes[0].x)>0.2?"grade":"tira"));
+      pngInfo={n:n,layout:layout,medida:medida,rects:boxes.length?boxes:null,
+        txt:"🖼 A moldura manda: "+n+(n===1?" foto":" fotos")+(medida==="tira"?", sai em tira 720×2160":", foto normal 1080×1920")+", encaixada"+(n===1?"":"s")+" nos quadrados transparentes da moldura. Não precisa escolher formato."};
+    }
+    return pngInfo;
+  }
+  pngAnalisadoSrc="";pngInfo=null;
+  return null;
+}
+var ultimoFormato="";
+function molduraManda(forcar){
+  var f=formatoDaMoldura();
+  document.body.classList.toggle("mk-moldura-manda",!!f);
+  var sec=$("secTotem");
+  if(sec&&f&&!$("mkMolduraMandaInfo")){
+    var info=document.createElement("div");info.id="mkMolduraMandaInfo";
+    var ref=$("totemMedidaRow");
+    if(ref&&ref.parentNode)ref.parentNode.insertBefore(info,ref);
+    else sec.insertBefore(info,sec.firstChild);
+  }
+  var infoEl=$("mkMolduraMandaInfo");
+  if(infoEl&&f)infoEl.textContent=f.txt;
+  if(!f){ultimoFormato="";return;}
+  var chave=f.n+"|"+f.layout+"|"+f.medida+"|"+(f.rects?f.rects.length:0);
+  if(forcar||chave!==ultimoFormato){ultimoFormato=chave;aplicarFormato(f.n,f.layout,f.medida,f.rects);}
+}
+/* antes de tirar, reafirma: quantidade da moldura, nao da escolha manual */
+document.addEventListener("click",function(e){
+  var t=e.target;if(t&&t.closest&&t.closest("#btnPhoto,#cabineShoot"))molduraManda(true);
+},true);
+
+/* ---------- vigia: nunca camera vazia sem Iniciar ---------- */
+setInterval(function(){
+  try{
+    document.documentElement.classList.toggle("mk-eh-totem",ehTotem());
+    molduraManda(false);
+    var dentro=naCapturaTotem(),ov=$("mkTotem2");
+    var overlayOn=!!(ov&&ov.classList.contains("on"));
+    if(dentro&&!eraTotem&&!operadorNestaPermanencia&&!overlayOn&&!ocupado()&&!finalAtivo()){
+      mostrarCliente();
+    }
+    if(!dentro&&eraTotem){
+      /* saiu da captura: proxima entrada volta pro cliente */
+      operadorNestaPermanencia=false;
+      try{sessionStorage.removeItem("mk2TotemOperador");}catch(e){}
+    }
+    if(dentro&&operadorNestaPermanencia){
+      document.body.classList.remove("mk138-limpo","mk2-oculto");
+    }
+    if(dentro&&!overlayOn&&!operadorNestaPermanencia&&!ocupado()&&!finalAtivo()){
+      if(!overlayForaDesde)overlayForaDesde=Date.now();
+      else if(Date.now()-overlayForaDesde>3500){overlayForaDesde=0;mostrarCliente();}
+    }else overlayForaDesde=0;
+    eraTotem=dentro;
+  }catch(e){}
+},400);
+window.__mkTotemVolta={mostrarCliente:mostrarCliente,molduraManda:molduraManda,
+  operador:function(){return operadorNestaPermanencia;}};
+})();
+</script>
 </body>
 </html>
