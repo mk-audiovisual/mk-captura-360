@@ -1148,6 +1148,7 @@ window.MK360_VERSION = "v152";
 <button type="button" id="qrFonteServidor">☁ QR Servidor MK</button>
 <button type="button" id="qrFonteDrive" class="drive">📁 QR Google Drive</button>
 <button type="button" id="qrFonteOffline">📡 QR Offline (mesma rede)</button>
+<button type="button" id="qrFonteCasa">🏠 QR Servidor de casa</button>
 </div>
 <p class="mut" id="qrFonteStatus">Servidor CSMM escolhido — QR baixa do servidor novo (5 dias).</p>
 <div id="finalQrMirror"><p class="mut">O QR Code aparece aqui assim que o vídeo final ficar pronto — o cliente escaneia e aguarda a subida.</p></div>
@@ -5361,10 +5362,10 @@ function sbFonteAtual(arg){
     if(!f){ /* v120: migra a escolha global antiga para as duas areas, uma vez */
       var g=localStorage.getItem("mk360_qr_fonte");
       if(!localStorage.getItem("mk360_v119_csmm")){ localStorage.setItem("mk360_v119_csmm","1"); if(!g||g==="servidor") g="csmm"; }
-      f=(g==="csmm"||g==="servidor"||g==="drive"||g==="offline")?g:"csmm";
+      f=(g==="csmm"||g==="servidor"||g==="drive"||g==="offline"||g==="casa")?g:"csmm";
       localStorage.setItem(mkFonteChave(tipo),f);
     }
-    if(f==="csmm"||f==="servidor"||f==="drive"||f==="offline") return f;
+    if(f==="csmm"||f==="servidor"||f==="drive"||f==="offline"||f==="casa") return f;
   }catch(e){}
   return "csmm";
 }
@@ -5390,9 +5391,10 @@ function sbPathFor(v){ v.tipoProjeto=mkTipoDe(v); v.areaPasta=mkAreaPasta(v.tipo
 function clienteVideoUrl(v){
   if(!v) return "";
   var path = v.sbPath || sbPathFor(v);
-  var fonte = v.sbFonte || (sbFonteAtual(v)==="servidor" ? "servidor" : "csmm");
+  var fonte = v.sbFonte || (sbFonteAtual(v)==="servidor" ? "servidor" : sbFonteAtual(v)==="casa" ? "casa" : "csmm");
+  var _casa=""; try{ var _cc=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}"); var _cu=String(v.casaBase||_cc.url||"").trim().replace(/\/+$/,""); if(/^https:\/\//i.test(_cu)) _casa="&casa="+encodeURIComponent(_cu); }catch(e){} /* casa 30/12: cliente acha a midia da casa/reserva */
   var _mus=""; try{ if(typeof chosenTrack!=="undefined" && chosenTrack && chosenTrack.preview_url) _mus="&musica="+encodeURIComponent(chosenTrack.preview_url)+"&musicaNome="+encodeURIComponent((chosenTrack.name||"")+(chosenTrack.artist?" — "+chosenTrack.artist:"")); }catch(e){}
-  return location.origin + location.pathname + "?clienteVideo=" + encodeURIComponent(path) + "&nome=" + encodeURIComponent(v.name || "video-360-mk.mp4") + "&area=" + mkTipoDe(v) + (fonte==="csmm" ? "&fonte=csmm" : "") + _mus; /* v123 musica na espera */
+  return location.origin + location.pathname + "?clienteVideo=" + encodeURIComponent(path) + "&nome=" + encodeURIComponent(v.name || "video-360-mk.mp4") + "&area=" + mkTipoDe(v) + (fonte==="csmm" ? "&fonte=csmm" : fonte==="casa" ? "&fonte=casa" : "") + _casa + _mus; /* v123 musica na espera */
 }
 /* v69: porcentagem REAL da subida para a pagina do cliente (QR).
    O operador publica um JSON pequeno em _progresso/<evento>/<id>.json
@@ -6708,7 +6710,7 @@ async function sbEnviarVideo(v, btn, opts){
     if(!envio) throw new Error("Não consegui preparar o arquivo para enviar.");
     var blobEnvio = envio.blob;
     var _ultPct = -1; v._ultPctEnvio = 0;
-    v.tipoProjeto=mkTipoDe(v); v.areaPasta=mkAreaPasta(v.tipoProjeto); var _fonteUso = sbAlvo(sbFonteAtual(v)==="servidor"?"servidor":"csmm",path).fonte; v.sbFonte = _fonteUso; /* v120 hibrido da area */
+    v.tipoProjeto=mkTipoDe(v); v.areaPasta=mkAreaPasta(v.tipoProjeto); var _fonteEscolhida = sbFonteAtual(v); var _fonteUso = _fonteEscolhida==="casa" ? "casa" : sbAlvo(_fonteEscolhida==="servidor"?"servidor":"csmm",path).fonte; v.sbFonte = _fonteUso; /* v120 hibrido da area + casa 30/12 */
     var _prog = function(p){
       if(p === _ultPct) return; _ultPct = p; v._ultPctEnvio = p; sbPublicarProgresso(v, p, "subindo");
       if(btn) btn.textContent = "☁ Enviando... " + p + "%";
@@ -6716,7 +6718,13 @@ async function sbEnviarVideo(v, btn, opts){
       var b2 = $("sbProgBar"); if(b2) b2.style.width = p + "%";
     };
     try{
-      await sbUploadArquivo(path, blobEnvio, _prog, _fonteUso);
+      if(_fonteUso==="casa"){
+        if(!window.MKCasa || !window.MKCasa.enviarVideoCliente) throw new Error("Servidor de casa não configurado neste aparelho (botão 🏠 Casa).");
+        var _jc = await window.MKCasa.enviarVideoCliente(v, blobEnvio, _prog);
+        v.casaNome=_jc.nome; v.casaUrl=_jc.urlCompleta; v.casaBase=_jc.base;
+      } else {
+        await sbUploadArquivo(path, blobEnvio, _prog, _fonteUso);
+      }
     }catch(e1){
       /* v119 HIBRIDO AUTOMATICO: fonte escolhida falhou -> reserva entra sozinha
          (CSMM <-> MK; se os dois falharem e o Drive ja foi autorizado, vai pro Drive) */
@@ -6747,15 +6755,28 @@ async function sbEnviarVideo(v, btn, opts){
             sbSetStatus("⚠ Supabase e Drive não responderam — reserva local: guardado neste aparelho, na fila, e o QR offline mesma rede continua valendo.");
           }
         } else {
-          sbSetStatus("⚠ Supabase não respondeu — reserva local: guardado neste aparelho, na fila, e o QR offline mesma rede continua valendo.");
+          sbSetStatus("⚠ Supabase não respondeu — tentando a reserva do servidor de casa…");
         }
-        throw e2;
+        /* casa 30/12: reserva final — se CSMM/MK/Drive falharem e a Casa
+           estiver configurada, o video sobe pra casa e a pagina do cliente
+           (que leva &casa= no QR) acha a midia publica la. */
+        if(window.MKCasa && window.MKCasa.configurada && window.MKCasa.configurada()){
+          try{
+            _ultPct = -1;
+            var _jr = await window.MKCasa.enviarVideoCliente(v, blobEnvio, _prog);
+            v.casaNome=_jr.nome; v.casaUrl=_jr.urlCompleta; v.casaBase=_jr.base; _fonteUso="casa"; v.sbFonte="casa";
+            sbSetStatus("✅ Subiu pela reserva do servidor de casa — QR do cliente baixando da casa.");
+          }catch(eCasa){
+            sbSetStatus("⚠ Nenhuma fonte respondeu — reserva local: guardado neste aparelho, na fila, e o QR offline mesma rede continua valendo.");
+            throw e2;
+          }
+        } else throw e2;
       }
     }
     sbPublicarProgresso(v, 100, "pronto"); sbLimparProgresso(v, 20000); /* v69 */
     v.sbPath = path;
     v.sbFonte = _fonteUso; /* v119 hibrido: fonte que realmente subiu */
-    v.sbLink = sbPublicUrl(path, v.sbFonte);
+    v.sbLink = _fonteUso==="casa" ? (v.casaUrl || "") : sbPublicUrl(path, v.sbFonte);
     v.sbUploadedAt = Date.now();
     v.sbCreatedAt = new Date(v.sbUploadedAt).toISOString();
     v.sbLeve = envio.leve;
@@ -6764,7 +6785,7 @@ async function sbEnviarVideo(v, btn, opts){
     if(lastSavedVideo && lastSavedVideo.id === v.id) lastSavedVideo = v;
     sbFilaRemove(v.id);
     if(lightBlobs[v.id]) delete lightBlobs[v.id];
-    sbSetStatus("✅ Enviado ✓ — link válido por 5 dias." + (envio.leve ? " (versão leve para o servidor; a original com qualidade total continua neste aparelho)" : ""));
+    sbSetStatus(_fonteUso==="casa" ? "✅ Enviado pro servidor de casa ✓ — QR do cliente baixando da casa." : "✅ Enviado ✓ — link válido por 5 dias." + (envio.leve ? " (versão leve para o servidor; a original com qualidade total continua neste aparelho)" : ""));
     var b3 = $("sbProgBar"); if(b3) b3.style.width = "100%";
     v.atualizadoEm = Date.now(); try{ await idbPut("videos", v); }catch(e){}
     await sbAtualizarGaleriaJson(v.eventId);
@@ -6814,7 +6835,7 @@ async function sbTargetVideo(){
 var _qrAutoCount = -1;
 async function updateSbBox(){
   var box = $("sbBox"); if(!box) return;
-  try{ var _fa=sbFonteAtual(null); if(_fa!=="servidor" && _fa!=="csmm"){ box.style.display="none"; return; } }catch(e){} /* v120 fonte da area aberta */
+  try{ var _fa=sbFonteAtual(null); if(_fa!=="servidor" && _fa!=="csmm" && _fa!=="casa"){ box.style.display="none"; return; } }catch(e){} /* v120 fonte da area aberta */
   if(!currentEventId){ box.style.display = "none"; return; }
   box.style.display = "block";
   var btn = $("btnSbUpload"), copyBtn = $("btnSbCopy"), linkWrap = $("sbLinkWrap");
@@ -6864,7 +6885,7 @@ async function updateSbBox(){
     else if(dias <= 1) sbSetStatus("✅ Vídeo no servidor — ⚠ expira " + (dias === 1 ? "amanhã" : "hoje") + ". Avise o cliente para baixar logo.");
     else sbSetStatus("✅ Enviado ✓ — link válido por mais " + dias + " dia(s)." + (v.sbLeve ? " (versão leve para o servidor; a original com qualidade total continua neste aparelho)" : ""));
     var bar = $("sbProgBar"); if(bar) bar.style.width = "100%";
-    showQR($("sbQR"), sbDownloadUrl(v.sbPath, v.name, v.sbFonte), "QR Code do vídeo no servidor — aponte a câmera e o vídeo BAIXA direto no celular. Válido por 5 dias.");
+    showQR($("sbQR"), v.sbFonte==="casa" ? clienteVideoUrl(v) : sbDownloadUrl(v.sbPath, v.name, v.sbFonte), v.sbFonte==="casa" ? "QR Code do vídeo no servidor de casa — cliente assiste e baixa da casa." : "QR Code do vídeo no servidor — aponte a câmera e o vídeo BAIXA direto no celular. Válido por 5 dias.");
     var note = $("sbNote");
     if(note) note.textContent = "Link gerado em " + new Date(v.sbUploadedAt).toLocaleString("pt-BR") + " • expira em " + new Date(sbExpiraEm(v)).toLocaleString("pt-BR") + ". Depois disso o servidor apaga sozinho e o vídeo continua salvo neste aparelho.";
   } else {
@@ -9607,10 +9628,17 @@ html,body{height:100dvh;overscroll-behavior:none}
   var _ehFotoCliente = /\.(jpe?g|png|webp)$/i.test(nome) || /\.(jpe?g|png|webp)$/i.test(arquivo)
     || _areaCliente === "totem" || q.get("area") === "totem";
   var sbBase = (q.get("fonte") === "csmm") ? "https://nghaaqjnaqtnullqrcxl.supabase.co" : "https://pxgseazqbdsiqinrosio.supabase.co"; /* v119 */
+  var _casaBase = String(q.get("casa") || "").replace(/\/+$/, ""); if(!/^https:\/\//i.test(_casaBase)) _casaBase = "";
+  var _fonteCasa = q.get("fonte") === "casa" && !!_casaBase; /* casa 30/12 */
+  var _casaNome = (eventoId + "__" + arquivo).replace(/[^A-Za-z0-9._-]+/g, "-"); /* nome deterministico na casa: Projeto__id_nome */
+  var _casaUrl = _casaBase ? _casaBase + "/midia/mk360-teste/" + encodeURIComponent(_casaNome) : "";
   var base = drivePasta ? ("https://drive.google.com/drive/folders/" + encodeURIComponent(drivePasta))
     : driveId ? ("https://drive.google.com/uc?export=download&id=" + encodeURIComponent(driveId))
+    : _fonteCasa ? _casaUrl
     : sbBase + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/");
-  var progressoUrl = (eventoId && videoId)
+  var progressoUrl = _fonteCasa && videoId
+    ? _casaBase + "/midia/mk360-teste/" + encodeURIComponent("progresso__" + videoId + ".json")
+    : (eventoId && videoId)
     ? sbBase + "/storage/v1/object/public/videos-360/_progresso/" + (_areaCliente?encodeURIComponent(_areaCliente)+"/":"") + encodeURIComponent(eventoId) + "/" + encodeURIComponent(videoId) + ".json"
     : "";
   document.title = (_ehFotoCliente ? "Sua foto" : "Seu vídeo") + " — MK Audiovisual"; /* v139 */
@@ -9736,12 +9764,16 @@ html,body{height:100dvh;overscroll-behavior:none}
     tentativas++;
     var _altBase = (sbBase.indexOf("nghaaq")>=0 ? "https://pxgseazqbdsiqinrosio.supabase.co" : "https://nghaaqjnaqtnullqrcxl.supabase.co")
       + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/"); /* v119 reserva hibrida */
-    var videoOk = fetch(base + "?t=" + Date.now(), {method:"HEAD", cache:"no-store"})
-      .then(function(r){ return !!r.ok; }).catch(function(){ return false; })
-      .then(function(ok){ if(ok) return true;
-        return fetch(_altBase + "?t=" + Date.now(), {method:"HEAD", cache:"no-store"})
-          .then(function(r){ if(r.ok){ base = _altBase; return true; } return false; }).catch(function(){ return false; });
-      });
+    var _candidatos = [base];
+    if(!_fonteCasa) _candidatos.push(_altBase);
+    if(_casaUrl && _candidatos.indexOf(_casaUrl) < 0) _candidatos.push(_casaUrl); /* casa 30/12 reserva */
+    if(_fonteCasa) _candidatos.push(sbBase + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/"), _altBase);
+    var videoOk = (function(i){
+      if(i >= _candidatos.length) return Promise.resolve(false);
+      return fetch(_candidatos[i] + "?t=" + Date.now(), {method:"HEAD", cache:"no-store"})
+        .then(function(r){ if(r.ok){ base = _candidatos[i]; return true; } return videoOk(i+1); })
+        .catch(function(){ return videoOk(i+1); });
+    })(0);
     var progresso = progressoUrl
       ? fetch(progressoUrl + "?t=" + Date.now(), {cache:"no-store"})
           .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; })
@@ -12878,7 +12910,7 @@ async function driveAutoEnviar(v){
   }
 }
 function driveSetQrFonte(f){
-  try{ if(window.mkFonteSalvar) window.mkFonteSalvar((f==="drive"||f==="csmm"||f==="offline")?f:"servidor",null); }catch(e){} /* v120 area aberta */
+  try{ if(window.mkFonteSalvar) window.mkFonteSalvar((f==="drive"||f==="csmm"||f==="offline"||f==="casa")?f:"servidor",null); }catch(e){} /* v120 area aberta */
   driveSyncFonteUI();
   if(f === "drive"){ driveMostrarQRPrincipal(); }
   else if(typeof mostrarQRCompartilhar === "function"){ mostrarQRCompartilhar(); }
@@ -12992,7 +13024,7 @@ else driveLigar();
 (function(){
 "use strict";
 function $(id){return document.getElementById(id);}
-var FONTES=[["csmm","chkFonteCsmm","mk360_fonte_csmm"],["servidor","chkFonteServidor","mk360_fonte_servidor"],["drive","chkFonteDrive","mk360_fonte_drive"],["offline","chkFonteOffline","mk360_fonte_offline"]]; /* v119 */
+var FONTES=[["csmm","chkFonteCsmm","mk360_fonte_csmm"],["servidor","chkFonteServidor","mk360_fonte_servidor"],["drive","chkFonteDrive","mk360_fonte_drive"],["offline","chkFonteOffline","mk360_fonte_offline"],["casa","chkFonteCasa","mk360_fonte_casa"]]; /* v119 + casa 30/12 */
 function fonteAtiva(){try{return sbFonteAtual(null);}catch(e){return "csmm";}} /* v120 */
 function aplicarExclusivo(f){
   FONTES.forEach(function(m){
@@ -13000,19 +13032,21 @@ function aplicarExclusivo(f){
     if(el)el.checked=on;
     try{localStorage.setItem(m[2],on?"1":"0");}catch(e){} if(on&&window.mkFonteSalvar)window.mkFonteSalvar(f,null); /* v120 */
   });
-  var bs=$("qrFonteServidor"),bd=$("qrFonteDrive"),bo=$("qrFonteOffline"),bc=$("qrFonteCsmm");
+  var bs=$("qrFonteServidor"),bd=$("qrFonteDrive"),bo=$("qrFonteOffline"),bc=$("qrFonteCsmm"),bca=$("qrFonteCasa");
   if(bc){bc.style.display="";bc.classList.toggle("on",f==="csmm");}
   if(bs){bs.style.display="";bs.classList.toggle("on",f==="servidor");}
   if(bd){bd.style.display="";bd.classList.toggle("on",f==="drive");}
   if(bo){bo.style.display="";bo.classList.toggle("on",f==="offline");}
-  var sb=$("sbBox"); if(sb) sb.style.display=(f==="servidor"||f==="csmm")?"":"none";
+  if(bca){bca.style.display="";bca.classList.toggle("on",f==="casa");}
+  var sb=$("sbBox"); if(sb) sb.style.display=(f==="servidor"||f==="csmm"||f==="casa")?"":"none";
   var db=$("driveBox"); if(db) db.style.display=f==="drive"?"":"none";
   var st=$("qrFonteStatus");
   if(st)st.textContent=f==="drive"?"📁 Google Drive ativo — os outros servidores estão desativados e escondidos. Sobe automático e o QR baixa do Drive."
     :f==="offline"?"📡 Servidor local (celular/roteador) ativo — as outras ficam de reserva. QR offline: mesma rede Wi-Fi baixa sem internet."
+    :f==="casa"?"🏠 Servidor de casa ativo — vídeo sobe pro teu computador e o QR do cliente baixa da casa (túnel). Configure endereço+chave no botão 🏠 Casa."
     :f==="csmm"?"☁ Servidor CSMM ativo — reserva automática: Servidor MK, Google Drive e local/offline. Sobe automático e o QR baixa do servidor novo (5 dias)."
     :"☁ Servidor normal MK ativo — reserva automática: Servidor CSMM, Google Drive e local/offline. QR baixa do servidor (5 dias).";
-  if(window.MK360Drive&&window.MK360Drive.setQrFonte&&f!=="offline")window.MK360Drive.setQrFonte(f);
+  if(window.MK360Drive&&window.MK360Drive.setQrFonte&&f!=="offline"&&f!=="casa")window.MK360Drive.setQrFonte(f);
   if(f==="drive"&&window.MK360Drive&&window.MK360Drive.mostrarQRPrincipal)window.MK360Drive.mostrarQRPrincipal();
 }
 function fmtTam(b){b=+b||0;if(b>1048576)return (b/1048576).toFixed(1)+" MB";if(b>1024)return Math.round(b/1024)+" KB";return b+" B";}
@@ -13112,7 +13146,7 @@ function ligar(){
     var el=$(m[1]);if(!el||el._exclusivo)return;el._exclusivo=1;
     el.addEventListener("change",function(){aplicarExclusivo(m[0]);});
   });
-  [["qrFonteCsmm","csmm"],["qrFonteServidor","servidor"],["qrFonteDrive","drive"],["qrFonteOffline","offline"]].forEach(function(m){
+  [["qrFonteCsmm","csmm"],["qrFonteServidor","servidor"],["qrFonteDrive","drive"],["qrFonteOffline","offline"],["qrFonteCasa","casa"]].forEach(function(m){
     var b=$(m[0]);if(b)b.addEventListener("click",function(){aplicarExclusivo(m[1]);});
   });
   aplicarExclusivo(fonteAtiva());
@@ -16945,7 +16979,49 @@ var api={
     var j=await r.json();j.urlCompleta=base()+j.url;return j;
   }
 };
-window.MKCasa={api:api,cfg:cfg,sistema:SISTEMA};
+function nomeSeguroCasa(n){return String(n||"arquivo.mp4").replace(/[^A-Za-z0-9._-]+/g,"-");}
+function midiaEnviarNome(blob,nome,onProgress){
+  return new Promise(function(resolve,reject){
+    if(!base()){reject(new Error("Preencha o endereço do servidor de casa (botão 🏠 Casa)."));return;}
+    if(misto()){reject(new Error("Endereço http numa página https: use o endereço https do túnel no botão 🏠 Casa."));return;}
+    var xhr=new XMLHttpRequest();
+    xhr.open("POST",base()+"/api/midia/"+SISTEMA+"?nome="+encodeURIComponent(nome)+"&publico=1&sufixo=nao");
+    xhr.setRequestHeader("X-MK-Chave",String(cfg().chave||""));
+    xhr.setRequestHeader("Content-Type",blob.type||"application/octet-stream");
+    xhr.timeout=Math.max(180000,Math.min(1800000,(blob.size/1048576)*60000));
+    if(xhr.upload&&onProgress)xhr.upload.onprogress=function(e){if(e.lengthComputable)onProgress(Math.round(e.loaded/e.total*100));};
+    xhr.onload=function(){
+      if(xhr.status>=200&&xhr.status<300){try{var j=JSON.parse(xhr.responseText);j.base=base();j.urlCompleta=base()+j.url;resolve(j);}catch(e){reject(new Error("Resposta estranha do servidor de casa."));}return;}
+      if(xhr.status===401){reject(new Error("Chave recusada pelo servidor de casa."));return;}
+      reject(new Error("Servidor de casa respondeu "+xhr.status+"."));
+    };
+    xhr.onerror=function(){reject(new Error("Falha de rede ao enviar pra casa. Confira o túnel/internet."));};
+    xhr.ontimeout=function(){reject(new Error("O envio pra casa demorou demais e foi cancelado."));};
+    xhr.send(blob);
+  });
+}
+var _progCasaUltimo={};
+function publicarProgressoCasa(v,pct,estado){
+  try{
+    var agora=Date.now(),ult=_progCasaUltimo[v.id];
+    if(ult&&ult.estado===estado&&pct<100&&pct-ult.pct<10&&agora-ult.em<3000)return;
+    _progCasaUltimo[v.id]={pct:pct,estado:estado,em:agora};
+    var blob=new Blob([JSON.stringify({pct:pct,estado:estado,atualizadoEm:agora,nome:v.name||""})],{type:"application/json"});
+    midiaEnviarNome(blob,"progresso__"+nomeSeguroCasa(v.id)+".json",null).catch(function(){});
+  }catch(e){}
+}
+window.MKCasa={api:api,cfg:cfg,sistema:SISTEMA,
+  configurada:function(){var c=cfg();return !!(c.url&&c.chave&&!misto());},
+  /* casa 30/12: video/foto do cliente sobe pra casa com nome deterministico
+     Projeto__id_nome (gerenciador agrupa por projeto) e progresso publico
+     pra pagina do cliente acompanhar e liberar sozinha. */
+  enviarVideoCliente:async function(v,blob,onProgress){
+    var nome=nomeSeguroCasa(v.eventId)+"__"+nomeSeguroCasa(v.id)+"_"+nomeSeguroCasa(v.name||"video-360-mk.mp4");
+    publicarProgressoCasa(v,0,"preparando");
+    var j=await midiaEnviarNome(blob,nome,function(p){publicarProgressoCasa(v,p,"subindo");if(onProgress)onProgress(p);});
+    publicarProgressoCasa(v,100,"pronto");
+    return j;
+  }};
 function semBlob(v){return JSON.parse(JSON.stringify(v,function(k,val){
   if(val&&typeof val==="object"&&(val instanceof Blob||val instanceof ArrayBuffer))return undefined;
   if(typeof val==="string"&&val.indexOf("blob:")===0)return undefined;return val;}));}
