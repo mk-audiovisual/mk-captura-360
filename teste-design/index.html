@@ -4727,7 +4727,10 @@ function openDB(){
       }
     };
     req.onsuccess = function(){ res(req.result); };
-    req.onerror = function(){ rej(req.error); };
+    req.onerror = function(){ dbPromise = null; rej(req.error); };
+    /* 30/12 11:26: sem onblocked, banco travado por outra aba deixava
+       criar projeto pendurado pra sempre, sem aviso nenhum. */
+    req.onblocked = function(){ dbPromise = null; rej(new Error("O banco do aparelho está ocupado em outra aba. Feche as outras abas do aplicativo e toque em Criar de novo.")); };
   });
   return dbPromise;
 }
@@ -4735,6 +4738,7 @@ function idbPut(store, val){
   return openDB().then(function(db){ return new Promise(function(res, rej){
     var tx = db.transaction(store, "readwrite"); tx.objectStore(store).put(val);
     tx.oncomplete = function(){ res(); }; tx.onerror = function(){ rej(tx.error); };
+    tx.onabort = function(){ rej(tx.error || new Error("A gravação no aparelho foi interrompida. Toque em Criar de novo.")); };
   }); });
 }
 function idbAll(store){
@@ -4753,6 +4757,7 @@ function idbDel(store, key){
   return openDB().then(function(db){ return new Promise(function(res, rej){
     var tx = db.transaction(store, "readwrite"); tx.objectStore(store).delete(key);
     tx.oncomplete = function(){ res(); }; tx.onerror = function(){ rej(tx.error); };
+    tx.onabort = function(){ rej(tx.error || new Error("A gravação no aparelho foi interrompida.")); };
   }); });
 }
 function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
@@ -5201,12 +5206,57 @@ async function saveFinalVideo(snap){
 $("btnConfirmCreateEvent").addEventListener("click", async function(){
   if(window._criandoEvento) return; /* v53: toque duplo nao cria dois eventos */
   var name = ($("evName").value || "").trim();
-  if(!name){ alert("Digite o nome do evento."); $("evName").focus(); return; }
+  /* 30/12 11:26 (foto do dono): apertava Criar projeto Totem e nao criava,
+     sem nada acontecer na tela. O campo do nome fica la em cima e o botao
+     la embaixo: nome vazio so dava um alerta e o foco nao rolava a tela
+     no Android — parecia botao morto. Agora nome vazio NAO barra: cria
+     com nome automatico (data e hora, unico) e ele renomeia depois em
+     Editar. Editando projeto existente, nome vazio avisa na tela, rola
+     ate o campo e marca ele de vermelho. */
+  if(!name && !editingEventId){
+    var _agora = new Date();
+    var _dd = String(_agora.getDate()).padStart(2,"0"), _mm = String(_agora.getMonth()+1).padStart(2,"0");
+    var _hh = String(_agora.getHours()).padStart(2,"0"), _mi = String(_agora.getMinutes()).padStart(2,"0");
+    name = "Projeto " + (window.v118TipoCriacao === "totem" ? "Totem" : "Plataforma 360") + " " + _dd + "/" + _mm + " " + _hh + ":" + _mi;
+    $("evName").value = name;
+  }
+  if(!name){
+    var _stNome = $("createEventStatus");
+    if(_stNome) _stNome.textContent = "⚠️ Falta o nome do projeto — preencha o campo lá em cima e toque em Salvar de novo.";
+    var _campo = $("evName");
+    _campo.style.border = "3px solid #e05a4e";
+    _campo.scrollIntoView({behavior:"smooth", block:"center"});
+    setTimeout(function(){ try{ _campo.focus(); }catch(e){} }, 450);
+    return;
+  }
   window._criandoEvento = true;
-  var _bce = $("btnConfirmCreateEvent"); if(_bce) _bce.disabled = true;
-  try{ await confirmarCriarEventoReal(name); }
-  catch(e){ var _st = $("createEventStatus"); if(_st) _st.textContent = ""; alert("Não consegui salvar o evento: " + (e && e.message ? e.message : e) + " Tente de novo."); }
-  finally{ window._criandoEvento = false; if(_bce) _bce.disabled = false; }
+  var _bce = $("btnConfirmCreateEvent");
+  var _textoBotao = _bce ? _bce.textContent : "";
+  if(_bce){ _bce.disabled = true; _bce.textContent = "⏳ Criando o projeto..."; }
+  var _stCriar = $("createEventStatus");
+  if(_stCriar) _stCriar.textContent = "Criando o projeto neste aparelho...";
+  try{
+    /* vigia: se algo pendurar (banco ocupado), destrava em 10s e avisa
+       na tela em vez de deixar o botao morto pra sempre. Se a criacao
+       original terminar depois, ela abre o projeto normalmente e a
+       trava de duplicado impede criar dois iguais. */
+    await Promise.race([
+      confirmarCriarEventoReal(name),
+      new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("demorou")); }, 10000); })
+    ]);
+  }
+  catch(e){
+    if(e && e.message === "demorou"){
+      if(_stCriar) _stCriar.textContent = "⚠️ Demorou mais que o normal. Toque em Criar de novo — se o projeto já tiver nascido, ele abre sozinho, sem duplicar.";
+    } else {
+      if(_stCriar) _stCriar.textContent = "⚠️ Não consegui salvar o projeto: " + (e && e.message ? e.message : e) + " Toque em Criar de novo.";
+      alert("Não consegui salvar o projeto: " + (e && e.message ? e.message : e) + " Toque em Criar de novo.");
+    }
+  }
+  finally{
+    window._criandoEvento = false;
+    if(_bce){ _bce.disabled = false; if(_textoBotao) _bce.textContent = _textoBotao; }
+  }
 });
 async function confirmarCriarEventoReal(name){
   var st = $("createEventStatus"); if(st) st.textContent = "Criando o projeto neste aparelho...";
