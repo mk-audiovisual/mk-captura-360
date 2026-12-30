@@ -109,8 +109,8 @@ html:not(.mk-op) body.totem #cabineExit2{
 <meta name="color-scheme" content="dark">
 <title>Captura 360 — MK Audiovisual</title>
 <link rel="manifest" href="manifest.json">
-<link rel="apple-touch-icon" href="icon-180.png">
-<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<link rel="icon" href="../icon-192.png">
 <style>
 :root{--gold:#d4af37;--gold2:#f0b429;--bg:#000;--card:#141414;--txt:#fff;--mut:#bbb;--line:#333;color-scheme:dark}
 *{box-sizing:border-box}
@@ -1655,7 +1655,7 @@ var countdownSecs = 3, introCardOn = false, outroCardOn = false;
    "plataforma" (só "Plataforma 360"). Salvo neste aparelho (mk360IntroMode). */
 var introMode = "evento";
 try{ var _im0 = localStorage.getItem("mk360IntroMode"); if(_im0 === "icone" || _im0 === "evento" || _im0 === "ambos" || _im0 === "plataforma") introMode = _im0; }catch(e){}
-/* Ícone da MK: o próprio ícone do aplicativo (./icon-512.png, já em cache pelo
+/* Ícone da MK: o próprio ícone do aplicativo (../icon-512.png, já em cache pelo
    service worker). Se não carregar, o cartão cai para o texto. */
 var mkIconImg = null, mkIconOk = false;
 (function loadMkIcon(){
@@ -1663,7 +1663,7 @@ var mkIconImg = null, mkIconOk = false;
     var im = new Image();
     im.onload = function(){ mkIconImg = im; mkIconOk = true; };
     im.onerror = function(){ mkIconOk = false; };
-    im.src = "./icon-512.png";
+    im.src = "../icon-512.png";
   }catch(e){}
 })();
 function setIntroMode(m){
@@ -1963,7 +1963,7 @@ function loadQR(){
   return new Promise(function(resolve){
     if(window.QRCode){ resolve(true); return; }
     var s = document.createElement("script");
-    s.src = "qrcode.min.js";
+    s.src = "../qrcode.min.js";
     s.onload = function(){ resolve(true); };
     s.onerror = function(){
       var s2 = document.createElement("script");
@@ -10031,7 +10031,7 @@ html,body{height:100dvh;overscroll-behavior:none}
 <div id="mkTutorialModal" role="dialog" aria-modal="true" aria-labelledby="mkTutorialTitulo">
   <div class="mk-tutorial-box">
     <div class="mk-tutorial-head"><h2 id="mkTutorialTitulo">Aprenda comigo — Tutorial em vídeo</h2><button id="mkTutorialClose" type="button">Fechar</button></div>
-    <video id="mkTutorialVideo" controls playsinline preload="metadata" src="tutorial-mk360.mp4"></video>
+    <video id="mkTutorialVideo" controls playsinline preload="metadata" src="../tutorial-mk360.mp4"></video>
     <ol class="mk-tutorial-steps">
       <li>Confira o evento aberto e toque em Começar.</li>
       <li>Em Ver eventos, escolha ou crie o evento: moldura, música e efeitos.</li>
@@ -19615,7 +19615,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-galeria-sem-4041";
+var VERSAO_PAGINA="mk-captura-360-teste-design-auditoria-sem-4041";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){

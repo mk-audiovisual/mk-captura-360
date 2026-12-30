@@ -1,8 +1,8 @@
 /* MK Captura 360 — Service Worker TESTE design novo
    Rede-primeiro nas páginas, cache só reserva offline. Assets
    stale-while-revalidate. Range (vídeo) nunca passa pelo cache. */
-var CACHE = "mk-captura-360-teste-design-galeria-sem-4041";
-var FILES = ["./","index.html","voz/contagem-1.mp3","voz/contagem-2.mp3","voz/contagem-3.mp3","voz/contagem-4.mp3","voz/contagem-5.mp3","voz/obrigado.mp3","voz/prepare-se.mp3","voz/cabine-geral.mp3","voz/cabine-homem.mp3","voz/cabine-mulher.mp3","voz/cabine-casal.mp3","voz/cabine-familia.mp3","voz/cabine-amigas.mp3","voz/cabine-amigos.mp3","voz/cabine-colegas.mp3","voz/cabine-lgbt.mp3","voz/cabine-mais-uma.mp3","voz/cabine-ultima.mp3","voz/cabine-perfeito.mp3","voz/perfil-geral.mp3","voz/perfil-homem.mp3","voz/perfil-mulher.mp3","voz/perfil-casal.mp3","voz/perfil-familia.mp3","voz/perfil-amigas.mp3","voz/perfil-amigos.mp3","voz/perfil-colegas.mp3","voz/perfil-lgbt.mp3","manifest.json","qrcode.min.js","icon-192.png","icon-512.png","icon-maskable-512.png","icon-180.png","tutorial-mk360.mp4"];
+var CACHE = "mk-captura-360-teste-design-auditoria-sem-4041";
+var FILES = ["./","index.html","voz/contagem-1.mp3","voz/contagem-2.mp3","voz/contagem-3.mp3","voz/contagem-4.mp3","voz/contagem-5.mp3","voz/obrigado.mp3","voz/prepare-se.mp3","voz/cabine-geral.mp3","voz/cabine-homem.mp3","voz/cabine-mulher.mp3","voz/cabine-casal.mp3","voz/cabine-familia.mp3","voz/cabine-amigas.mp3","voz/cabine-amigos.mp3","voz/cabine-colegas.mp3","voz/cabine-lgbt.mp3","voz/cabine-mais-uma.mp3","voz/cabine-ultima.mp3","voz/cabine-perfeito.mp3","voz/perfil-geral.mp3","voz/perfil-homem.mp3","voz/perfil-mulher.mp3","voz/perfil-casal.mp3","voz/perfil-familia.mp3","voz/perfil-amigas.mp3","voz/perfil-amigos.mp3","voz/perfil-colegas.mp3","voz/perfil-lgbt.mp3","manifest.json","../qrcode.min.js","../icon-192.png","../icon-512.png","../icon-maskable-512.png","../icon-180.png","../tutorial-mk360.mp4"];
 self.addEventListener("install", function(e){
   e.waitUntil(caches.open(CACHE).then(function(c){
     return Promise.all(FILES.map(function(f){ return c.add(f).catch(function(){}); }));
@@ -10,13 +10,14 @@ self.addEventListener("install", function(e){
 });
 self.addEventListener("activate", function(e){
   e.waitUntil(caches.keys().then(function(keys){
-    return Promise.all(keys.filter(function(k){ return k.indexOf("mk-captura-360-") === 0 && k !== CACHE; }).map(function(k){ return caches.delete(k); }));
+    return Promise.all(keys.filter(function(k){ return k.indexOf("mk-captura-360-teste-design-") === 0 && k !== CACHE; }).map(function(k){ return caches.delete(k); }));
   }).then(function(){ return self.clients.claim(); }));
 });
 self.addEventListener("fetch", function(e){
   if(e.request.method !== "GET") return;
   var url = new URL(e.request.url);
   if(url.origin !== self.location.origin) return;
+  if(/\/sw\.js$/.test(url.pathname)) return; /* conferencia de versao vai direto na rede, sem poluir o cache */
   if(e.request.headers.get("range")) return; /* v69: streaming/range direto */
   var ehGaleria = /\/galeria\.html$/.test(url.pathname);
   var ehPagina = e.request.mode === "navigate" || /(\/|\/index\.html|\/galeria\.html)$/.test(url.pathname);
@@ -28,10 +29,10 @@ self.addEventListener("fetch", function(e){
         caches.open(CACHE).then(function(c){ c.put(chave, copy); });
       }
       return resp;
-    }).catch(function(){ return caches.match(chave); }));
+    }).catch(function(){ return caches.match(chave,{cacheName:CACHE}); }));
     return;
   }
-  e.respondWith(caches.match(e.request).then(function(cached){
+  e.respondWith(caches.match(e.request,{cacheName:CACHE}).then(function(cached){
     var rede = fetch(e.request).then(function(resp){
       if(resp && resp.status === 200){
         var copy = resp.clone();
