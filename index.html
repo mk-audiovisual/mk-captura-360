@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v179";
+var VERSAO="mk-captura-360-v180";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -7137,6 +7137,19 @@ function agendarSyncGaleria(){
 var MK_SUBIR_FILA_KEY = "mk360SubirProjetoFila";
 var _mkSubindoProjeto = {}, _mkSubirDeNovo = {};
 function mkSubirStatus(txt, erro){
+  /* v180 dono 17:12: aviso uma vez e some, sem loop no iPhone.
+     Mesmo aviso repetido em 5 min nao reaparece; ja liberado nao
+     mostra "entrando"; sucesso limpa o aviso anterior. */
+  try{
+    var _agora180=Date.now();
+    if(txt.indexOf("Entrando no Servidor MK")>=0||txt.indexOf("sendo liberado")>=0){
+      var _cfg180={};try{_cfg180=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}");}catch(e){}
+      if(String(_cfg180.chave||"").trim())return; /* ja liberado: nao mostrar */
+    }
+    if(window._mkAviso180Txt===txt&&_agora180-(window._mkAviso180Em||0)<300000)return;
+    window._mkAviso180Txt=txt;window._mkAviso180Em=_agora180;
+    if(txt.indexOf("✅")===0)window._mkAviso180Txt=""; /* chegou/liberou: limpa */
+  }catch(e){}
   try{ if(typeof galSyncStatus === "function") galSyncStatus(txt, erro); }catch(e){}
   try{
     var el = document.getElementById("mkSubirProjetoStatus");
@@ -7155,9 +7168,9 @@ function mkSubirStatus(txt, erro){
     el.style.display = "block";
     window._mkSubirStatusTxt = txt; window._mkSubirStatusErro = !!erro;
     if(window._mkSubirStatusTimer) clearTimeout(window._mkSubirStatusTimer);
-    if(!erro && txt.indexOf("✅") === 0){
-      window._mkSubirStatusTimer = setTimeout(function(){ el.style.display = "none"; }, 4000);
-    }
+    /* v180: todo aviso some sozinho (sucesso 4s, normal 6s, erro 12s) */
+    window._mkSubirStatusAte = Date.now() + (erro ? 12000 : (txt.indexOf("✅") === 0 ? 4000 : 6000));
+    window._mkSubirStatusTimer = setTimeout(function(){ el.style.display = "none"; window._mkSubirStatusTxt=""; }, erro ? 12000 : (txt.indexOf("✅") === 0 ? 4000 : 6000));
   }catch(e){}
 }
 /* tela do cliente (captura/previa) nao mostra o aviso do operador */
@@ -7168,7 +7181,7 @@ setInterval(function(){
     var cap = document.getElementById("screen-capture"), pv = document.getElementById("screen-preview");
     var cliente = (cap && cap.classList.contains("on")) || (pv && pv.classList.contains("on"));
     if(cliente) el.style.display = "none";
-    else if(el.style.display === "none" && window._mkSubirStatusTxt.indexOf("✅") !== 0) el.style.display = "block";
+    else if(el.style.display === "none" && window._mkSubirStatusTxt.indexOf("✅") !== 0 && Date.now() < (window._mkSubirStatusAte||0)) el.style.display = "block"; /* v180 nao ressuscita aviso vencido */
   }catch(e){}
 }, 1000);
 function mkSubirFilaLer(){
@@ -20719,7 +20732,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v178";
+var VERSAO_PAGINA="mk-captura-360-v180";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
