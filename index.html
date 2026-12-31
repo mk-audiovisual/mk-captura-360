@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v173";
+var VERSAO="mk-captura-360-v174";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v173";
+window.MK360_VERSION = "v174";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -5773,13 +5773,13 @@ async function videoAction(act, vid, btn){
        Só apaga se confirmar — e registra quem excluiu na Central. */
     var evDel = await idbGet("events", v.eventId);
     var nomeEvDel = evDel && evDel.name ? evDel.name : "";
-    var ondeDel = await escolherOndeApagar("🗑 Apagar este vídeo de onde?",
-      "Vídeo \"" + name + "\" do evento \"" + nomeEvDel + "\"." + (v.sbLink ? " Ele está na nuvem, com link válido por 5 dias." : " Ele ainda não está na nuvem.") + " Escolha de onde apagar:");
-    if(!ondeDel) return;
+    var _okDel174 = await confirmarExclusao("Excluir o vídeo \"" + name + "\" do evento \"" + nomeEvDel + "\" de TUDO? Aparelho, Servidor MK, servidor reserva, galeria e apresentação TV. Não dá para desfazer.");
+    if(!_okDel174) return;
+    var ondeDel = "dois";
     btn.disabled = true; btn.textContent = "Apagando...";
     await apagarVideoOnde(v, nomeEvDel, ondeDel);
     await depoisDeApagar();
-    alert(ondeDel === "aparelho" ? "Apagado só do seu aparelho. Na nuvem continua por 5 dias." : ondeDel === "nuvem" ? "Apagado só da nuvem. A cópia neste aparelho ficou." : "Vídeo apagado do aparelho e da nuvem.");
+    alert("Vídeo excluído de tudo: aparelho, Servidor MK, reserva, galeria e TV.");
   }
 }
 async function ensureEvent(){
@@ -7579,6 +7579,7 @@ function escolherOndeApagar(titulo, texto){
   });
 }
 async function apagarVideoOnde(v, evNome, onde){
+  onde = "dois"; /* v174 dono: excluiu, exclui de tudo. Ponto final. */
   if(!v || !v.id) return false;
   var nome = v.name || "vídeo", ev = evNome || "";
   try{ sbFilaRemove(v.id); }catch(e){}
@@ -7591,7 +7592,9 @@ async function apagarVideoOnde(v, evNome, onde){
   }
   /* nuvem ou dois: lapide propaga como ja era */
   galRegistrarExclusaoCompartilhada("video", v.id);
-  if(v.sbPath){ try{ await sbApagarArquivo(v.sbPath); }catch(e){ enfileirarApagarArquivo(v.sbPath); } }
+  var _path174 = v.sbPath || (typeof sbPathFor==="function" ? sbPathFor(v) : "");
+  if(_path174){ for(var _f174=0;_f174<2;_f174++){ try{ await sbApagarArquivo(_path174, _f174===0?"csmm":"servidor"); }catch(e){ enfileirarApagarArquivo(_path174); } } }
+  try{ if(window.MKCasa&&window.MKCasa.apagarVideoCliente) await window.MKCasa.apagarVideoCliente(v); }catch(e){}
   if(onde === "nuvem"){
     v.sbPath = ""; v.sbLink = ""; v.sbUploadedAt = 0; v.sbCreatedAt = ""; v.semNuvem = true;
     v.atualizadoEm = Date.now();
@@ -7607,6 +7610,7 @@ async function apagarVideoOnde(v, evNome, onde){
   return true;
 }
 async function apagarVideosOnde(vids, onde, rotulo){
+  onde = "dois"; /* v174: excluir de tudo */
   var apagados = 0, eventosNuvem = {};
   for(var i = 0; i < vids.length; i++){
     var v = vids[i];
@@ -7617,7 +7621,9 @@ async function apagarVideosOnde(vids, onde, rotulo){
       try{ await idbDel("videos", v.id); apagados++; }catch(e){}
     } else {
       galRegistrarExclusaoCompartilhada("video", v.id);
-      if(v.sbPath){ try{ await sbApagarArquivo(v.sbPath); }catch(e){ enfileirarApagarArquivo(v.sbPath); } eventosNuvem[v.eventId] = true; }
+      var _p174 = v.sbPath || (typeof sbPathFor==="function" ? sbPathFor(v) : "");
+      if(_p174){ for(var _ff=0;_ff<2;_ff++){ try{ await sbApagarArquivo(_p174,_ff===0?"csmm":"servidor"); }catch(e){ enfileirarApagarArquivo(_p174); } } eventosNuvem[v.eventId] = true; }
+      try{ if(window.MKCasa&&window.MKCasa.apagarVideoCliente) await window.MKCasa.apagarVideoCliente(v); }catch(e){}
       if(onde === "nuvem"){
         v.sbPath = ""; v.sbLink = ""; v.sbUploadedAt = 0; v.sbCreatedAt = ""; v.semNuvem = true; v.atualizadoEm = Date.now();
         try{ await idbPut("videos", v); apagados++; }catch(e){}
@@ -17503,7 +17509,7 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v173';document.body.appendChild(selo);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v174';document.body.appendChild(selo);
   function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v166')av.textContent='v166';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
@@ -17843,11 +17849,44 @@ function tv2Mostrar(i){
   if(!tv2.lista.length)return;
   tv2.idx=((i%tv2.lista.length)+tv2.lista.length)%tv2.lista.length;
   var v=tv2.lista[tv2.idx],main=$("mk2TVMain");
-  var url=v.blob?URL.createObjectURL(v.blob):(v.sbLink||"");
+  var url=v.blob?URL.createObjectURL(v.blob):(v.sbLink||v.casaUrl||"");
   if(main&&url){main.src=url;main.loop=tv2.lista.length<2;var p=main.play();if(p&&p.catch)p.catch(function(){});}
   atualizarQRTV();
 }
 function tv2Proximo(){tv2Mostrar(tv2.idx+1);}
+/* v174: apresentacao TV busca no servidor (reserva CSMM + principal) e
+   video novo entra sozinho, sem fechar. Antes so lia o aparelho. */
+async function tv2BuscarRemotos(mostrarNovo){
+  try{
+    if(!currentEventId||typeof sbListarArquivos!=="function")return;
+    var pasta=(typeof mkProjetoPasta==="function")?mkProjetoPasta(currentEventId,"360"):"plataforma-360/"+currentEventId;
+    var tombs={};try{tombs=JSON.parse(localStorage.getItem("mk360_galeria_excluidos")||"{}");}catch(e){}
+    var achados=[];
+    for(var fi=0;fi<2;fi++){
+      var fonte=fi===0?"csmm":"servidor";
+      try{
+        var files=await sbListarArquivos(pasta+"/",0,fonte);
+        (files||[]).forEach(function(f){
+          if(!f||!f.name||!f.id||!/\.mp4$/i.test(f.name))return;
+          var id=f.name.split("_")[0]; if(tombs[id])return;
+          achados.push({id:id,eventId:currentEventId,name:f.name.replace(/^[^_]+_/,""),sbPath:pasta+"/"+f.name,sbFonte:fonte,sbLink:(typeof sbPublicUrl==="function")?sbPublicUrl(pasta+"/"+f.name,fonte):"",createdAt:Date.parse(f.created_at||"")||0});
+        });
+      }catch(e){}
+    }
+    var novos=[];
+    achados.forEach(function(v){
+      var pos=tv2.lista.findIndex(function(x){return x.id===v.id;});
+      if(pos<0){tv2.lista.push(v);novos.push(v);}
+      else if(!tv2.lista[pos].sbLink&&v.sbLink){tv2.lista[pos].sbLink=v.sbLink;tv2.lista[pos].sbPath=v.sbPath;}
+    });
+    var antes=tv2.lista.length;
+    tv2.lista=tv2.lista.filter(function(v){return !tombs[v.id];});
+    if(novos.length&&mostrarNovo){tv2.qrModo="atual";tv2Mostrar(tv2.lista.indexOf(novos[novos.length-1]));}
+    else if(tv2.lista.length!==antes&&tv2.lista.length){tv2Mostrar(Math.min(tv2.idx,tv2.lista.length-1));}
+    window.__mk2TV={aberta:true,videos:tv2.lista.length,qrModo:tv2.qrModo,orient:tv2.orient};
+  }catch(e){}
+}
+window.__mk2TVBuscar=tv2BuscarRemotos;
 async function abrirTV(telaCheia){
   montarTV();
   var d=$("mk2TV");d.className="on "+tv2.orient;
@@ -17856,6 +17895,7 @@ async function abrirTV(telaCheia){
     tv2.lista=all.filter(function(v){return (typeof mkMesmoProjeto!=="function"||mkMesmoProjeto(v,currentEventId))&&(v.blob||v.sbLink)&&!/image\//.test((v.blob&&v.blob.type)||"");})
       .sort(function(a,b){return (a.createdAt||0)-(b.createdAt||0);});
   }catch(e){tv2.lista=[];}
+  await tv2BuscarRemotos(false);
   tv2Mostrar(tv2.lista.length-1>=0?tv2.lista.length-1:0);
   try{var cam=$("cam"),live=$("mk2TVLiveVideo");if(cam&&live&&cam.srcObject){live.srcObject=cam.srcObject;live.play().catch(function(){});}}catch(e){}
   d.classList.remove("mk2-sem-botoes");
@@ -17865,9 +17905,11 @@ async function abrirTV(telaCheia){
 }
 window.__mk2AbrirTV=abrirTV;
 /* Video recem-feito: mostra ele + QR dele na frente da apresentacao se ela estiver aberta */
+var _tv2Poll=0;
 setInterval(function(){
   try{
     var d=$("mk2TV");if(!d||!d.classList.contains("on"))return;
+    if(++_tv2Poll>=3){_tv2Poll=0;tv2BuscarRemotos(true);} /* v174: confere servidor ~4,5s */
     if(typeof lastSavedVideo!=="undefined"&&lastSavedVideo&&window.__mk2UltimoTV!==lastSavedVideo.id){
       window.__mk2UltimoTV=lastSavedVideo.id;
       var pos=tv2.lista.findIndex(function(v){return v.id===lastSavedVideo.id;});
@@ -18629,6 +18671,13 @@ window.MKCasa={api:api,cfg:cfg,sistema:SISTEMA,
     var j=await midiaEnviarNome(blob,nome,function(p){publicarProgressoCasa(v,p,"subindo");if(onProgress)onProgress(p);});
     publicarProgressoCasa(v,100,"pronto");
     return j;
+  },
+  /* v174: excluir de tudo tambem no Servidor MK (arquivo do cliente) */
+  apagarVideoCliente:async function(v){
+    var nome=v.casaNome||(nomeSeguroCasa(v.eventId)+"__"+nomeSeguroCasa(v.id)+"_"+nomeSeguroCasa(v.name||"video-360-mk.mp4"));
+    var rotas=["/api/midia/"+SISTEMA+"?nome="+encodeURIComponent(nome),"/api/midia/"+SISTEMA+"/"+encodeURIComponent(nome)];
+    for(var i=0;i<rotas.length;i++){ try{ await chamar(rotas[i],{method:"DELETE"}); return true; }catch(e){} }
+    return false;
   }};
 function semBlob(v){return JSON.parse(JSON.stringify(v,function(k,val){
   if(val&&typeof val==="object"&&(val instanceof Blob||val instanceof ArrayBuffer))return undefined;
@@ -20607,7 +20656,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v173";
+var VERSAO_PAGINA="mk-captura-360-v174";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
