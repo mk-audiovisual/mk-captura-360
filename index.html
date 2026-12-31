@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v196";
+var VERSAO="mk-captura-360-v197";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -595,7 +595,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v196";
+window.MK360_VERSION = "v197";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -22380,6 +22380,29 @@ try{
  }
  window.addEventListener("load",function(){setTimeout(aplicar189,2500);});
  setInterval(aplicar189,60000);
+})();
+</script>
+<script>/* v197 previa final com musica: sem botao, sem mudar layout.
+   O video final ja tem a musica dentro; quando o iPhone bloqueia o som
+   automatico e a previa cai pra mudo, a musica escolhida volta a tocar
+   junto (jeito antigo). Se o video tocar com som, a musica separada para
+   pra nao dobrar. Toque no video continua ligando o som dele. */
+(function(){
+ function vigia197(){
+  try{
+   if(typeof previewVisivel!=="function"||!previewVisivel())return;
+   var fv=document.getElementById("finalVideo");
+   if(!fv||!fv.src||fv.style.display==="none")return;
+   if(!fv.paused&&!fv.muted){ if(typeof previewMusicOn!=="undefined"&&previewMusicOn&&typeof stopPreviewMusic==="function")stopPreviewMusic(); return; }
+   if(fv.paused){ var p=fv.play(); if(p&&p.catch)p.catch(function(){try{fv.muted=true;var p2=fv.play();if(p2&&p2.catch)p2.catch(function(){});}catch(e){}}); }
+   if(fv.muted&&typeof startPreviewMusic==="function"&&(typeof previewMusicOn==="undefined"||!previewMusicOn||!musicEl||musicEl.paused))startPreviewMusic();
+  }catch(e){}
+ }
+ setInterval(vigia197,500);
+ document.addEventListener("click",function(e){
+  var fv=document.getElementById("finalVideo");
+  if(fv&&e.target===fv&&!fv.muted&&typeof stopPreviewMusic==="function")setTimeout(function(){if(!fv.muted)stopPreviewMusic();},50);
+ },true);
 })();
 </script>
 </body>
