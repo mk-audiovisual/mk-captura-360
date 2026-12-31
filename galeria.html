@@ -739,6 +739,7 @@ function aplicarResultado(res){
   }
   _v96TodosAntes = todos.slice();
   _v96ListaInicial = false;
+  window.__mkTVLista199=todos.map(function(v){return {src:v.link,nome:v.nome,foto:ehFoto(v)};}); /* v199 TV usa mesma fonte da fila */
   if(window.__v122GaleriaChegou) try{ window.__v122GaleriaChegou(todos.length, _v96FilaTV.length, todos.map(function(v){ return v.link; })); }catch(e){} /* v122 */
   /* v130: titulo certo (fotos no Totem) + tela bonita MK enquanto carrega */
   try{
@@ -1292,7 +1293,7 @@ function buscarLista(){
 var gridSig="",gridOffset=0;
 function renderGrid(){
   var grid=$("v97GridG"); if(!grid)return;
-  var lista=listaTV,celulas=4;
+  var lista=(window.__mkTVLista199&&window.__mkTVLista199.length)?window.__mkTVLista199:listaTV,celulas=4; /* v199 */
   var chave=lista.map(function(v){return v.src;}).join(";");
   var antes=gridSig.split("|").slice(2).join("|");
   if(antes&&chave!==antes&&lista.length>celulas)gridOffset=Math.max(0,lista.length-celulas);
@@ -1301,13 +1302,16 @@ function renderGrid(){
   gridSig=sig;
   grid.className="on "+modelo;
   grid.innerHTML="";
-  if(!lista.length){grid.innerHTML='<div class="cel" style="grid-column:1/-1;grid-row:1/-1;display:flex;align-items:center;justify-content:center;color:#f0b429;font-weight:800;font-size:22px;text-align:center;padding:20px">Aguardando o primeiro vídeo do evento…<br>Assim que subir, ele aparece aqui.</div>';return;}
+  if(!lista.length){grid.classList.remove("on");grid.innerHTML="";return;} /* v199 sem video: nao mostra nada */
   for(var c=0;c<celulas;c++){
     var v=lista[(gridOffset+c)%lista.length];
     var cel=document.createElement("div"); cel.className="cel";
     if(v.foto){var im=document.createElement("img");im.src=v.src;im.alt="";cel.appendChild(im);}
-    else{var vd=document.createElement("video");vd.src=v.src;vd.muted=true;vd.loop=true;vd.playsInline=true;vd.autoplay=true;vd.setAttribute("playsinline","");cel.appendChild(vd);
-      (function(el){var p=el.play();if(p&&p.catch)p.catch(function(){});})(vd);}
+    else{var vd=document.createElement("video");vd.muted=true;vd.defaultMuted=true;vd.loop=true;vd.playsInline=true;vd.autoplay=true;vd.preload="auto";vd.setAttribute("playsinline","");vd.setAttribute("muted","");cel.appendChild(vd);
+      (function(el,celula){el.addEventListener("playing",function(){celula.classList.add("tocando");});
+        el.addEventListener("canplay",function(){var p=el.play();if(p&&p.catch)p.catch(function(){});});
+        el.addEventListener("error",function(){celula.style.display="none";},true);
+        el.src=v.src;try{el.load();}catch(e){}var p=el.play();if(p&&p.catch)p.catch(function(){});})(vd,cel);}
     var sp=document.createElement("span");sp.textContent="MK AUDIOVISUAL";cel.appendChild(sp);
     grid.appendChild(cel);
   }
@@ -1786,6 +1790,68 @@ document.addEventListener("click", function(ev){
     }
     buscar();
   }catch(e){}
+})();
+</script>
+
+<style>
+/* v199 TV: caixa preta nao aparece; so video tocando */
+#v97GridG .cel{background:transparent;border-color:transparent}
+#v97GridG .cel video,#v97GridG .cel img{opacity:0;transition:opacity .25s}
+#v97GridG .cel.tocando{border-color:#d4af37;background:#000}
+#v97GridG .cel.tocando video,#v97GridG .cel.tocando img{opacity:1}
+#v97GridG .cel:not(.tocando) span{display:none}
+body.mk199-tv-sem-video #v97GridG,body.mk199-tv-sem-video #v97TVQRG,body.mk199-tv-sem-video #v102ModeloBtn,body.mk199-tv-sem-video #v97ModelBarG,body.mk199-tv-sem-video #v122BarG,body.mk199-tv-sem-video #v95TVBarG,body.mk199-tv-sem-video #viewer{display:none!important}
+body.mk199-tv #viewerVideo{opacity:0}
+body.mk199-tv.mk199-tocando #viewerVideo{opacity:1}
+</style>
+<script>
+/* v199: so TV — sem video nao mostra nada; com video, mostra executando */
+(function(){
+"use strict";
+var params=new URLSearchParams(location.search);
+if(params.get("tv")!=="1")return;
+document.body.classList.add("mk199-tv");
+var presoSrc="",presoDesde=0;
+function tocar(el){try{el.muted=true;el.defaultMuted=true;el.playsInline=true;var p=el.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}
+function tick(){
+  var lista=window.__mkTVLista199||[];
+  var total=(window.__v122Slide&&window.__v122Slide.total)||lista.length||0;
+  var grid=document.getElementById("v97GridG");
+  var gridOn=grid&&grid.classList.contains("on");
+  if(gridOn){
+    grid.querySelectorAll(".cel").forEach(function(cel){
+      var v=cel.querySelector("video"),im=cel.querySelector("img");
+      if(im&&im.complete&&im.naturalWidth)cel.classList.add("tocando");
+      if(v){
+        if(!v.paused&&v.readyState>=2&&v.currentTime>0)cel.classList.add("tocando");
+        else if(v.paused&&v.readyState>=2)tocar(v);
+        if(v.error)cel.style.display="none";
+      }
+    });
+  }
+  var vv=document.getElementById("viewerVideo");
+  var viewer=document.getElementById("viewer");
+  var aberto=viewer&&viewer.classList.contains("open");
+  var tocando=!!(vv&&aberto&&!vv.paused&&vv.readyState>=2&&vv.currentTime>0&&vv.style.display!=="none");
+  var gridTocando=!!(gridOn&&grid.querySelector(".cel.tocando"));
+  document.body.classList.toggle("mk199-tocando",tocando||gridTocando);
+  /* sem nenhum video na fila: tela limpa, nada de caixa/controle/QR */
+  document.body.classList.toggle("mk199-tv-sem-video",total===0&&lista.length===0);
+  if(vv&&aberto&&vv.src&&vv.style.display!=="none"){
+    if(vv.paused&&vv.readyState>=2)tocar(vv);
+    /* video preto/preso nao segura a TV: tenta de novo e passa pro proximo */
+    if(!tocando&&!gridOn){
+      if(presoSrc!==vv.src){presoSrc=vv.src;presoDesde=Date.now();}
+      else if(Date.now()-presoDesde>6000){
+        presoDesde=Date.now();
+        var b=document.getElementById("btnSlide");
+        if(b&&/Parar/.test(b.textContent||"")){try{vv.dispatchEvent(new Event("ended"));}catch(e){}}
+        else tocar(vv);
+      }
+    }else{presoSrc=vv.src;presoDesde=Date.now();}
+  }
+}
+setInterval(tick,500);tick();
 })();
 </script>
 </body>
