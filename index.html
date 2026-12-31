@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v157";
+var VERSAO="mk-captura-360-v158";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v157";
+window.MK360_VERSION = "v158";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -17100,8 +17100,8 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v157';document.body.appendChild(selo);
-  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v157')av.textContent='v157';}seloVersao();setInterval(seloVersao,1500);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v158';document.body.appendChild(selo);
+  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v158')av.textContent='v158';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
@@ -17172,7 +17172,7 @@ body{background:#0a0a0c!important}
     if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
-  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v157')<0)f.textContent='v157';}
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v158')<0)f.textContent='v158';}
   rodapeTeste();setInterval(rodapeTeste,1500);
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
@@ -18133,14 +18133,26 @@ try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")|
 var SISTEMA="mk360-teste", ROTULO="Plataforma 360 (teste)";
 function cfg(){try{return JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}");}catch(e){return{};}}
 function salvarCfg(c){try{localStorage.setItem("mk-casa-cfg-v1",JSON.stringify(c));}catch(e){}}
-function base(){return String(cfg().url||"").trim().replace(/\/+$/,"");}
+/* v158: endereco FIXO do Servidor MK. Aparelho com tunel temporario
+   velho (trycloudflare morto) dava "Failed to fetch" e o projeto
+   nunca chegava. Migra sozinho pro fixo, chave guardada continua. */
+var BASE_FIXA="https://servidor.mkaudiovisualoficial.com.br";
+function enderecoVelho(u){return !u||/trycloudflare\.com/i.test(String(u));}
+(function migrarEndereco(){try{var c=cfg();if(c.chave&&enderecoVelho(c.url)){c.url=BASE_FIXA;salvarCfg(c);}}catch(e){}})();
+function base(){var u=String(cfg().url||"").trim().replace(/\/+$/,"");if(cfg().chave&&enderecoVelho(u))return BASE_FIXA;return u;}
 function cab(){return {"X-MK-Chave":String(cfg().chave||"")};}
 function misto(){var u=base();return location.protocol==="https:"&&/^http:\/\//i.test(u)&&!/^http:\/\/(localhost|127\.0\.0\.1)/i.test(u);}
 async function chamar(rota,op){
   if(!base())throw new Error("Preencha o endereço do Servidor MK.");
   if(misto())throw new Error("Esta página é https e o endereço é http: o navegador bloqueia. Use o endereço https do túnel (o IP 192.168... só funciona em página http/local).");
   op=op||{};op.headers=Object.assign({},cab(),op.headers||{});
-  var r=await fetch(base()+rota,op);
+  var r;
+  try{ r=await fetch(base()+rota,op); }
+  catch(eRede){
+    if(base()===BASE_FIXA)throw eRede;
+    r=await fetch(BASE_FIXA+rota,op); /* v158: fixo respondeu = grava e segue nele */
+    try{var c2=cfg();c2.url=BASE_FIXA;salvarCfg(c2);}catch(e){}
+  }
   if(r.status===401)throw new Error("Chave recusada pelo Servidor MK.");
   if(!r.ok)throw new Error("Servidor MK respondeu "+r.status+".");
   return r;
@@ -18173,7 +18185,21 @@ function midiaEnviarNome(blob,nome,onProgress){
       if(xhr.status===401){reject(new Error("Chave recusada pelo Servidor MK."));return;}
       reject(new Error("Servidor MK respondeu "+xhr.status+"."));
     };
-    xhr.onerror=function(){reject(new Error("Falha de rede ao enviar pro Servidor MK. Confira o túnel/internet."));};
+    xhr.onerror=function(){
+      if(base()!==BASE_FIXA&&!xhr.__tentouFixo){ /* v158 */
+        xhr.__tentouFixo=true;
+        var x2=new XMLHttpRequest();
+        x2.open("POST",BASE_FIXA+"/api/midia/"+SISTEMA+"?nome="+encodeURIComponent(nome)+"&publico=1&sufixo=nao");
+        x2.setRequestHeader("X-MK-Chave",String(cfg().chave||""));
+        x2.setRequestHeader("Content-Type",blob.type||"application/octet-stream");
+        x2.timeout=xhr.timeout;x2.upload.onprogress=xhr.upload.onprogress;
+        x2.onload=function(){if(x2.status>=200&&x2.status<300){try{var c3=cfg();c3.url=BASE_FIXA;salvarCfg(c3);}catch(e){}try{var j=JSON.parse(x2.responseText);j.base=BASE_FIXA;j.urlCompleta=BASE_FIXA+j.url;resolve(j);}catch(e){reject(new Error("Resposta estranha do Servidor MK."));}return;}
+          if(x2.status===401){reject(new Error("Chave recusada pelo Servidor MK."));return;}
+          reject(new Error("Servidor MK respondeu "+x2.status+"."));};
+        x2.onerror=function(){reject(new Error("Falha de rede ao enviar pro Servidor MK. Tentando de novo sozinho."));};
+        x2.ontimeout=xhr.ontimeout;x2.send(blob);return;
+      }
+      reject(new Error("Falha de rede ao enviar pro Servidor MK. Tentando de novo sozinho."));};
     xhr.ontimeout=function(){reject(new Error("O envio pro Servidor MK demorou demais e foi cancelado."));};
     xhr.send(blob);
   });
@@ -20177,7 +20203,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v157";
+var VERSAO_PAGINA="mk-captura-360-v158";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -20364,9 +20390,18 @@ async function midiaCasa(nome,dataUrl){
   var f=new File([blob],nome,{type:blob.type||"image/png"});
   await window.MKCasa.api.midiaEnviar(f,true);
 }
-async function espelharProjeto(ev){
+async function espelharProjeto(ev,tentativa){
   if(!ev||!ev.id)return false;
   if(!casaOk())return false;
+  try{ return await espelharProjetoUmaVez(ev); }
+  catch(e){
+    tentativa=tentativa||1;
+    if(/Chave recusada/.test(String(e&&e.message||e))||tentativa>=3)throw e;
+    await new Promise(function(r){setTimeout(r,tentativa===1?2000:6000);});
+    return espelharProjeto(ev,tentativa+1); /* v158: nao desiste na primeira falha */
+  }
+}
+async function espelharProjetoUmaVez(ev){
   var dados=leve(ev); dados.projeto=ev.name||ev.id; dados.origem="teste-design";
   dados.espelhadoEm=new Date().toISOString();
   await window.MKCasa.api.kvPut("mk360-teste","projeto-"+ev.id,dados);
@@ -20390,10 +20425,10 @@ try{
           if(await espelharProjeto(ev)){
             status("✅ No Servidor MK");
           }else{
-            status("⚠️ Só no apoio — NÃO chegou no Servidor MK. Escaneie o QR em ⚙ Servidores.",true);
+            status("⚠️ Só no apoio — ainda não chegou no Servidor MK. Tentando de novo sozinho…",true);setTimeout(function(){espelharProjeto(ev).then(function(ok2){if(ok2)status("✅ No Servidor MK");}).catch(function(){});},30000);
           }
         }catch(e){
-          status("⚠️ Projeto \u201C"+(ev.name||"")+"\u201D no CSMM apoio, mas NÃO chegou no Servidor MK ("+((e&&e.message)||e)+"). Tentando de novo ao abrir.",true);
+          status("⚠️ Projeto \u201C"+(ev.name||"")+"\u201D ainda não chegou no Servidor MK. Tentando de novo sozinho…",true);setTimeout(function(){espelharProjeto(ev).then(function(ok2){if(ok2)status("✅ No Servidor MK");}).catch(function(){});},30000);
         }
         return ok;
       });
@@ -20414,10 +20449,10 @@ try{
             try{ await idbPut("videos",v); }catch(e){}
             status("✅ Foto/vídeo no Servidor MK");
           }else{
-            status("⚠️ Foto/vídeo só no apoio — NÃO chegou no Servidor MK. Escaneie o QR em ⚙ Servidores.",true);
+            status("⚠️ Foto/vídeo só no apoio — ainda não chegou no Servidor MK.",true);
           }
         }catch(e){
-          status("⚠️ Foto/vídeo no apoio, mas NÃO chegou no Servidor MK ("+((e&&e.message)||e)+").",true);
+          status("⚠️ Foto/vídeo ainda não chegou no Servidor MK. Tentando de novo sozinho…",true);
         }
       }
       return ok;
