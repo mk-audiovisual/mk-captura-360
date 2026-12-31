@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v171";
+var VERSAO="mk-captura-360-v173";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v171";
+window.MK360_VERSION = "v173";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -17503,7 +17503,7 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v171';document.body.appendChild(selo);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v173';document.body.appendChild(selo);
   function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v166')av.textContent='v166';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
@@ -20607,7 +20607,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v171";
+var VERSAO_PAGINA="mk-captura-360-v173";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -21520,6 +21520,23 @@ try{var _q=new URLSearchParams(location.search);if(_q.get("clienteVideo")||_q.ge
 var FIXO="https://servidor.mkaudiovisualoficial.com.br";
 var PASTA="_compartilhado/chave169/";
 var EXPIRA_MS=30*60*1000;
+/* v173 (dono 31/12 11:20, junta v171+v172): marcacao da Central. 360
+   padrao ENTRA DIRETO (v170 automatica intacta, evento nao quebra). So se
+   ele marcar a 360 como "Precisa aprovacao" na Central e que o pedido
+   espera a aprovacao dele la, e nenhum aparelho libera sozinho. Sem
+   regra / apoio fora / erro de leitura = direto, igual v170. */
+var _regra173=null,_regra173Em=0;
+async function precisaAprovacao173(){
+  if(Date.now()-_regra173Em<60000&&_regra173!==null)return _regra173;
+  _regra173Em=Date.now();
+  try{
+    var r=await fetchTimeout(sbPublicUrl("_compartilhado/aprovacao-apps/regra.json","csmm")+"?t="+Date.now(),{},10000);
+    if(r&&r.ok){var regra=await r.json();
+      _regra173=!!(regra&&regra.apps&&regra.apps["mk-360"]==="aprovacao");
+      return _regra173;}
+  }catch(e){}
+  _regra173=false;return false;
+}
 function cfg(){try{return JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}");}catch(e){return{};}}
 function temChave(){return !!String(cfg().chave||"").trim();}
 function aparelhoId169(){try{var id=localStorage.getItem("mk360_aparelho_id");if(!id){id="ap-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10);localStorage.setItem("mk360_aparelho_id",id);}return id;}catch(e){return "ap-sem-id";}}
@@ -21561,7 +21578,7 @@ async function pedir169(){
     var id=aparelhoId169();
     /* resposta ja chegou? decifra e guarda pra sempre */
     var resp=await baixar169("resposta-"+id+".json");
-    if(resp&&resp.recusado){await apagar169("resposta-"+id+".json");resp=null;} /* v170: recusa antiga nao vale, liberacao automatica */
+    if(resp&&resp.recusado){if(await precisaAprovacao173()){status169("🚫 A Central recusou este aparelho. Fala com o Claudinho pra aprovar na Central.",true);return;}await apagar169("resposta-"+id+".json");resp=null;} /* v173: direto ignora recusa antiga; marcado aprovacao respeita */
     if(resp&&resp.ct&&resp.pub){
       var par=await par169();
       var pubDono=await crypto.subtle.importKey("jwk",resp.pub,{name:"ECDH",namedCurve:"P-256"},false,[]);
@@ -21581,11 +21598,11 @@ async function pedir169(){
     var ultimo=0;try{ultimo=parseInt(localStorage.getItem("mk360_chave170_pedido_em")||"0",10)||0;}catch(e){}
     if(Date.now()-ultimo>60000){
       var par2=await par169();
-      var pedido={v:2,automatico:true,aparelho:id,nome:nomeAparelho169(),pub:par2.publicaJwk,criadoEm:Date.now(),expiraEm:Date.now()+EXPIRA_MS};
+      var pedido={v:3,automatico:true,app:"mk-360",appNome:"MK Captura 360",aparelho:id,nome:nomeAparelho169(),pub:par2.publicaJwk,criadoEm:Date.now(),expiraEm:Date.now()+EXPIRA_MS};
       await subir169("pedido-"+id+".json",pedido);
       try{localStorage.setItem("mk360_chave170_pedido_em",String(Date.now()));}catch(e){}
     }
-    status169("🔑 Entrando no Servidor MK sozinho — acesso direto sendo liberado automaticamente…");
+    status169((await precisaAprovacao173())?"🔑 Aguardando aprovação do Claudinho na Central — ele aprova lá e este aparelho entra sozinho.":"🔑 Entrando no Servidor MK sozinho — acesso direto sendo liberado automaticamente…");
   }catch(e){status169("🔑 Entrando no Servidor MK sozinho… tentando de novo automaticamente.");}
   finally{_pedindo169=false;}
 }
@@ -21603,6 +21620,7 @@ async function liberarAutomatico170(pedido){
 var _vendo169=false,_ultimaVarredura170=0;
 async function verPedidos169(){
   if(!temChave()||_vendo169)return;
+  if(await precisaAprovacao173())return; /* v173: so a Central aprova */
   if(Date.now()-_ultimaVarredura170<10000)return; /* varre no maximo a cada 10s */
   _ultimaVarredura170=Date.now();_vendo169=true;
   try{
@@ -21694,18 +21712,22 @@ async function baixar171(url){
 /* copia offline PROPRIA, fora do localStorage que estoura no Safari */
 function idb171(){return new Promise(function(res,rej){var r=indexedDB.open("mk360-arte171",1);r.onupgradeneeded=function(){r.result.createObjectStore("artes");};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
 async function guardarOffline171(ev,data){
-  try{var db=await idb171();await new Promise(function(res){var tx=db.transaction("artes","readwrite");tx.objectStore("artes").put({data:data,hash:hash171(data),nome:ev.framePngNome||"moldura.png",em:Date.now()},ev.id);tx.oncomplete=res;tx.onerror=res;});}catch(e){}
+  try{var db=await idb171();await new Promise(function(res){var tx=db.transaction("artes","readwrite");tx.objectStore("artes").put({projeto:String(ev.id),data:data,hash:hash171(data),nome:ev.framePngNome||"moldura.png",em:Date.now()},ev.id);tx.oncomplete=res;tx.onerror=res;});}catch(e){}
   try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
   try{localStorage.setItem("mk360FrameOffline:"+ev.id,data);localStorage.setItem("mk360FrameOfflineName:"+ev.id,ev.framePngNome||"moldura.png");}catch(e){/* cota do Safari: a copia do IndexedDB acima e a que vale */}
 }
 async function lerOffline171(id){
-  try{var db=await idb171();return await new Promise(function(res){var rq=db.transaction("artes").objectStore("artes").get(id);rq.onsuccess=function(){res(rq.result||null);};rq.onerror=function(){res(null);};});}catch(e){return null;}
+  try{var db=await idb171();return await new Promise(function(res){var rq=db.transaction("artes").objectStore("artes").get(id);rq.onsuccess=function(){var r=rq.result||null;res(r&&(!r.projeto||String(r.projeto)===String(id))?r:null);}; /* v173: copia offline so do proprio projeto */rq.onerror=function(){res(null);};});}catch(e){return null;}
 }
 function fontes171(ev){
-  var urls=[];
-  urls.push(FIXO+"/midia/mk360-teste/"+encodeURIComponent(String(ev.id)+"__moldura.png"));
-  try{if(ev.framePng&&ev.framePng.url)urls.push(String(ev.framePng.url));}catch(e){}
-  try{if(ev.framePng&&ev.framePng.path&&typeof sbPublicUrl==="function")urls.push(sbPublicUrl(ev.framePng.path));}catch(e){}
+  /* v173 regra dele 11:22: cada projeto com SUA arte, sem misturar.
+     Fonte so vale se o caminho carrega o id DESTE projeto; url/path
+     herdado de outro projeto e ignorado. */
+  var urls=[];var id173=String(ev.id);
+  function desteProjeto173(u){try{var d=decodeURIComponent(String(u));return d.indexOf(id173+"__moldura")>=0||d.indexOf("/molduras/"+id173+".")>=0;}catch(e){return false;}}
+  urls.push(FIXO+"/midia/mk360-teste/"+encodeURIComponent(id173+"__moldura.png"));
+  try{if(ev.framePng&&ev.framePng.url&&desteProjeto173(ev.framePng.url))urls.push(String(ev.framePng.url));}catch(e){}
+  try{if(ev.framePng&&ev.framePng.path&&desteProjeto173(ev.framePng.path)&&typeof sbPublicUrl==="function")urls.push(sbPublicUrl(ev.framePng.path));}catch(e){}
   try{if(typeof galMolduraPath==="function"&&typeof sbPublicUrl==="function")urls.push(sbPublicUrl(galMolduraPath(ev.id)));}catch(e){}
   return urls.filter(function(v,i){return v&&urls.indexOf(v)===i;});
 }
