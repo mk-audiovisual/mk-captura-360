@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v191";
+var VERSAO="mk-captura-360-v192";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -595,7 +595,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v191";
+window.MK360_VERSION = "v192";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -6356,9 +6356,19 @@ function reencodificarLeve(blob, bitsOpt, dimOpt){ /* v119 dimOpt {w,h} p/ copia
       var ctx = canvas.getContext("2d");
       var cs = canvas.captureStream(0); /* v48: mesmo conserto do recordCanvas — tempo real, sem espremer */
       var _vtL = null; try{ _vtL = cs.getVideoTracks()[0]; }catch(e){}
-      try{
-        if(src.captureStream){ src.captureStream().getAudioTracks().forEach(function(t){ try{ cs.addTrack(t); }catch(e){} }); }
-      }catch(e){}
+      try{ /* v192: src.muted=true calava a copia leve; audio via WebAudio sem sair no alto-falante */
+        var _ac192=new (window.AudioContext||window.webkitAudioContext)();
+        var _ms192=_ac192.createMediaElementSource(src);
+        var _dest192=_ac192.createMediaStreamDestination();
+        _ms192.connect(_dest192);
+        _dest192.stream.getAudioTracks().forEach(function(t){ try{ cs.addTrack(t); }catch(e){} });
+        src.muted=false; src.volume=1;
+        if(_ac192.resume)_ac192.resume();
+      }catch(e){
+        try{ src.muted=false;
+          if(src.captureStream){ src.captureStream().getAudioTracks().forEach(function(t){ try{ cs.addTrack(t); }catch(e2){} }); }
+        }catch(e3){}
+      }
       var mime = pickMime();
       var chunks = [];
       var mr;
@@ -6388,6 +6398,13 @@ function reencodificarLeve(blob, bitsOpt, dimOpt){ /* v119 dimOpt {w,h} p/ copia
 async function sbBlobParaEnvio(v){
   var _r = await sbBlobParaEnvioCru(v); /* v107: upload sempre faixa limitada */
   if(_r && _r.blob && window.mkCorrigirMp4WhatsApp) _r.blob = await window.mkCorrigirMp4WhatsApp(_r.blob);
+  try{ /* v192: copia servidor/QR muda nao sobe; master com AAC vai no lugar */
+    if(_r&&_r.blob&&v&&v.blob&&_r.blob!==v.blob&&window.mkParseMp4Info&&v.blob.type==="video/mp4"){
+      var _il=window.mkParseMp4Info(new Uint8Array(await _r.blob.arrayBuffer()));
+      var _im2=window.mkParseMp4Info(new Uint8Array(await v.blob.arrayBuffer()));
+      if(_im2&&_im2.audioSamples>0&&(!_il||!_il.audioSamples)) _r.blob=v.blob;
+    }
+  }catch(e192){}
   return _r;
 }
 async function sbBlobParaEnvioCru(v){
@@ -12375,7 +12392,11 @@ body.totem #screen-capture #btnRec{display:none!important}
           var a134 = _audio134;
           if(!a134){ try{ a134 = await codificarSilencio89(_order134.length / _fps134); }catch(e){} }
           if(!window.mkMuxWhatsMp4) throw new Error("sem-mux-whats");
-          var copia134 = new Blob([window.mkMuxWhatsMp4({video:v134, audio:a134})], {type:"video/mp4"});
+          if(!a134||a134.silencio) throw new Error("copia-render-sem-musica"); /* v192 */
+          var _b134 = window.mkMuxWhatsMp4({video:v134, audio:a134});
+          if(window.mkParseMp4Info){var _i134=window.mkParseMp4Info(_b134);
+            if(!_i134||!_i134.audioSamples||_i134.audioSamples<(_order134.length/_fps134)*20) throw new Error("copia-render-sem-trilha");}
+          var copia134 = new Blob([_b134], {type:"video/mp4"});
           window._mk134Whats = {master:_master134, copia:copia134};
           return copia134;
         }catch(e){ window._mk134Erro = String(e && e.message || e); return null; }
@@ -15752,13 +15773,16 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       if(!avcC||samples.length<total*0.85)throw new Error("copia-esparsa:"+samples.length+"/"+total);
       var audio=null;
       try{audio=await codificarAudio124(blob,dur);}catch(e){audio=null;}
+      if(!audio){ try{audio=await codificarAudio124(blob,dur);}catch(e){audio=null;} } /* v192 */
+      if(!audio||!audio.samples||audio.samples.length<Math.ceil(dur*48000/1024)) throw new Error("copia124-sem-audio");
+      if(Math.abs((audio.duracaoAudioSec||0)-dur)>0.03) throw new Error("copia124-audio-tamanho");
       var bytes=window.mkMuxMp4({video:{width:W,height:H,fps:FPS,avcC:avcC,samples:samples},audio:audio});
       var copia=new Blob([bytes],{type:"video/mp4"});
       if(window.mkParseMp4Info){
         var info=window.mkParseMp4Info(bytes);
         window._mk124CopiaInfo=info;
-        if(!info||info.videoSamples<total*0.85||info.durationSec<dur*0.8)
-          throw new Error("copia-nao-conferiu");
+        if(!info||info.videoSamples<total*0.85||info.durationSec<dur*0.8||!info.audioSamples||info.audioSamples<dur*20)
+          throw new Error("copia-nao-conferiu"); /* v192 trilha audio */
       }
       return copia;
     }finally{URL.revokeObjectURL(url);}
@@ -16704,7 +16728,12 @@ async function gerarCopia134(blob){
       if(!avcC||samples.length<total*0.98)throw new Error("copia-esparsa:"+samples.length+"/"+total);
       var audio=null;
       try{audio=await codificarAudio134(blob,dur);}catch(e){audio=null;}
+      if(!audio){ try{audio=await codificarAudio134(blob,dur);}catch(e){audio=null;} } /* v192: copia muda nunca */
+      if(!audio||!audio.samples||audio.samples.length<Math.ceil(dur*48000/1024)) throw new Error("copia-sem-audio");
+      if(Math.abs((audio.duracaoAudioSec||0)-dur)>0.03) throw new Error("copia-audio-tamanho");
       var bytes=muxWhatsMp4({video:{width:W,height:H,fps:FPS,avcC:avcC,samples:samples},audio:audio});
+      if(window.mkParseMp4Info){var _i192=window.mkParseMp4Info(bytes);
+        if(!_i192||!_i192.audioSamples||_i192.audioSamples<dur*20) throw new Error("copia-sem-trilha-audio");}
       return new Blob([bytes],{type:"video/mp4"});
     }finally{URL.revokeObjectURL(url);}
   })();
@@ -16751,6 +16780,13 @@ async function enviarWhats134(blob,name){
     if(typeof toast==="function")toast("Preparando o vídeo pro WhatsApp…");
     copia=await gerarCopia134(blob);
   }
+  try{ /* v192: conferir trilhas antes de compartilhar */
+    if(window.mkParseMp4Info){
+      var _ic=window.mkParseMp4Info(new Uint8Array(await copia.arrayBuffer()));
+      var _im=window.mkParseMp4Info(new Uint8Array(await blob.arrayBuffer()));
+      if(_im&&_im.audioSamples>0&&(!_ic||!_ic.audioSamples||_ic.audioSamples<_im.audioSamples*0.5)) copia=blob;
+    }
+  }catch(e192){}
   var file=new File([copia],nome,{type:"video/mp4"});
   try{
     if(await compartilhar134(file,false))return;
