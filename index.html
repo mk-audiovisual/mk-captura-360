@@ -344,6 +344,32 @@ body.totem .only-totem{display:block}
 .music-cats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .music-cat{padding:12px 8px;border-radius:12px;border:2px solid var(--gold);background:#111;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 .music-cat.on{background:var(--gold);color:#000}
+/* v155: cards das musicas principais — capa grande, toque facil, escolhida clara */
+#itResults,#spResults{margin-top:12px}
+.music-results-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:4px 2px 10px;text-align:left}
+.music-results-head b{font-size:19px;color:#fff;line-height:1.15}
+.music-results-head span{font-size:12px;color:#cbbd97;white-space:nowrap}
+.music-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+@media(min-width:760px){.music-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.music-card{appearance:none;-webkit-appearance:none;width:100%;min-height:44px;margin:0;padding:0;overflow:hidden;text-align:left;font-family:inherit;color:#fff;background:linear-gradient(165deg,#211b10,#111 58%);border:2px solid rgba(212,175,55,.42);border-radius:18px;box-shadow:0 10px 24px rgba(0,0,0,.38);cursor:pointer;transition:transform .12s ease,border-color .12s ease,box-shadow .12s ease}
+.music-card:active{transform:scale(.975)}
+.music-card:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.music-card.top{border-color:rgba(240,180,41,.9)}
+.music-card.escolhida{border-color:#f0b429;box-shadow:0 0 0 2px rgba(240,180,41,.35),0 14px 30px rgba(0,0,0,.5)}
+.music-cover{position:relative;display:block;width:100%;aspect-ratio:1/1;background:radial-gradient(circle at 35% 25%,#5a4512,#17130b 68%)}
+.music-cover img{display:block;width:100%;height:100%;object-fit:cover}
+.music-cover-sem{display:flex;width:100%;height:100%;align-items:center;justify-content:center;font-size:52px}
+.music-rank{position:absolute;top:8px;left:8px;min-width:34px;padding:5px 8px;border-radius:999px;background:rgba(0,0,0,.78);border:1px solid rgba(240,180,41,.9);color:#ffd75e;font-size:14px;font-weight:900;text-align:center}
+.music-top-tag{position:absolute;top:8px;right:8px;padding:5px 8px;border-radius:999px;background:#f0b429;color:#000;font-size:11px;font-weight:900;letter-spacing:.02em}
+.music-play{position:absolute;right:9px;bottom:9px;width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:#f0b429;color:#000;font-size:20px;font-weight:900;box-shadow:0 6px 16px rgba(0,0,0,.5)}
+.music-card.escolhida .music-play{background:#1faa55;color:#fff}
+.music-card-body{display:block;padding:11px 11px 12px}
+.music-card-name{display:-webkit-box;min-height:42px;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;font-size:16px;font-weight:850;line-height:1.3}
+.music-card-artist{display:block;margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#d8cdb2;font-size:13px}
+.music-card-action{display:flex;align-items:center;justify-content:center;min-height:42px;margin-top:10px;padding:8px;border-radius:12px;background:rgba(212,175,55,.16);border:1px solid rgba(212,175,55,.65);color:#ffd75e;font-size:14px;font-weight:850;text-align:center}
+.music-card.escolhida .music-card-action{background:#1faa55;border-color:#1faa55;color:#fff}
+.music-card.sem-previa{opacity:.55}
+
 .mk74-pulse{animation:mk74pulse .45s ease}@keyframes mk74pulse{0%{transform:scale(1)}40%{transform:scale(1.03)}100%{transform:scale(1)}}
 </style>
 
@@ -3069,26 +3095,63 @@ async function spSearch(){
   });
   spRenderResults(tracks);
 }
+
+/* v155: um modelo só de card bonito/fácil para TikTok/iTunes e Spotify.
+   Capa grande, posição, nome legível e ação escrita; tocar escolhe e ouve. */
+function musicCoverGrande155(url){
+  return String(url||"").replace(/100x100bb/g,"300x300bb").replace(/\/100x100\//g,"/300x300/");
+}
+function musicCard155(t,indice,aoEscolher){
+  var escolhida = !!(typeof chosenTrack!=="undefined" && chosenTrack && chosenTrack.id===t.id && chosenTrack.preview_url===t.preview_url);
+  var d=document.createElement("button");
+  d.type="button";
+  d.className="music-card"+(indice<3?" top":"")+(escolhida?" escolhida":"")+(t.preview_url?"":" sem-previa");
+  d.setAttribute("aria-pressed",escolhida?"true":"false");
+  d.setAttribute("aria-label",(escolhida?"Música escolhida: ":"Ouvir e escolher: ")+t.name+(t.artist?" — "+t.artist:""));
+  d.dataset.musicId=t.id||"";
+  var cover=t.cover?'<img src="'+esc(musicCoverGrande155(t.cover))+'" alt="Capa de '+esc(t.name)+'" loading="lazy">':'<span class="music-cover-sem" aria-hidden="true">🎵</span>';
+  d.innerHTML='<span class="music-cover">'+cover+'<span class="music-rank">#'+(indice+1)+'</span>'+(indice<3?'<span class="music-top-tag">PRINCIPAL</span>':'')+'<span class="music-play" aria-hidden="true">'+(escolhida?'✓':'▶')+'</span></span>'
+    +'<span class="music-card-body"><span class="music-card-name">'+esc(t.name)+'</span><span class="music-card-artist">'+esc(t.artist||"Artista não informado")+'</span>'
+    +'<span class="music-card-action">'+(!t.preview_url?'Sem prévia':(escolhida?'✓ Escolhida — tocar de novo':'▶ Ouvir e escolher'))+'</span></span>';
+  d.addEventListener("click",function(){ aoEscolher(t,d); });
+  return d;
+}
+function musicMarcarEscolhida155(card){
+  try{
+    var cards=document.querySelectorAll(".music-card");
+    for(var i=0;i<cards.length;i++){
+      var atual=cards[i]===card;
+      cards[i].classList.toggle("escolhida",atual);
+      cards[i].setAttribute("aria-pressed",atual?"true":"false");
+      var play=cards[i].querySelector(".music-play"); if(play)play.textContent=atual?"✓":"▶";
+      var acao=cards[i].querySelector(".music-card-action");
+      if(acao && !cards[i].classList.contains("sem-previa"))acao.textContent=atual?"✓ Escolhida — tocar de novo":"▶ Ouvir e escolher";
+    }
+  }catch(e){}
+}
+function musicGrade155(box,items,aoEscolher,titulo){
+  box.innerHTML="";
+  var head=document.createElement("div");head.className="music-results-head";
+  head.innerHTML="<b>"+esc(titulo||"Principais para escolher")+"</b><span>"+items.length+" músicas</span>";
+  box.appendChild(head);
+  var grid=document.createElement("div");grid.className="music-grid";
+  items.forEach(function(t,i){grid.appendChild(musicCard155(t,i,aoEscolher));});
+  box.appendChild(grid);
+}
 function spRenderResults(items){
   var box = $("spResults"); if(!box) return;
   box.innerHTML = "";
   var st = $("spSearchStatus");
   if(!items.length){ if(st) st.textContent = "Não achei nenhuma música com esse nome. Tente outro nome ou outro artista."; return; }
   if(st) st.textContent = "Toque numa música para escolher. Entra no vídeo a prévia de 30 segundos dela, repetindo se o vídeo for mais longo.";
-  items.forEach(function(t){
-    var d = document.createElement("div");
-    d.className = "ev-item";
-    d.style.cursor = "pointer";
-    var cover = t.cover ? '<img src="' + esc(t.cover) + '" alt="Capa" style="width:48px;height:48px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px">' : "";
-    d.innerHTML = cover + "<b>" + esc(t.name) + "</b><br><span class=\"mut\">" + esc(t.artist) + "</span>" + (t.preview_url ? "" : ' <span class="tag">sem prévia</span>');
-    d.addEventListener("click", function(){
-      if(!t.preview_url){ alert("Essa música não tem prévia para gravar, escolha outra."); return; }
-      setMusicTrack(t);
-      if(st) st.textContent = "Música escolhida: " + t.name + " — " + t.artist + ". Ela vai entrar no vídeo final (prévia de 30 s repetindo).";
-      spTogglePreview();
-    });
-    box.appendChild(d);
-  });
+  musicGrade155(box,items,function(t,card){
+    if(!t.preview_url){ alert("Essa música não tem prévia para gravar, escolha outra."); return; }
+    var mesma = !!(chosenTrack && chosenTrack.id===t.id && chosenTrack.preview_url===t.preview_url);
+    if(!mesma) setMusicTrack(t);
+    musicMarcarEscolhida155(card);
+    if(st) st.textContent = "Música escolhida: " + t.name + " — " + t.artist + ". Ela vai entrar no vídeo final (prévia de 30 s repetindo).";
+    spTogglePreview();
+  },"Principais para escolher");
 }
 function setMusicTrack(track, opts){
   opts = opts || {};
@@ -3378,20 +3441,14 @@ function itRenderResults(items){
   var box = $("itResults"); if(!box) return;
   box.innerHTML = "";
   if(!items.length){ itSetStatus("Não achei nenhuma música com esse nome. Tente outro nome ou outro artista — ou toque em Ver músicas em alta."); return; }
-  itSetStatus("Toque numa música para escolher. Entra no vídeo a prévia de 30 segundos dela, repetindo se o vídeo for mais longo.");
-  items.forEach(function(t){
-    var d = document.createElement("div");
-    d.className = "ev-item";
-    d.style.cursor = "pointer";
-    var cover = t.cover ? '<img src="' + esc(t.cover) + '" alt="Capa" style="width:48px;height:48px;border-radius:8px;object-fit:cover;vertical-align:middle;margin-right:8px">' : "";
-    d.innerHTML = cover + "<b>" + esc(t.name) + "</b><br><span class=\"mut\">" + esc(t.artist) + "</span>";
-    d.addEventListener("click", function(){
-      setMusicTrack(t);
-      itSetStatus("Música escolhida: " + t.name + " — " + t.artist + ". Ela vai entrar no vídeo final (prévia de 30 s repetindo).");
-      spTogglePreview();
-    });
-    box.appendChild(d);
-  });
+  itSetStatus("Toque num card para ouvir e escolher. As principais vêm primeiro; a prévia de 30 segundos repete até o fim do vídeo.");
+  musicGrade155(box,items,function(t,card){
+    var mesma = !!(chosenTrack && chosenTrack.id===t.id && chosenTrack.preview_url===t.preview_url);
+    if(!mesma) setMusicTrack(t);
+    musicMarcarEscolhida155(card);
+    itSetStatus("Música escolhida: " + t.name + " — " + t.artist + ". Ela vai entrar no vídeo final (prévia de 30 s repetindo).");
+    spTogglePreview();
+  },"Principais para escolher");
 }
 /* v154: previa de 30s REPETE (estende alem dos 30s) voltando ao ponto
    escolhido, enquanto a pessoa esta ouvindo a previa, a previa do video
@@ -16983,8 +17040,8 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v154';document.body.appendChild(selo);
-  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v154')av.textContent='v154';}seloVersao();setInterval(seloVersao,1500);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v155';document.body.appendChild(selo);
+  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v155')av.textContent='v155';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
@@ -17055,7 +17112,7 @@ body{background:#0a0a0c!important}
     if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
-  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v154')<0)f.textContent='v154';}
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v155')<0)f.textContent='v155';}
   rodapeTeste();setInterval(rodapeTeste,1500);
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
@@ -20059,7 +20116,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v154";
+var VERSAO_PAGINA="mk-captura-360-v155";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
