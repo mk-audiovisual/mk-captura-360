@@ -84,6 +84,10 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
 #mkSeguirGate button.btn:disabled{opacity:.38;cursor:not-allowed}
 #mkSeguirGate .dica{font-size:13px;margin:12px 0 0}
 #mkSeguirGate .semInsta{display:block;width:100%;margin:14px 0 0;padding:8px;background:none;border:0;color:var(--mut);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
+#mkSeguirGate.parabens .box{border-color:var(--gold2)}
+#mkSeguirGate.parabens .mklogo{animation:mkParabensPulso .7s ease-in-out 3 alternate}
+#mkSeguirGate.parabens h2{color:var(--gold2)}
+@keyframes mkParabensPulso{from{transform:scale(1)}to{transform:scale(1.08)}}
 body.mkSeguirTravado{overflow:hidden}
 </style>
 </head>
@@ -135,7 +139,17 @@ document.getElementById("mkSeguirBtn").addEventListener("click",function(){
 });
 document.getElementById("mkJaSeguiBtn").addEventListener("click",function(){
   if(this.disabled)return;
-  liberar(true);
+  this.disabled=true;
+  try{localStorage.setItem(chave,"1");}catch(e){}
+  gate.classList.add("parabens");
+  document.getElementById("mkSeguirTitulo").textContent="🎉 Parabéns! Você é nossa seguidora!";
+  document.getElementById("mkSeguirTexto").innerHTML=
+    (foto?"Sua foto":"Seu vídeo")+" está sendo liberado"+(foto?"a":"")+"… ✨";
+  document.getElementById("mkSeguirBtn").style.display="none";
+  this.style.display="none";
+  document.getElementById("mkSemInstaBtn").style.display="none";
+  document.getElementById("mkSeguirDica").textContent="Obrigado por seguir a MK Audiovisual! 💛";
+  setTimeout(function(){liberar(false);},2200);
 });
 document.getElementById("mkSemInstaBtn").addEventListener("click",function(){
   liberar(true);
