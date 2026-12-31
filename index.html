@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v163";
+var VERSAO="mk-captura-360-v164";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v163";
+window.MK360_VERSION = "v164";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -1878,9 +1878,13 @@ function molduraComCentroTransparente(img){
   try{
     if(_frameProcCache.src === img.src && _frameProcCache.canvas) return _frameProcCache.canvas;
     var _iw0 = img.naturalWidth || img.width || 720, _ih0 = img.naturalHeight || img.height || 1280;
-    var W = 432, H = Math.max(288, Math.min(1296, Math.round(432 * _ih0 / _iw0))); /* v115: mantem proporcao (tira nao corta) */
+    /* v164 QUALIDADE: era W=432 fixo — a moldura era reduzida pra
+       432x768 e depois esticada pro render 720x1280: texto/logo
+       borrados no video final. Agora processa na resolucao da arte
+       (teto 1080 de largura, nunca abaixo da arte ate 1080). */
+    var W = Math.max(1, Math.min(1080, _iw0)), H = Math.max(1, Math.round(W * _ih0 / _iw0));
     var c = document.createElement("canvas"); c.width = W; c.height = H;
-    var x = c.getContext("2d", {willReadFrequently:true});
+    var x = c.getContext("2d", {willReadFrequently:true}); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high"; /* v164 */
     var _iw = _iw0, _ih = _ih0;
     var _sc = Math.max(W/_iw, H/_ih);
     x.drawImage(img, (W-_iw*_sc)/2, (H-_ih*_sc)/2, _iw*_sc, _ih*_sc); /* v41: proporcional, sem esticar */
@@ -3646,16 +3650,24 @@ function updateCustomFrameUI(){
 /* v41: arte de qualquer tamanho entra enquadrada em 720x1280 (9:16),
    proporcional, sem deformar: cover com corte central. O que fica salvo
    (aparelho, projeto e servidor) ja e o 720x1280 certinho. */
-function normalizarArte720(im){
+function normalizarArte720(im, dataUrl){
+  /* v164 QUALIDADE + MOLDURA FIXA: antes TODA arte era esticada pra
+     1080x1920 e re-encodada em PNG gigante. Arte 720x1280 virava
+     upscale borrado; o PNG estourava a cota do localStorage, o
+     setItem falhava CALADO e o salvar lia vazio/antigo -> moldura
+     sumia ao reabrir. Agora: arte original preservada como veio
+     (bytes originais, sem deformar); so reduz se for enorme
+     (>1440 de largura), proporcional, teto 1080. */
   try{
-    var W = 1080, H = 1920; /* v112: master Totem normal; 360 reduz sem deformar */
-    var c = document.createElement("canvas"); c.width = W; c.height = H;
-    var x = c.getContext("2d");
     var iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height;
-    if(!iw || !ih) return null;
-    x.drawImage(im, 0, 0, W, H); /* v119: normaliza tela toda, sem margem transparente */
+    if(!iw || !ih) return dataUrl || null;
+    if(iw <= 1440) return dataUrl || null;
+    var W = 1080, H = Math.round(1080 * ih / iw);
+    var c = document.createElement("canvas"); c.width = W; c.height = H;
+    var x = c.getContext("2d"); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
+    x.drawImage(im, 0, 0, W, H);
     return c.toDataURL("image/png");
-  }catch(e){ return null; }
+  }catch(e){ return dataUrl || null; }
 }
 var _arteToken = 0; /* v94: so a ultima arte pedida vale; imagem antiga carregando atras nao sobrescreve a nova nem a remocao */
 function aplicarArteNormalizada(dataUrl, nome, avisar){
@@ -3664,11 +3676,12 @@ function aplicarArteNormalizada(dataUrl, nome, avisar){
   im.onload = function(){
     if(token !== _arteToken) return;
     customFrameImg = im; customFrameName = nome || "moldura.png"; updateCustomFrameUI(); /* v145: ja vale pra foto, sem esperar normalizar */
-    var norm = ((im.naturalWidth === 1080 && im.naturalHeight === 1920) || (im.naturalWidth === 720 && im.naturalHeight === 2160)) ? dataUrl : (normalizarArte720(im) || dataUrl); /* v112 medidas certas */
+    var norm = normalizarArte720(im, dataUrl) || dataUrl; /* v164: original preservada */
     var im2 = new Image();
     im2.onload = function(){
       if(token !== _arteToken) return;
       customFrameImg = im2; customFrameName = nome || "moldura.png";
+      window._mkArtePendente164 = {data: norm, nome: customFrameName, em: Date.now()}; window._mkArteRemovida164 = false; /* v164: salvar le daqui se o localStorage estourar */
       try{ localStorage.setItem("mk360CustomFrame", norm); localStorage.setItem("mk360CustomFrameName", customFrameName); }catch(e){}
       updateCustomFrameUI();
       if(avisar) alert("Arte/moldura adicionada na medida certa! 360: 720×1280 • Totem normal: 1080×1920 • Totem tira: 720×2160, centro transparente.");
@@ -3720,8 +3733,13 @@ async function garantirMolduraNaTela162(ev){
   if(!ev || !ev.id) return false;
   try{
     var removidoEm = (ev.cfg && ev.cfg.framePngRemovidoEm) || 0;
-    if(removidoEm && !(ev.framePng && (ev.framePng.atualizadoEm || 0) > removidoEm) && !ev.framePngData) return false; /* removida de proposito nao volta */
-    if(ev.framePngData){ molduraAplicar162(ev, ev.framePngData); return true; }
+    /* v164: marcador de remocao antigo era gravado pelo SALVAR (falso)
+       e bloqueava o resgate da moldura que estava no servidor. So
+       bloqueia remocao explicita nova (framePngRemovidoExplicito164)
+       mais nova que a moldura; marcador velho sem essa flag = tenta
+       buscar offline/apoio/Servidor MK e, achando, limpa o marcador. */
+    if(removidoEm && ev.cfg && ev.cfg.framePngRemovidoExplicito164 && !(ev.framePng && (ev.framePng.atualizadoEm || 0) > removidoEm) && !ev.framePngData) return false; /* removida de proposito nao volta */
+    if(ev.framePngData){ if(ev.cfg && ev.cfg.framePngRemovidoEm && !ev.cfg.framePngRemovidoExplicito164){ delete ev.cfg.framePngRemovidoEm; try{ if(typeof idbPut === "function") idbPut("events", ev); }catch(e164){} } molduraAplicar162(ev, ev.framePngData); return true; } /* v164 */
     var offline = "";
     try{ offline = localStorage.getItem("mk360FrameOffline:" + ev.id) || localStorage.getItem("mk360TotemFrame:" + ev.id) || ""; }catch(e){}
     if(offline && offline.indexOf("data:image") === 0){
@@ -3779,6 +3797,7 @@ function loadCustomFrameFile(f){
 }
 function removeCustomFrame(){
   _arteToken++; /* v94: cancela arte ainda carregando */
+  window._mkArteRemovida164 = true; window._mkArtePendente164 = null; /* v164: SO isto e remocao de proposito */
   customFrameImg = null; customFrameName = "";
   try{ localStorage.removeItem("mk360CustomFrame"); localStorage.removeItem("mk360CustomFrameName"); }catch(e){}
   updateCustomFrameUI();
@@ -3808,8 +3827,8 @@ function aplicarMolduraTotem(dataUrl, nome, avisar){
     /* 30/12 10:50: a moldura manda — medida sai da proporcao dela,
        sem o operador escolher medida/quantidade/modelo na criacao. */
     try{ totemMedida = (im.naturalHeight/Math.max(1,im.naturalWidth)>2.4) ? "tira" : "normal"; }catch(e){}
-    var norm = dataUrl;
-    if(!exata){ try{ var d=(totemMedida==="tira")?{w:720,h:2160}:{w:1080,h:1920}; var c=document.createElement("canvas"); c.width=d.w; c.height=d.h; var x=c.getContext("2d"); x.drawImage(im,0,0,d.w,d.h); /* v119: tela toda */ norm=c.toDataURL("image/png"); }catch(e){} }
+    var norm = dataUrl; /* v164: arte do Totem original preservada, sem esticar/re-encodar (qualidade + cota) */
+    if(im.naturalWidth > 1440){ try{ var _w164=1080, _h164=Math.round(1080*im.naturalHeight/im.naturalWidth); var c=document.createElement("canvas"); c.width=_w164; c.height=_h164; var x=c.getContext("2d"); x.imageSmoothingEnabled=true; x.imageSmoothingQuality="high"; x.drawImage(im,0,0,_w164,_h164); norm=c.toDataURL("image/png"); }catch(e){} }
     var im2 = new Image();
     im2.onload = function(){ if(token!==_totemArteToken) return; totemFrameImg=im2; totemFrameName=nome||"moldura-totem.png"; try{ localStorage.setItem(v118ChaveTotem("mk360TotemFrame"),norm); localStorage.setItem(v118ChaveTotem("mk360TotemFrameName"),totemFrameName); }catch(e){} if(window._v118EmCriacaoTotem&&window._v118EmCriacaoTotem()) window._v118TotemFramePendenteData=norm; window._v118TotemFrameMexeu=true; if(typeof agendarSalvarConfig==="function"&&window.v118TipoAberto==="totem") agendarSalvarConfig(); updateTotemFrameUI(); try{if(typeof totemEditorDesenhar==="function")totemEditorDesenhar();}catch(e){} if(avisar) alert("Moldura do Totem adicionada! Ela vale só no Totem, separada da moldura da Plataforma 360."); };
     im2.src = norm;
@@ -5930,9 +5949,14 @@ async function confirmarCriarEventoReal(name){
         }catch(e4){}
       }
     } else {
-    var _fd = localStorage.getItem("mk360CustomFrame") || "";
-    if(customFrameImg && _fd){ ev.framePngData = _fd; ev.framePngNome = customFrameName || "moldura.png"; ev.framePng = null; }
-    else if(!(eraEdicao && ev.framePngData)) { ev.framePngData = ""; ev.framePng = null; }
+    var _fd = (window._mkArtePendente164 && window._mkArtePendente164.data) || localStorage.getItem("mk360CustomFrame") || ""; /* v164: memoria primeiro (localStorage pode ter estourado) */
+    if(customFrameImg && _fd){ ev.framePngData = _fd; ev.framePngNome = customFrameName || "moldura.png"; ev.framePng = null; ev.framePngBaixadoEm = Date.now(); }
+    else if(window._mkArteRemovida164 && !customFrameImg) { ev.framePngData = ""; ev.framePng = null; ev.cfg = ev.cfg || {}; ev.cfg.framePngRemovidoEm = Date.now(); ev.cfg.framePngRemovidoExplicito164 = true; }
+    /* v164: sem arte na tela e sem remocao explicita = NAO mexe na
+       moldura salva (antes: salvar apagava framePngData/framePng e
+       ao reabrir a moldura tinha sumido). */
+    if(ev.framePngData){ ev.cfg = ev.cfg || {}; if(ev.cfg.framePngRemovidoEm) delete ev.cfg.framePngRemovidoEm; if(ev.cfg.framePngRemovidoExplicito164) delete ev.cfg.framePngRemovidoExplicito164;
+      try{ localStorage.setItem("mk360FrameOffline:" + ev.id, ev.framePngData); localStorage.setItem("mk360FrameOfflineName:" + ev.id, ev.framePngNome || "moldura.png"); }catch(e164){} } /* v164: copia offline deste aparelho */
     }
     /* v32: editar o projeto num aparelho sem a arte carregada NAO apaga a
        arte que o outro colocou — projeto e um so nos dois celulares. */
@@ -6938,7 +6962,10 @@ async function galAplicarIndice(idx){
       if(m.fxScope) local.fxScope = m.fxScope;
       if(m.music !== undefined) local.music = m.music;
       if(m.cfg !== undefined && m.cfg) local.cfg = m.cfg; /* v38: config do projeto vem junto */
-      if(m.framePng !== undefined){ local.framePng = m.framePng; if(!m.framePng) local.framePngData = ""; }
+      if(m.framePng !== undefined){ if(m.framePng) local.framePng = m.framePng;
+        else if(m.cfg && m.cfg.framePngRemovidoExplicito164){ local.framePng = null; local.framePngData = ""; }
+        /* v164: indice sem moldura (outro aparelho salvou sem ela)
+           NAO apaga a moldura deste aparelho/projeto. */ }
       if(m.framePngNome) local.framePngNome = m.framePngNome;
       if(m.totemExtra !== undefined) local.totemExtra = m.totemExtra;
       if(m.totemExtraName) local.totemExtraName = m.totemExtraName;
@@ -9906,12 +9933,15 @@ function salvarConfigProjeto(){
       }
       if(frameMexeu && window.v118TipoAberto!=="totem"){
         try{
-          var fd = localStorage.getItem("mk360CustomFrame") || "";
+          var fd = (window._mkArtePendente164 && window._mkArtePendente164.data) || localStorage.getItem("mk360CustomFrame") || ""; /* v164 */
           if(typeof customFrameImg !== "undefined" && customFrameImg && fd){
             ev.framePngData = fd; ev.framePngNome = customFrameName || "moldura.png";
             ev.framePng = null; /* v156: meta velha nao trava upload da arte nova */
             ev.framePngBaixadoEm = Date.now();
-          } else if(!customFrameImg){ ev.framePngData = ""; ev.framePng = null; }
+            ev.cfg = ev.cfg || {}; if(ev.cfg.framePngRemovidoEm) delete ev.cfg.framePngRemovidoEm; if(ev.cfg.framePngRemovidoExplicito164) delete ev.cfg.framePngRemovidoExplicito164;
+            try{ localStorage.setItem("mk360FrameOffline:" + ev.id, fd); localStorage.setItem("mk360FrameOfflineName:" + ev.id, ev.framePngNome); }catch(e164){}
+          } else if(!customFrameImg && window._mkArteRemovida164){ ev.framePngData = ""; ev.framePng = null; ev.cfg = ev.cfg || {}; ev.cfg.framePngRemovidoEm = Date.now(); ev.cfg.framePngRemovidoExplicito164 = true; }
+          /* v164: sem remocao explicita, salvar NAO apaga a moldura */
         }catch(e){}
       }
       if(JSON.stringify(ev.cfg) === antes && !frameMexeu) return false;
@@ -16593,10 +16623,10 @@ try{
         if(ev&&ev.framePngData){
           if(tipoEv(ev)==="totem"){ try{localStorage.setItem("mk360TotemFrame:"+id,ev.framePngData);localStorage.setItem("mk360TotemFrameName:"+id,ev.framePngNome||"moldura-totem.png"); if(typeof restoreTotemFrame==="function")restoreTotemFrame();}catch(e){} }
           else if(typeof aplicarArteNormalizada==="function")aplicarArteNormalizada(ev.framePngData,ev.framePngNome||"moldura.png",false);
-        }else if(ev){
+        }else if(ev && ev.cfg && ev.cfg.framePngRemovidoExplicito164 && !ev.framePng){ /* v164: abrir nao limpa a tela se a moldura existe no servidor/offline (busca async aplica); so limpa remocao explicita */
           if(tipoEv(ev)==="totem"){try{totemFrameImg=null;totemFrameName="";if(typeof updateTotemFrameUI==="function")updateTotemFrameUI();}catch(e){}}
           else{try{customFrameImg=null;customFrameName="";if(typeof updateCustomFrameUI==="function")updateCustomFrameUI();}catch(e){}}
-        }
+        } else if(ev){ try{ if(typeof garantirMolduraNaTela162==="function") garantirMolduraNaTela162(ev).catch(function(){}); }catch(e){} }
       }catch(e){}
       return r;
     };
@@ -16612,8 +16642,8 @@ function agendarSubida140(){
       if(typeof salvarConfigProjeto==="function")await salvarConfigProjeto();
       var ev=await idbGet("events",currentEventId);
       if(ev&&ev.framePngData)await subirMoldura140(ev);
-      else if(ev){ /* removeu: marcador explicito, nao ressuscita */
-        ev.cfg=ev.cfg||{}; ev.cfg.framePngRemovidoEm=Date.now(); ev.framePng=null; ev.atualizadoEm=Date.now();
+      else if(ev&&window._mkArteRemovida164){ /* v164: SO remocao explicita marca/apaga. Antes qualquer Salvar (clique em btnConfirmCreateEvent) com framePngData ainda nao gravado no banco caia aqui: marcava removida, apagava do servidor e a moldura sumia ao reabrir. */
+        ev.cfg=ev.cfg||{}; ev.cfg.framePngRemovidoEm=Date.now(); ev.cfg.framePngRemovidoExplicito164=true; ev.framePng=null; ev.atualizadoEm=Date.now();
         await idbPut("events",ev);
         try{await sbApagarArquivo(caminhoMoldura(ev),"csmm");}catch(e){}
         if(typeof v135SalvarProjetoServidor==="function")try{await v135SalvarProjetoServidor(ev);}catch(e){}
@@ -17318,8 +17348,8 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v163';document.body.appendChild(selo);
-  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v163')av.textContent='v163';}seloVersao();setInterval(seloVersao,1500);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v164';document.body.appendChild(selo);
+  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v164')av.textContent='v164';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
@@ -17390,7 +17420,7 @@ body{background:#0a0a0c!important}
     if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
-  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v163')<0)f.textContent='v163';}
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v164')<0)f.textContent='v164';}
   rodapeTeste();setInterval(rodapeTeste,1500);
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
@@ -20421,7 +20451,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v163";
+var VERSAO_PAGINA="mk-captura-360-v164";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
