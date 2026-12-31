@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v162";
+var VERSAO="mk-captura-360-v163";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v162";
+window.MK360_VERSION = "v163";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -3680,7 +3680,7 @@ function aplicarArteNormalizada(dataUrl, nome, avisar){
   im.src = dataUrl;
 }
 
-/* ===== v162: moldura ESTA no Servidor MK mas nao mostrava na tela =====
+/* ===== v163: moldura ESTA no Servidor MK mas nao mostrava na tela =====
    Defeito dele (31/12 10h07): atualizou, aviso "✅ No Servidor MK",
    mas a moldura nao aparece na tela. Causa: a tela so desenhava se a
    imagem ja estivesse baixada NESTE aparelho (ev.framePngData). O
@@ -5439,7 +5439,7 @@ async function openEvent(id){
   $("evQRBox").innerHTML = ""; $("evShareNote").textContent = "";
   spRestoreFromEvent(ev);
   applyEventConfig(ev);
-  try{ if(typeof garantirMolduraNaTela162 === "function") garantirMolduraNaTela162(ev).catch(function(){}); }catch(e){} /* v162: moldura do servidor na tela ao abrir */
+  try{ if(typeof garantirMolduraNaTela162 === "function") garantirMolduraNaTela162(ev).catch(function(){}); }catch(e){} /* v163: moldura do servidor na tela ao abrir */
   if(ev.pastaPendente){ sbCriarPastaEvento(ev).catch(function(){}); }
   try{ if(typeof mkAutoConsertoGaleria === "function") mkAutoConsertoGaleria(id).catch(function(){}); }catch(e){} /* 30/12: indice da galeria se conserta ao abrir, sem travar */
   try{ if(typeof sincronizarGaleriaCompartilhada==="function") sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){}); }catch(e){} /* v159: abrir projeto puxa moldura nova do outro aparelho na hora */
@@ -5504,7 +5504,7 @@ function applyEventConfig(ev){
   if(_tipo118 !== "totem" && ev.framePngData){
     aplicarArteNormalizada(ev.framePngData, ev.framePngNome || "moldura.png", false); /* v41: 720x1280 sempre */
   } else if(_tipo118 !== "totem"){
-    /* v162: moldura no servidor mas nao baixada neste aparelho nao
+    /* v163: moldura no servidor mas nao baixada neste aparelho nao
        pode sumir da tela — busca (offline/apoio/Servidor MK) e aplica.
        So limpa se a arte foi removida de proposito. */
     if(ev.cfg && ev.cfg.framePngRemovidoEm && !ev.framePng){
@@ -7033,7 +7033,7 @@ async function galBaixarMolduras(idx){
        baixadoEm mais novo que a do servidor) nao volta pra velha. */
     var _hashLocal159 = local.framePngData ? mkHashArte(local.framePngData) : "";
     if(local.framePngData && m.framePng.hash && _hashLocal159 === m.framePng.hash){
-      /* v162: mesma moldura ja no aparelho mas fora da tela (projeto
+      /* v163: mesma moldura ja no aparelho mas fora da tela (projeto
          aberto/editando sem desenho) — aplica na hora, nao pula. */
       try{ if(typeof currentEventId!=="undefined" && currentEventId===local.id && typeof molduraAplicar162==="function") molduraAplicar162(local, local.framePngData); }catch(e){}
       continue;
@@ -14589,7 +14589,7 @@ function v118SyncCreateUI(ev){
         if(cfg){ totemCount = cfg.count || 1; totemLayout = cfg.layout || "unica"; totemMedida = cfg.medida || "normal"; totemEditor = cfg.editor ? totemEditorNormalizar(cfg.editor) : null; }
         var fd = ev.framePngData || localStorage.getItem("mk360TotemFrame:" + ev.id) || localStorage.getItem("mk360FrameOffline:" + ev.id) || "";
         if(fd){ localStorage.setItem("mk360TotemFrame:__novo_totem__", fd); localStorage.setItem("mk360TotemFrameName:__novo_totem__", ev.framePngNome || "moldura-totem.png"); aplicarMolduraTotem(fd, ev.framePngNome || "moldura-totem.png", false); }
-        else { totemFrameImg = null; totemFrameName = ""; try{ if(typeof garantirMolduraNaTela162 === "function") garantirMolduraNaTela162(ev).catch(function(){}); }catch(e162){} } /* v162: busca no servidor e mostra no Editar */
+        else { totemFrameImg = null; totemFrameName = ""; try{ if(typeof garantirMolduraNaTela162 === "function") garantirMolduraNaTela162(ev).catch(function(){}); }catch(e162){} } /* v163: busca no servidor e mostra no Editar */
       }catch(e){}
     }
     _v118SyncTotemCreateSel(); _v118SyncTotemCreateInfo();
@@ -14597,7 +14597,7 @@ function v118SyncCreateUI(ev){
   } else if(editando && ev){
     if(ev.framePngData) aplicarArteNormalizada(ev.framePngData, ev.framePngNome || "moldura.png", false);
     else if(ev.cfg && ev.cfg.framePngRemovidoEm && !ev.framePng){ customFrameImg = null; customFrameName = ""; if(typeof updateCustomFrameUI === "function") updateCustomFrameUI(); }
-    else { try{ if(typeof garantirMolduraNaTela162 === "function") garantirMolduraNaTela162(ev).catch(function(){}); }catch(e162){} } /* v162: previa do Editar busca a moldura no servidor */
+    else { try{ if(typeof garantirMolduraNaTela162 === "function") garantirMolduraNaTela162(ev).catch(function(){}); }catch(e162){} } /* v163: previa do Editar busca a moldura no servidor */
   }
 }
 function _v118SyncProjectUI(){
@@ -17318,8 +17318,8 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v162';document.body.appendChild(selo);
-  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v162')av.textContent='v162';}seloVersao();setInterval(seloVersao,1500);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v163';document.body.appendChild(selo);
+  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v163')av.textContent='v163';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
@@ -17390,7 +17390,7 @@ body{background:#0a0a0c!important}
     if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
-  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v162')<0)f.textContent='v162';}
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v163')<0)f.textContent='v163';}
   rodapeTeste();setInterval(rodapeTeste,1500);
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
@@ -20421,7 +20421,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v162";
+var VERSAO_PAGINA="mk-captura-360-v163";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
