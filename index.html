@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v169";
+var VERSAO="mk-captura-360-v170";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v169";
+window.MK360_VERSION = "v170";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -17503,7 +17503,7 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v169';document.body.appendChild(selo);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v170';document.body.appendChild(selo);
   function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v166')av.textContent='v166';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
@@ -20607,7 +20607,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v169";
+var VERSAO_PAGINA="mk-captura-360-v170";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -21448,7 +21448,7 @@ async function espelhar168(ev){
     if(r&&r.ok){status168("✅ No Servidor MK");return true;}
   }catch(e){}
   if(!temChave168()){
-    status168("🔑 Aguardando aprovação do Claudinho pra este aparelho entrar no Servidor MK…");if(window.__mkChave169)window.__mkChave169();
+    status168("🔑 Entrando no Servidor MK sozinho — acesso direto sendo liberado…");if(window.__mkChave170)window.__mkChave170();
   }else{
     status168("⚠️ Projeto ainda não chegou no Servidor MK. Tentando de novo sozinho…",true);
   }
@@ -21500,15 +21500,17 @@ window.addEventListener("focus",function(){agendar168(800);});
 </script>
 
 <script>
-/* ===== v169: chave passa com APROVACAO do dono, uma vez so (31/12 10:52) =====
-   Desenho dele: aparelho novo entrou sem permissao/chave -> sistema MOSTRA
-   pro dono (aparelho que ja tem a chave) aprovar a liberacao daquele
-   aparelho. So apos aprovacao a chave passa, CIFRADA so pra aquele
-   aparelho (par de chaves ECDH P-256 gerado nele, privada nao sai dele,
-   guardada no IndexedDB). Sem chave aberta no apoio, sem QR, sem abrir
-   Central no aparelho novo. Aprovou uma vez: a chave fica guardada neste
-   aparelho pra sempre, abrir = funcionar direto, nunca pede de novo.
-   Recusou: nao passa. Solicitacao expira em 30 min, uma por aparelho.
+/* ===== v170: aprovacao AUTOMATICA, abrir = funcionar direto (31/12 10:53) =====
+   Ordem nova dele, substitui a aprovacao manual da v169: sem ele
+   permitir, sem cartao Aprovar, sem codigo, sem Central, sem QR.
+   Assim que o aparelho acessou o aplicativo, o acesso direto com o
+   banco/Servidor MK ja e liberado sozinho: o aparelho novo publica o
+   pedido com a chave PUBLICA dele (ECDH P-256, privada nao sai dele) e
+   QUALQUER aparelho que ja tem a chave e estiver com o 360 aberto
+   responde sozinho, sem toque de ninguem, cifrando a chave so pra
+   aquele aparelho. Aparelho liberado vira respondedor tambem. Guardou
+   uma vez, abre direto pra sempre. Limite sincero: qualquer aparelho
+   que abrir o 360 recebe acesso ao Servidor MK — foi a ordem dele.
    Transporte: apoio CSMM (_compartilhado/chave169/), so pedido com a
    chave PUBLICA do aparelho e resposta cifrada — sem a privada do
    aparelho aprovado ninguem abre. A chave do servidor nunca aparece. */
@@ -21559,7 +21561,7 @@ async function pedir169(){
     var id=aparelhoId169();
     /* resposta ja chegou? decifra e guarda pra sempre */
     var resp=await baixar169("resposta-"+id+".json");
-    if(resp&&resp.recusado){status169("⛔ O Claudinho não aprovou este aparelho no Servidor MK. Se foi engano, abra o 360 de novo pra pedir outra vez.",true);await apagar169("resposta-"+id+".json");await apagar169("pedido-"+id+".json");return;}
+    if(resp&&resp.recusado){await apagar169("resposta-"+id+".json");resp=null;} /* v170: recusa antiga nao vale, liberacao automatica */
     if(resp&&resp.ct&&resp.pub){
       var par=await par169();
       var pubDono=await crypto.subtle.importKey("jwk",resp.pub,{name:"ECDH",namedCurve:"P-256"},false,[]);
@@ -21570,54 +21572,39 @@ async function pedir169(){
         var c=cfg();c.url=FIXO;c.chave=String(dados.chave);c.auto=true;
         localStorage.setItem("mk-casa-cfg-v1",JSON.stringify(c));
         await apagar169("resposta-"+id+".json");await apagar169("pedido-"+id+".json");
-        status169("✅ Aprovado! Chave guardada neste aparelho — No Servidor MK. Daqui pra frente abre e funciona direto.");
+        status169("✅ No Servidor MK — acesso direto liberado sozinho. Abre e funciona direto.");
         if(window.__mkRodada168)setTimeout(function(){window.__mkRodada168().catch(function(){});},600);
         return;
       }
     }
     /* publica/atualiza o pedido (um por aparelho, expira 30 min) */
-    var par2=await par169();
-    var pedido={v:1,aparelho:id,nome:nomeAparelho169(),pub:par2.publicaJwk,codigo:codigo169(par2.publicaJwk),criadoEm:Date.now(),expiraEm:Date.now()+EXPIRA_MS};
-    await subir169("pedido-"+id+".json",pedido);
-    status169("🔑 Aguardando aprovação do Claudinho pra este aparelho entrar no Servidor MK — código "+pedido.codigo+". No aparelho que já tem a chave, toque em Aprovar. Só esta primeira vez; depois abre e funciona direto.");
-  }catch(e){status169("🔑 Aguardando aprovação do Claudinho pra este aparelho… tentando de novo sozinho.");}
+    var ultimo=0;try{ultimo=parseInt(localStorage.getItem("mk360_chave170_pedido_em")||"0",10)||0;}catch(e){}
+    if(Date.now()-ultimo>60000){
+      var par2=await par169();
+      var pedido={v:2,automatico:true,aparelho:id,nome:nomeAparelho169(),pub:par2.publicaJwk,criadoEm:Date.now(),expiraEm:Date.now()+EXPIRA_MS};
+      await subir169("pedido-"+id+".json",pedido);
+      try{localStorage.setItem("mk360_chave170_pedido_em",String(Date.now()));}catch(e){}
+    }
+    status169("🔑 Entrando no Servidor MK sozinho — acesso direto sendo liberado automaticamente…");
+  }catch(e){status169("🔑 Entrando no Servidor MK sozinho… tentando de novo automaticamente.");}
   finally{_pedindo169=false;}
 }
-/* ---------- aparelho do DONO (ja tem chave): mostra e aprova ---------- */
-function decisoes169(){try{return JSON.parse(localStorage.getItem("mk360_chave169_decisoes")||"{}");}catch(e){return{};}}
-function marcarDecisao169(id,valor){try{var d=decisoes169();d[id]=valor;localStorage.setItem("mk360_chave169_decisoes",JSON.stringify(d));}catch(e){}}
-function cartao169(pedido){
-  if(document.getElementById("mkChave169Card"))return;
-  var hora="";try{hora=new Date(pedido.criadoEm).toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"});}catch(e){}
-  var div=document.createElement("div");div.id="mkChave169Card";
-  div.style.cssText="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:100001;background:#141005;color:#fff;border:2px solid #f5c542;border-radius:18px;padding:18px;font-family:system-ui,sans-serif;box-shadow:0 10px 40px rgba(0,0,0,.7)";
-  div.innerHTML="<div style='font-size:19px;font-weight:800'>📱 Aparelho novo quer entrar no Servidor MK</div>"+
-    "<div style='margin:8px 0;font-size:16px;line-height:1.5'><b>"+String(pedido.nome||"Aparelho").replace(/</g,"&lt;")+"</b> pediu a chave às "+hora+".<br>Código no outro aparelho: <b style='font-size:20px'>"+String(pedido.codigo||"")+"</b><br>Confira se é o mesmo código lá. Aprovando, a chave passa cifrada só pra ele — uma vez só, depois abre direto.</div>"+
-    "<div style='display:flex;gap:10px'><button id='mkChave169Aprovar' style='flex:1;background:#f5c542;color:#111;border:0;border-radius:14px;padding:16px;font:800 17px system-ui'>✅ Aprovar este aparelho</button>"+
-    "<button id='mkChave169Recusar' style='flex:1;background:#2a2a2a;color:#fff;border:1px solid #666;border-radius:14px;padding:16px;font:700 17px system-ui'>Recusar</button></div>";
-  document.body.appendChild(div);
-  document.getElementById("mkChave169Aprovar").onclick=async function(){
-    try{
-      var parDono=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveKey"]);
-      var pubNovo=await crypto.subtle.importKey("jwk",pedido.pub,{name:"ECDH",namedCurve:"P-256"},false,[]);
-      var aes=await crypto.subtle.deriveKey({name:"ECDH",public:pubNovo},parDono.privateKey,{name:"AES-GCM",length:256},false,["encrypt"]);
-      var iv=crypto.getRandomValues(new Uint8Array(12));
-      var ct=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},aes,new TextEncoder().encode(JSON.stringify({url:FIXO,chave:String(cfg().chave||"")})));
-      var pubJwk=await crypto.subtle.exportKey("jwk",parDono.publicKey);
-      await subir169("resposta-"+pedido.aparelho+".json",{v:1,pub:pubJwk,iv:b64(iv),ct:b64(ct),criadoEm:Date.now()});
-      marcarDecisao169(pedido.aparelho,"aprovado:"+pedido.criadoEm);
-      div.remove();status169("✅ Aparelho aprovado — a chave já foi cifrada pra ele. Lá vira No Servidor MK sozinho.");
-    }catch(e){status169("⚠️ Não consegui aprovar agora. Tentando de novo sozinho…",true);}
-  };
-  document.getElementById("mkChave169Recusar").onclick=async function(){
-    try{await subir169("resposta-"+pedido.aparelho+".json",{v:1,recusado:true,criadoEm:Date.now()});}catch(e){}
-    marcarDecisao169(pedido.aparelho,"recusado:"+pedido.criadoEm);
-    div.remove();status169("Aparelho recusado — a chave não passou.");
-  };
+/* ---------- aparelho que JA TEM a chave: libera sozinho, sem toque ---------- */
+async function liberarAutomatico170(pedido){
+  var parResp=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveKey"]);
+  var pubNovo=await crypto.subtle.importKey("jwk",pedido.pub,{name:"ECDH",namedCurve:"P-256"},false,[]);
+  var aes=await crypto.subtle.deriveKey({name:"ECDH",public:pubNovo},parResp.privateKey,{name:"AES-GCM",length:256},false,["encrypt"]);
+  var iv=crypto.getRandomValues(new Uint8Array(12));
+  var ct=await crypto.subtle.encrypt({name:"AES-GCM",iv:iv},aes,new TextEncoder().encode(JSON.stringify({url:FIXO,chave:String(cfg().chave||"")})));
+  var pubJwk=await crypto.subtle.exportKey("jwk",parResp.publicKey);
+  await subir169("resposta-"+pedido.aparelho+".json",{v:2,automatico:true,pub:pubJwk,iv:b64(iv),ct:b64(ct),criadoEm:Date.now()});
+  marcarDecisao169(pedido.aparelho,"liberado:"+pedido.criadoEm);
 }
-var _vendo169=false;
+var _vendo169=false,_ultimaVarredura170=0;
 async function verPedidos169(){
-  if(!temChave()||_vendo169)return;_vendo169=true;
+  if(!temChave()||_vendo169)return;
+  if(Date.now()-_ultimaVarredura170<10000)return; /* varre no maximo a cada 10s */
+  _ultimaVarredura170=Date.now();_vendo169=true;
   try{
     var lista=await sbListarArquivos(PASTA,0,"csmm");
     var meu=aparelhoId169(),dec=decisoes169();
@@ -21626,17 +21613,18 @@ async function verPedidos169(){
       var pedido=await baixar169(nome);
       if(!pedido||!pedido.aparelho||pedido.aparelho===meu||!pedido.pub)continue;
       if(pedido.expiraEm&&Date.now()>pedido.expiraEm){await apagar169(nome);continue;}
-      if(dec[pedido.aparelho]==="aprovado:"+pedido.criadoEm||dec[pedido.aparelho]==="recusado:"+pedido.criadoEm)continue;
-      cartao169(pedido);break; /* um de cada vez, bem visivel */
+      if(dec[pedido.aparelho]==="liberado:"+pedido.criadoEm)continue;
+      try{await liberarAutomatico170(pedido);}catch(e){} /* sem cartao, sem toque: liberou */
     }
   }catch(e){}
   finally{_vendo169=false;}
 }
-window.__mkChave169=function(){if(temChave())verPedidos169().catch(function(){});else pedir169().catch(function(){});};
-setTimeout(function(){window.__mkChave169();},2500);
-setInterval(function(){window.__mkChave169();},30000);
-document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(function(){window.__mkChave169();},800);});
-window.addEventListener("online",function(){setTimeout(function(){window.__mkChave169();},800);});
+window.__mkChave170=function(){if(temChave())verPedidos169().catch(function(){});else pedir169().catch(function(){});};
+window.__mkChave169=window.__mkChave170;
+setTimeout(function(){window.__mkChave170();},800);
+setInterval(function(){window.__mkChave170();},5000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(function(){window.__mkChave170();},400);});
+window.addEventListener("online",function(){setTimeout(function(){window.__mkChave170();},400);});
 })();
 </script>
 </body>
