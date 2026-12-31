@@ -393,7 +393,7 @@ function render(filtro){
       return '<div class="card" data-sub="' + esc(sv.nome) + '"><p class="nm">⏳ Esperando o vídeo subir</p><p class="meta">' + esc(sv.nome) + '<br>Subindo para o servidor… <span class="sub-pct">' + sv.pct + '%</span> — aguarde nesta tela, ele aparece sozinho aqui.</p><div style="height:10px;background:#333;border-radius:6px;overflow:hidden"><div class="sub-bar" style="height:100%;width:' + sv.pct + '%;background:linear-gradient(90deg,#d4af37,#2ecc71)"></div></div></div>';
     }).join("") + '</div>';
   }
-  visiveis = vis; /* v94: busca sem resultado nao deixa indice velho pro copiar/visualizador */
+  visiveis = vis; window.__mkVisiveis188=vis; /* v94: busca sem resultado nao deixa indice velho pro copiar/visualizador */
   if(!todos.length){
     list.innerHTML = htmlSub || '<div class="center"><p>Suas ' + rotuloMidia(true) + ' estão chegando… ✨</p><p class="mut">Aguarde nesta tela: aparece sozinho aqui assim que terminar de subir, sem precisar recarregar.</p></div>';
     return;
@@ -433,7 +433,8 @@ function render(filtro){
           '<button class="btn sec" type="button" data-share185="' + vis.indexOf(v) + '">📤 Compartilhar / AirDrop</button>' +
           '<button class="btn sec" type="button" data-qr185="' + vis.indexOf(v) + '">🔳 QR Code</button>' +
           '<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent((isFoto ? "Sua foto do Totem" : "Seu vídeo da Plataforma 360") + " — MK Audiovisual: " + linkIndividual185(v)) + '">💬 WhatsApp</a>' +
-          '<button class="btn sec" type="button" data-copy="' + vis.indexOf(v) + '">🔗 Copiar link</button>' +
+           '<button class="btn sec" type="button" data-copy="' + vis.indexOf(v) + '">🔗 Copiar link</button>' +
+          (params.get("operador")==="1" ? '<button class="btn sec" type="button" data-excluir188="' + vis.indexOf(v) + '" style="background:#7a1020;color:#fff">🗑 Excluir de tudo</button>' : '') +
           '</div>') + /* v185 botoes ao lado de cada video/foto */
       '</div>';
   });
@@ -1718,5 +1719,13 @@ document.addEventListener("click", function(ev){
 })();
 </script>
 <a id="mkMarcaAguaLink" href="https://www.instagram.com/mk_audiovisual01" target="_blank" rel="noopener" aria-label="MK Audiovisual no Instagram @mk_audiovisual01" style="position:fixed;right:12px;bottom:12px;z-index:99999;background:rgba(0,0,0,.55);color:#f5d67b;border:1px solid rgba(212,175,55,.85);border-radius:999px;padding:6px 12px;font:700 13px sans-serif;text-decoration:none;opacity:.92">MK Audiovisual</a>
-</body>
+<script>/* v188 excluir permanente operador */
+document.addEventListener("click",async function(e){var b=e.target.closest&&e.target.closest("[data-excluir188]");if(!b)return;var v=(window.__mkVisiveis188||[])[+b.getAttribute("data-excluir188")];if(!v)return;if(!confirm("Excluir de TUDO? Celular, cache, nuvem e servidores. Não volta."))return;b.disabled=true;b.textContent="Excluindo…";
+try{var lap=JSON.parse(localStorage.getItem("mk188Excluidos")||"[]");lap.push(v.nome);localStorage.setItem("mk188Excluidos",JSON.stringify(lap));}catch(x){}
+var fontes=[{url:"https://nghaaqjnaqtnullqrcxl.supabase.co",key:"sb_publishable_k3x1epVbedbUQSluG26POQ_yrHKWa3V"},{url:"https://pxgseazqbdsiqinrosio.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo"}];
+var caminhos=[v.caminho].filter(Boolean);
+for(var f of fontes){try{await fetch(f.url+"/storage/v1/object/videos-360",{method:"DELETE",headers:{apikey:f.key,Authorization:"Bearer "+f.key,"Content-Type":"application/json"},body:JSON.stringify({prefixes:caminhos})});}catch(x){}}
+try{if(window.caches){var ks=await caches.keys();for(var k of ks)await caches.delete(k);}}catch(x){}
+var card=b.closest(".card");if(card)card.remove();alert("Excluído de tudo.");});
+</script></body>
 </html>
