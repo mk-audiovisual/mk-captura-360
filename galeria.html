@@ -716,6 +716,7 @@ function aplicarResultado(res){
   } else {
     todos = [];
   }
+  try{var _lap189={};(JSON.parse(localStorage.getItem("mk189Excluidos")||"[]")).forEach(function(x){_lap189[typeof x==="string"?x:x.nome]=1;});(JSON.parse(localStorage.getItem("mk188Excluidos")||"[]")).forEach(function(x){_lap189[typeof x==="string"?x:x.nome]=1;});todos=todos.filter(function(v){return !_lap189[v.nome];});}catch(e){}
   todos.sort(function(a,b){ return String(a.criadoEm||"").localeCompare(String(b.criadoEm||"")) || String(a.nome||"").localeCompare(String(b.nome||"")); }); /* v122: fila na ordem que chegou */
   var nomeEv = (porJson && porJson.nome) || "";
   $("evName").textContent = (area==="totem"?"📸 Totem — ":area==="360"?"🎥 Plataforma 360 — ":"") + (nomeEv ? "Evento: " + nomeEv : "Evento MK Audiovisual");
@@ -1719,13 +1720,40 @@ document.addEventListener("click", function(ev){
 })();
 </script>
 <a id="mkMarcaAguaLink" href="https://www.instagram.com/mk_audiovisual01" target="_blank" rel="noopener" aria-label="MK Audiovisual no Instagram @mk_audiovisual01" style="position:fixed;right:12px;bottom:12px;z-index:99999;background:rgba(0,0,0,.55);color:#f5d67b;border:1px solid rgba(212,175,55,.85);border-radius:999px;padding:6px 12px;font:700 13px sans-serif;text-decoration:none;opacity:.92">MK Audiovisual</a>
-<script>/* v188 excluir permanente operador */
-document.addEventListener("click",async function(e){var b=e.target.closest&&e.target.closest("[data-excluir188]");if(!b)return;var v=(window.__mkVisiveis188||[])[+b.getAttribute("data-excluir188")];if(!v)return;if(!confirm("Excluir de TUDO? Celular, cache, nuvem e servidores. Não volta."))return;b.disabled=true;b.textContent="Excluindo…";
-try{var lap=JSON.parse(localStorage.getItem("mk188Excluidos")||"[]");lap.push(v.nome);localStorage.setItem("mk188Excluidos",JSON.stringify(lap));}catch(x){}
-var fontes=[{url:"https://nghaaqjnaqtnullqrcxl.supabase.co",key:"sb_publishable_k3x1epVbedbUQSluG26POQ_yrHKWa3V"},{url:"https://pxgseazqbdsiqinrosio.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo"}];
-var caminhos=[v.caminho].filter(Boolean);
-for(var f of fontes){try{await fetch(f.url+"/storage/v1/object/videos-360",{method:"DELETE",headers:{apikey:f.key,Authorization:"Bearer "+f.key,"Content-Type":"application/json"},body:JSON.stringify({prefixes:caminhos})});}catch(x){}}
-try{if(window.caches){var ks=await caches.keys();for(var k of ks)await caches.delete(k);}}catch(x){}
-var card=b.closest(".card");if(card)card.remove();alert("Excluído de tudo.");});
+<script>/* v189 excluir permanente: lapide local+nuven, lida ao abrir, nao volta */
+(function(){
+ function lap189(){try{return JSON.parse(localStorage.getItem("mk189Excluidos")||"[]");}catch(e){return[];}}
+ function fontes189(){return [{url:"https://nghaaqjnaqtnullqrcxl.supabase.co",key:"sb_publishable_k3x1epVbedbUQSluG26POQ_yrHKWa3V"},{url:"https://pxgseazqbdsiqinrosio.supabase.co",key:"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InB4Z3NlYXpxYmRzaXFpbnJvc2lvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY5MTMwNzksImV4cCI6MjExMjQ4OTA3OX0.D00byY4-gl_cq_DErYjOj2E335kQTkjDSz4e8VXgTPo"}];}
+ async function sincronizarLapide189(){
+  var ev=(new URLSearchParams(location.search)).get("evento")||"geral";
+  for(var f of fontes189()){
+   try{var r=await fetch(f.url+"/storage/v1/object/public/videos-360/_compartilhado/excluidos-"+encodeURIComponent(ev)+".json?t="+Date.now(),{cache:"no-store"});
+    if(r.ok){var j=await r.json();var atual=lap189();var nomes={};atual.forEach(function(x){nomes[x.nome||x]=1;});
+     (j||[]).forEach(function(x){if(!nomes[x.nome||x])atual.push(x);});
+     localStorage.setItem("mk189Excluidos",JSON.stringify(atual));}}catch(e){}
+  }
+ }
+ window.__mk189SyncLapide=sincronizarLapide189;
+ sincronizarLapide189().then(function(){if(window.__mkGaleriaAtualizar)window.__mkGaleriaAtualizar();});
+ document.addEventListener("click",async function(e){
+  var b=e.target.closest&&e.target.closest("[data-excluir188],[data-excluir189]");if(!b)return;
+  var v=(window.__mkVisiveis188||window.__mkVisiveis189||[])[+b.getAttribute(b.hasAttribute("data-excluir189")?"data-excluir189":"data-excluir188")];if(!v)return;
+  if(!confirm("Excluir de TUDO? Celular, cache, nuvem e servidores. Não volta."))return;
+  b.disabled=true;b.textContent="Excluindo…";
+  var ev=(new URLSearchParams(location.search)).get("evento")||"geral";
+  var lap=lap189(); if(!lap.some(function(x){return (x.nome||x)===v.nome;}))lap.push({nome:v.nome,caminho:v.caminho||"",evento:ev,em:Date.now()});
+  try{localStorage.setItem("mk189Excluidos",JSON.stringify(lap));}catch(x){}
+  var caminhos=[v.caminho,"plataforma-360/"+ev+"/"+v.nome,"totem/"+ev+"/"+v.nome,ev+"/"+v.nome].filter(Boolean);
+  caminhos=[...new Set(caminhos)];
+  for(var f of fontes189()){
+   try{await fetch(f.url+"/storage/v1/object/videos-360",{method:"DELETE",headers:{apikey:f.key,Authorization:"Bearer "+f.key,"Content-Type":"application/json"},body:JSON.stringify({prefixes:caminhos})});}catch(x){}
+   try{await fetch(f.url+"/storage/v1/object/videos-360/_compartilhado/excluidos-"+encodeURIComponent(ev)+".json",{method:"POST",headers:{apikey:f.key,Authorization:"Bearer "+f.key,"Content-Type":"application/json","x-upsert":"true"},body:JSON.stringify(lap)});}catch(x){}
+  }
+  try{if(window.caches){var ks=await caches.keys();for(var k of ks){var c=await caches.open(k);var reqs=await c.keys();for(var q of reqs){if(q.url.indexOf(encodeURIComponent(v.nome))>=0||q.url.indexOf(v.nome)>=0)await c.delete(q);}}}}catch(x){}
+  if(window.__mkGaleriaAtualizar)window.__mkGaleriaAtualizar();
+  var card=b.closest(".card");if(card)card.remove();
+  alert("Excluído de tudo. Não volta.");
+ });
+})();
 </script></body>
 </html>
