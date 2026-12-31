@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v180";
+var VERSAO="mk-captura-360-v181";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -32,23 +32,38 @@ function recarregarNova(versaoNova){
 window.__mkRecarregarNova=recarregarNova;
 try{
   if(/[?&]tv=1(&|$)/.test(location.search)) return;
+  /* v181 piscando de novo (base v180 sem a trava da v176): versao
+     nova assume UMA vez. So recarrega se publicada MAIOR que esta
+     pagina, 1 tentativa/versao/10min localStorage, quem chegou com
+     mk_atualizado nao recarrega de novo, terminar() uma vez so. */
+  function _numV181(v){ var mm=String(v||"").match(/v(\d+)$/); return mm?parseInt(mm[1],10):0; }
+  try{
+    var _ja=new URL(location.href);
+    if(_ja.searchParams.has("mk_atualizado")){
+      _ja.searchParams.delete("mk_atualizado");
+      history.replaceState(null,"",_ja.toString());
+      try{ localStorage.setItem("mk360_versao_assumida",VERSAO); }catch(e){}
+      return;
+    }
+  }catch(e){}
   fetch("sw.js?conferir="+Date.now(),{cache:"no-store"}).then(function(r){
     return r&&r.ok?r.text():null;
   }).then(function(txt){
     if(!txt) return;
     var m=txt.match(/var CACHE\s*=\s*"([^"]+)"/);
     if(!m||!m[1]||m[1]===VERSAO) return;
-    var versaoNova=m[1], chave="mk360_auto_"+versaoNova, agora=Date.now();
+    var versaoNova=m[1];
+    if(_numV181(versaoNova)<=_numV181(VERSAO)) return; /* antiga/alternando: nunca pra tras */
+    var chave="mk360_auto_"+versaoNova, agora=Date.now();
     try{
-      var ultima=parseInt(sessionStorage.getItem(chave)||"0",10);
-      if(agora-ultima<60000) return; /* ja tentou agora: nao entra em loop */
-      sessionStorage.setItem(chave,String(agora));
+      var ultima=parseInt(localStorage.getItem(chave)||"0",10);
+      if(agora-ultima<600000) return;
+      localStorage.setItem(chave,String(agora));
     }catch(e){}
+    var _terminou181=false;
     var terminar=function(){
-      var apagar=("caches" in window)?caches.keys().then(function(ks){
-        return Promise.all(ks.filter(function(k){return k!==versaoNova;}).map(function(k){return caches.delete(k);}));
-      }):Promise.resolve();
-      apagar.catch(function(){}).then(function(){ recarregarNova(versaoNova); });
+      if(_terminou181) return; _terminou181=true;
+      recarregarNova(versaoNova); /* SW novo limpa cache na ativacao */
     };
     if("serviceWorker" in navigator){
       navigator.serviceWorker.getRegistration().then(function(reg){
@@ -580,7 +595,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v174";
+window.MK360_VERSION = "v181";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -6979,13 +6994,17 @@ async function galAplicarIndice(idx){
     } else if(m.name && ((m.atualizadoEm || 0) > (local.atualizadoEm || local.createdAt || 0) || (m.cfg && m.cfg.totemEditor && !(local.cfg && local.cfg.totemEditor)) || (m.framePng && !(local.cfg&&local.cfg.framePngRemovidoEm) && (!local.framePng || (m.framePng.atualizadoEm||0)>(local.framePng.atualizadoEm||0) || (m.framePng.hash && local.framePng.hash && m.framePng.hash!==local.framePng.hash))))){ /* v135+v140+v159 moldura nova do servidor entra sempre */
       var _atualEv = await idbGet("events", m.id); /* v62: edicao local durante o sync nao e sobrescrita */
       if(_atualEv && (_atualEv.atualizadoEm || 0) > (m.atualizadoEm || 0) && !(m.framePng && (!_atualEv.framePng || (m.framePng.atualizadoEm||0)>((_atualEv.framePng||{}).atualizadoEm||0)))) continue; /* v140+v159 */
-      local.name = m.name; local.client = m.client; local.date = m.date;
-      if(m.tipoProjeto) local.tipoProjeto = m.tipoProjeto; else if(m.cfg && m.cfg.tipoProjeto) local.tipoProjeto = m.cfg.tipoProjeto;
-      if(m.frame) local.frame = m.frame;
-      if(m.fx) local.fx = m.fx;
-      if(m.fxScope) local.fxScope = m.fxScope;
-      if(m.music !== undefined){ if(m.music) local.music = m.music; else if(!(local.music&&local.music.preview_url)) local.music = null; } /* v178: indice velho sem musica nao apaga a escolhida */
-      if(m.cfg !== undefined && m.cfg) local.cfg = m.cfg; /* v38: config do projeto vem junto */
+      /* v181: config MAIS NOVA vence; registro antigo so moldura */
+      var _cfgNova181=(m.atualizadoEm||0)>(local.atualizadoEm||local.createdAt||0);
+      if(_cfgNova181){
+        local.name = m.name; local.client = m.client; local.date = m.date;
+        if(m.tipoProjeto) local.tipoProjeto = m.tipoProjeto; else if(m.cfg && m.cfg.tipoProjeto) local.tipoProjeto = m.cfg.tipoProjeto;
+        if(m.frame) local.frame = m.frame;
+        if(m.fx) local.fx = m.fx;
+        if(m.fxScope) local.fxScope = m.fxScope;
+        if(m.music !== undefined){ if(m.music) local.music = m.music; else if(!(local.music&&local.music.preview_url)) local.music = null; }
+        if(m.cfg !== undefined && m.cfg) local.cfg = m.cfg;
+      }
       if(m.framePng !== undefined){ if(m.framePng) local.framePng = m.framePng;
         else if(m.cfg && m.cfg.framePngRemovidoExplicito164){ local.framePng = null; local.framePngData = ""; }
         /* v164: indice sem moldura (outro aparelho salvou sem ela)
@@ -6993,7 +7012,7 @@ async function galAplicarIndice(idx){
       if(m.framePngNome) local.framePngNome = m.framePngNome;
       if(m.totemExtra !== undefined) local.totemExtra = m.totemExtra;
       if(m.totemExtraName) local.totemExtraName = m.totemExtraName;
-      local.atualizadoEm = m.atualizadoEm;
+      if((m.atualizadoEm||0)>(local.atualizadoEm||0)) local.atualizadoEm = m.atualizadoEm; /* v181 relogio nao volta */
       await idbPut("events", local); mudou = true;
     }
   }
@@ -8306,6 +8325,7 @@ updateInstallUI();
 if("serviceWorker" in navigator){
   var _swRecarregou = false;
   navigator.serviceWorker.addEventListener("controllerchange", function(){
+    return; /* v181: SW novo NAO recarrega (era o pisca-pisca) */
     if(_swRecarregou) return;
     /* v32: nunca recarregar no meio de gravacao/render/upload (mata o video do cliente).
        A versao nova entra na proxima abertura (rede-primeiro). */
@@ -8324,7 +8344,7 @@ if("serviceWorker" in navigator){
   });
   navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(function(reg){
     try{ var _u=reg.update(); if(_u&&_u.catch)_u.catch(function(){}); }catch(e){}
-    setInterval(function(){ try{ var _u2=reg.update(); if(_u2&&_u2.catch)_u2.catch(function(){}); }catch(e){} }, 60000);
+    setInterval(function(){ try{ var _u2=reg.update(); if(_u2&&_u2.catch)_u2.catch(function(){}); }catch(e){} }, 300000); /* v181 5min */
   }).catch(function(){});
 }
 
@@ -20732,7 +20752,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v180";
+var VERSAO_PAGINA="mk-captura-360-v181";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -20769,6 +20789,8 @@ function ocupado(){
 }
 function atualizarSozinho(){
   if(atualizando||!versaoNova)return;
+  try{ var _k="mk360_auto_"+versaoNova,_a=Date.now(),_u=parseInt(localStorage.getItem(_k)||"0",10);
+    if(_a-_u<600000)return; localStorage.setItem(_k,String(_a)); }catch(e){}
   atualizando=true;
   var recarregar=function(){ if(window.__mkRecarregarNova)window.__mkRecarregarNova(versaoNova); else location.reload(); };
   try{
@@ -20798,7 +20820,7 @@ async function conferir(){
     if(r&&r.ok){
       var txt=await r.text();
       var m=txt.match(/var CACHE\s*=\s*"([^"]+)"/);
-      if(m&&m[1]&&m[1]!==VERSAO_PAGINA){ versaoNova=m[1]; mostrar(); }
+      if(m&&m[1]&&m[1]!==VERSAO_PAGINA&&(parseInt((m[1].match(/v(\d+)$/)||[])[1]||"0",10)>181)){ versaoNova=m[1]; mostrar(); } /* v181 so maior */
       else window.__mkAvisoAtualizacao={mostrando:false,versaoPagina:VERSAO_PAGINA,em:Date.now()};
     }
   }catch(e){ /* sem internet: tenta na proxima rodada */ }
@@ -20821,7 +20843,7 @@ try{
 }catch(e){}
 window.__mkConferirAtualizacao=conferir;
 conferir(); /* v157: confere ja ao abrir */
-setInterval(function(){ conferir(); mostrar(); },60000);
+setInterval(function(){ conferir(); mostrar(); },300000); /* v181 5min */
 document.addEventListener("visibilitychange",function(){ if(!document.hidden)conferir(); });
 window.addEventListener("focus",conferir);
 window.addEventListener("online",conferir);
