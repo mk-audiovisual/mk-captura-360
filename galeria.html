@@ -33,6 +33,7 @@ main{max-width:720px;margin:0 auto;padding:10px 14px 40px}
 @media (max-width:480px){.grid{grid-template-columns:1fr}}
 .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px}
 .card video,.card img{width:100%;border-radius:8px;background:#000;display:block}
+.card video{aspect-ratio:9/16;object-fit:cover} /* v178 capa real */
 .card .nm{font-size:14px;font-weight:700;margin:8px 0 2px;word-break:break-word}
 .card .meta{font-size:12px;color:var(--mut);margin:0 0 8px;line-height:1.5}
 .tag{display:inline-block;background:#222;border:1px solid var(--gold);color:var(--gold);border-radius:20px;padding:3px 9px;font-size:11px;margin:2px 2px 2px 0}
@@ -275,7 +276,7 @@ function render(filtro){
     var isFoto = (v.tipo || "").indexOf("image/") === 0 || /\.jpe?g$|\.png$/i.test(v.nome || "");
     var midia = isFoto
       ? '<img src="' + esc(v.link) + '" alt="' + esc(v.nome) + '" loading="lazy">'
-      : '<video src="' + esc(v.link) + '" playsinline controls preload="metadata"></video>';
+      : '<video src="' + esc(v.link) + '#t=0.5" playsinline webkit-playsinline muted controls preload="metadata"></video>'; /* v178: #t=0.5 forca Safari iPhone pintar quadro real, sem placeholder play riscado */
     var dias = v.diasRestantes;
     var tagDias = "";
     if(dias === null || dias === undefined) tagDias = "";
@@ -293,6 +294,8 @@ function render(filtro){
   });
   html += '</div>';
   list.innerHTML = html;
+  /* v178: garante capa real no iPhone (seek 0.5s pausado) */
+  try{ list.querySelectorAll("video").forEach(function(vd){ vd.muted=true; vd.addEventListener("loadedmetadata",function(){ try{ if(vd.currentTime<0.4) vd.currentTime=0.5; }catch(e){} },{once:true}); }); }catch(e){}
 }
 function mostrarBanner(){
   var b = $("daysBanner");
