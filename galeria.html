@@ -121,6 +121,9 @@ function liberar(salvar){
   if(salvar){try{localStorage.setItem(chave,"1");}catch(e){}}
   gate.classList.add("off");
   document.body.classList.remove("mkSeguirTravado");
+  /* v161: liberou de seguir -> mostra NA HORA a espera do video
+     subindo (antes so aparecia no proximo ciclo, ou nem aparecia) */
+  try{ if(window.__mkGaleriaAtualizar) window.__mkGaleriaAtualizar(); }catch(e){}
 }
 if(params.get("tv")==="1"||params.get("seguir")==="0"){liberar(false);return;}
 try{if(localStorage.getItem(chave)==="1"){liberar(false);return;}}catch(e){}
@@ -249,7 +252,7 @@ function render(filtro){
   var htmlSub = "";
   if(subindo.length){ /* v76: cliente ve o video subindo com porcentagem, nao galeria vazia */
     htmlSub = '<div class="grid">' + subindo.map(function(sv){
-      return '<div class="card" data-sub="' + esc(sv.nome) + '"><p class="nm">⏳ ' + esc(sv.nome) + '</p><p class="meta">Subindo para o servidor… <span class="sub-pct">' + sv.pct + '%</span> — aguarde nesta tela, ele aparece sozinho aqui.</p><div style="height:10px;background:#333;border-radius:6px;overflow:hidden"><div class="sub-bar" style="height:100%;width:' + sv.pct + '%;background:linear-gradient(90deg,#d4af37,#2ecc71)"></div></div></div>';
+      return '<div class="card" data-sub="' + esc(sv.nome) + '"><p class="nm">⏳ Esperando o vídeo subir</p><p class="meta">' + esc(sv.nome) + '<br>Subindo para o servidor… <span class="sub-pct">' + sv.pct + '%</span> — aguarde nesta tela, ele aparece sozinho aqui.</p><div style="height:10px;background:#333;border-radius:6px;overflow:hidden"><div class="sub-bar" style="height:100%;width:' + sv.pct + '%;background:linear-gradient(90deg,#d4af37,#2ecc71)"></div></div></div>';
     }).join("") + '</div>';
   }
   visiveis = vis; /* v94: busca sem resultado nao deixa indice velho pro copiar/visualizador */
@@ -258,7 +261,7 @@ function render(filtro){
     return;
   }
   if(!vis.length){
-    list.innerHTML = '<div class="center"><p>Nenhum vídeo com esse nome.</p><p class="mut">Tente outro nome ou limpe a busca.</p></div>';
+    list.innerHTML = htmlSub + '<div class="center"><p>Nenhum vídeo com esse nome.</p><p class="mut">Tente outro nome ou limpe a busca.</p></div>'; /* v161: espera continua na tela */
     return;
   }
   var html = htmlSub;
@@ -507,9 +510,13 @@ function buscarDados(){
       /* principal tem video: ele manda. Indice do apoio entra so pra
          nome do evento/convidado e pra nao esconder video que so
          existe no apoio (mescla sem duplicar, await de verdade). */
-      return lerGaleriaJson().catch(function(){ return null; }).then(function(json){
+      return Promise.all([lerGaleriaJson().catch(function(){ return null; }),
+                          listarSubindo().catch(function(){ return []; })]).then(function(r){
         _fonteGaleria = "principal";
-        return [mesclarListas(principal, (json && json.videos) || []), json, []];
+        /* v161: mesmo ja tendo video na galeria, o que ainda esta
+           subindo continua aparecendo como espera (era [] fixo:
+           depois de seguir a MK, a opcao de esperar sumia) */
+        return [mesclarListas(principal, (r[0] && r[0].videos) || []), r[0], r[1]];
       });
     }
     /* principal respondeu vazio: apoio pode ter — nunca galeria vazia
@@ -533,7 +540,10 @@ var _v122Retorno = -1, _v122MostrandoNovo = false; /* v122: depois do novo, volt
    é redesenhada quando muda — e nunca no meio de um vídeo tocando. */
 function aplicarResultado(res){
   var porApi = res[0], porJson = res[1];
-  subindo = (res[2] || []).filter(function(sv){ return !((porApi || []).some(function(v){ return v.nome === sv.nome; })); }); /* v76 */
+  subindo = (res[2] || []).filter(function(sv){
+    var k = chaveNomeMidia({nome: sv.nome});
+    return !((porApi || []).some(function(v){ return v.nome === sv.nome || chaveNomeMidia(v) === k; }));
+  }); /* v76 + v161 nome normalizado do principal */
   if(porApi && porApi.length){
     todos = porApi;
     /* Nome do evento, quando o JSON existir: */
@@ -555,7 +565,7 @@ function aplicarResultado(res){
   var meta = [];
   if(porJson && porJson.cliente) meta.push("Cliente: " + porJson.cliente);
   if(porJson && porJson.data) meta.push("Data: " + porJson.data.split("-").reverse().join("/"));
-  meta.push(todos.length ? todos.length + " " + rotuloMidia(todos.length!==1) : (subindo.length ? subindo.length + " " + rotuloMidia(true) + " subindo…" : "Preparando suas " + rotuloMidia(true) + "…")); /* v130 */
+  meta.push(todos.length ? todos.length + " " + rotuloMidia(todos.length!==1) + (subindo.length ? " • ⏳ " + subindo.length + " subindo…" : "") : (subindo.length ? subindo.length + " " + rotuloMidia(true) + " subindo…" : "Preparando suas " + rotuloMidia(true) + "…")); /* v130 + v161 espera visivel */
   $("evMeta").textContent = meta.join("  •  ");
   mostrarBanner();
   $("btnSlide").style.display = todos.length ? "" : "none";
@@ -594,6 +604,7 @@ function algumVideoTocando(){
   for(var i=0;i<vs.length;i++){ if(!vs[i].paused && !vs[i].ended) return true; }
   return false;
 }
+window.__mkGaleriaAtualizar = function(){ atualizarGaleria(); }; /* v161: gate de seguir chama ao liberar */
 function atualizarGaleria(){
   if(atualizando) return;
   atualizando = true;

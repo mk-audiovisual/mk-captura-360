@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v160";
+var VERSAO="mk-captura-360-v161";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v160";
+window.MK360_VERSION = "v161";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -10612,6 +10612,56 @@ html,body{height:100dvh;overscroll-behavior:none}
     + '<p><a id="mkClienteBaixar" href="#" download style="display:none;background:#25d366;color:#062b16;font-weight:800;font-size:19px;text-decoration:none;padding:16px 22px;border-radius:99px">⬇ Baixar meu vídeo</a></p>'
     + '<p id="mkClienteInfo" style="opacity:.8;font-size:14px;line-height:1.5;margin:10px 0 2px"></p>'
     + '<p style="opacity:.65;font-size:13px">Plataforma 360 • Pista Paris • DJ • Som e iluminação</p></div></div>';
+  /* v161: seguir a MK no QR individual tambem (antes so na galeria:
+     o QR do video abria direto, sem seguir). A espera do video
+     subindo continua rodando atras da trava e aparece ao liberar —
+     seguir nao apaga a opcao de esperar. Mesma chave da galeria:
+     seguiu uma vez no evento, nao pede de novo. seguir=0/tv=1 pula. */
+  (function(){
+    if(q.get("seguir") === "0" || q.get("tv") === "1") return;
+    var _evGate = q.get("evento") || eventoId || "geral";
+    var _chaveGate = "mk_galeria_seguiu_instagram_" + _evGate;
+    try{ if(localStorage.getItem(_chaveGate) === "1") return; }catch(e){}
+    var _midiaGate = _ehFotoCliente ? "sua foto" : "seu vídeo";
+    var _gate = document.createElement("div");
+    _gate.id = "mkSeguirGateCliente";
+    _gate.setAttribute("role","dialog"); _gate.setAttribute("aria-modal","true");
+    _gate.style.cssText = "position:fixed;inset:0;z-index:100000;background:radial-gradient(120% 90% at 50% 0%,#241a02 0%,#000 62%);display:flex;align-items:center;justify-content:center;padding:22px;text-align:center;box-sizing:border-box;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif";
+    _gate.innerHTML = '<div style="max-width:440px;width:100%;border:1px solid #d4af37;border-radius:22px;background:rgba(20,20,20,.96);padding:30px 24px;box-shadow:0 0 44px rgba(212,175,55,.28);box-sizing:border-box">'
+      + '<div style="width:92px;height:92px;margin:0 auto;border-radius:50%;border:3px solid #d4af37;display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;letter-spacing:2px;color:#f5d76e;background:radial-gradient(circle at 50% 35%,#2a2005,#000 75%)">MK</div>'
+      + '<div style="margin-top:14px;color:#d4af37;letter-spacing:4px;font-weight:800;font-size:13px">MK AUDIOVISUAL</div>'
+      + '<h2 id="mkGateTitulo" style="margin:14px 0 8px;font-size:27px;line-height:1.2;color:#fff">Siga a MK Audiovisual no Instagram</h2>'
+      + '<p style="color:#f5d76e;font-size:20px;font-weight:900;margin:0 0 10px">@mk_audiovisual01</p>'
+      + '<p id="mkGateTexto" style="color:#bbb;font-size:16px;line-height:1.55;margin:0 0 18px">Para liberar ' + _midiaGate + ', siga a gente lá. Depois volte aqui e toque em <b>Já segui</b>. Enquanto isso, ' + _midiaGate + ' continua subindo aqui atrás.</p>'
+      + '<a id="mkGateSeguir" href="https://www.instagram.com/mk_audiovisual01" target="_blank" rel="noopener" style="display:block;background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);color:#fff;font-size:17px;font-weight:800;padding:16px 12px;border-radius:14px;text-decoration:none;margin:0 0 10px">📷 Seguir no Instagram</a>'
+      + '<button id="mkGateJaSegui" type="button" disabled style="display:block;width:100%;background:#222;color:#fff;border:1px solid #d4af37;font:inherit;font-size:17px;font-weight:800;padding:16px 12px;border-radius:14px;opacity:.38;cursor:not-allowed">✅ Já segui, liberar ' + _midiaGate + '</button>'
+      + '<p id="mkGateDica" style="color:#bbb;font-size:13px;margin:12px 0 0">Toque primeiro em Seguir no Instagram.</p>'
+      + '<button id="mkGateSemInsta" type="button" style="display:block;width:100%;margin:14px 0 0;padding:8px;background:none;border:0;color:#bbb;font:inherit;font-size:14px;text-decoration:underline;cursor:pointer">Não tenho Instagram, liberar ' + _midiaGate + '</button>'
+      + '</div>';
+    document.body.appendChild(_gate);
+    var _btnJa = document.getElementById("mkGateJaSegui");
+    function _liberarGate(salvar){
+      if(salvar){ try{ localStorage.setItem(_chaveGate,"1"); }catch(e){} }
+      _gate.remove(); /* v161: atras esta a espera (subindo %) ou o video pronto */
+    }
+    document.getElementById("mkGateSeguir").addEventListener("click", function(){
+      _btnJa.disabled = false; _btnJa.style.opacity = "1"; _btnJa.style.cursor = "pointer";
+      document.getElementById("mkGateDica").textContent = "Seguiu lá? Agora volte aqui e toque em Já segui para liberar " + _midiaGate + ".";
+    });
+    _btnJa.addEventListener("click", function(){
+      if(_btnJa.disabled) return;
+      _btnJa.disabled = true;
+      try{ localStorage.setItem(_chaveGate,"1"); }catch(e){}
+      document.getElementById("mkGateTitulo").textContent = "🎉 Parabéns! Você é nossa seguidora!";
+      document.getElementById("mkGateTexto").innerHTML = (_ehFotoCliente ? "Sua foto" : "Seu vídeo") + " está sendo liberado" + (_ehFotoCliente ? "a" : "") + "… ✨";
+      document.getElementById("mkGateSeguir").style.display = "none";
+      _btnJa.style.display = "none";
+      document.getElementById("mkGateSemInsta").style.display = "none";
+      document.getElementById("mkGateDica").textContent = "Obrigado por seguir a MK Audiovisual! 💛";
+      setTimeout(function(){ _liberarGate(false); }, 2200);
+    });
+    document.getElementById("mkGateSemInsta").addEventListener("click", function(){ _liberarGate(true); });
+  })();
   var tentativas = 0, maiorPct = 0, pronto = false;
   /* v123: musica escolhida do 360 tocando na espera (autoplay pode exigir toque) */
   var _musUrl=q.get("musica")||"", _musAudio=null;
@@ -17134,8 +17184,8 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v160';document.body.appendChild(selo);
-  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v160')av.textContent='v160';}seloVersao();setInterval(seloVersao,1500);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v161';document.body.appendChild(selo);
+  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v161')av.textContent='v161';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
@@ -17206,7 +17256,7 @@ body{background:#0a0a0c!important}
     if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
-  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v160')<0)f.textContent='v160';}
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v161')<0)f.textContent='v161';}
   rodapeTeste();setInterval(rodapeTeste,1500);
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
@@ -20237,7 +20287,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v160";
+var VERSAO_PAGINA="mk-captura-360-v161";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
