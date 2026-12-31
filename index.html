@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v178";
+var VERSAO="mk-captura-360-v179";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -832,7 +832,7 @@ window.MK360_VERSION = "v174";
 <button class="btn ghost" id="btnChangeEvent">Ver eventos</button></div>
 <div id="mk146EventosFrente" aria-live="polite"><p class="mut">Carregando os eventos criados…</p></div>
 <button class="btn big" id="btnStart">▶ Começar</button>
-<button class="btn big sec" id="btnOpenGallery">Galeria do evento</button>
+<button class="btn big sec" id="btnOpenGallery">🎞 Galeria — todos os vídeos</button>
 </div>
 </section>
 
@@ -1383,7 +1383,7 @@ window.MK360_VERSION = "v174";
 </div>
 <div id="seguirInstaCfg" style="border:1px solid #d4af37;border-radius:12px;padding:10px;margin:10px 0">
 <label><input type="checkbox" id="chkSeguirInsta" checked style="width:auto"> 📷 Usar “seguir no Instagram” neste evento</label>
-<p class="mut" id="seguirInstaInfo">Ligado: ao escanear o QR, a pessoa segue a MK no Instagram antes de liberar o vídeo/foto. Desligado: o QR abre direto, sem pedir para seguir. Vale só para o projeto/evento aberto — cada evento tem a sua escolha.</p>
+<p class="mut" id="seguirInstaInfo">Ligado: só no QR/link individual a pessoa segue a MK no Instagram e, ao voltar, libera sozinho. Link total/galeria abre direto, sem seguir. Desligado: individual também abre direto.</p>
 </div>
 <div id="tabletGaleriaCfg" style="border:1px solid #d4af37;border-radius:12px;padding:10px;margin:10px 0">
 <button class="btn" id="btnTabletGaleria" type="button">📱 Abrir galeria no tablet</button>
@@ -2036,7 +2036,7 @@ function seguirInstaLigarUI(){
     if(info) info.textContent=!id
       ? "Abra um projeto/evento primeiro — a escolha de seguir no Instagram é de cada evento."
       : (chk.checked
-        ? "Ligado neste evento: ao escanear o QR, a pessoa segue a MK no Instagram antes de liberar o vídeo/foto."
+        ? "Ligado neste evento: só o QR individual pede seguir; voltou do Instagram, libera sozinho. Link total abre direto."
         : "Desligado neste evento: o QR abre direto, sem pedir para seguir no Instagram.");
   }
   if(!chk._seguirLigada){
@@ -5741,7 +5741,7 @@ async function videoAction(act, vid, btn){
       return;
     }
     if(v.sbLink){
-      showQR(box, sbDownloadUrl(v.sbPath, v.name, v.sbFonte), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
+      showQR(box, clienteVideoUrl(v), "QR individual — siga a MK no Instagram e baixe este vídeo (válido por 5 dias).");
       return;
     }
     var target = v.hostedLink;
@@ -5753,7 +5753,7 @@ async function videoAction(act, vid, btn){
     showQR(box, target, "QR Code do link do vídeo hospedado. Aponte a câmera do celular.");
   }
   else if(act === "sbupload"){ sbEnviarVideo(v, btn); }
-  else if(act === "sbcopy"){ copiarTexto(v.sbLink); }
+  else if(act === "sbcopy"){ copiarTexto(clienteVideoUrl(v)); } /* v179 link individual com seguir */
   else if(act === "sbqr"){
     var box2 = btn.closest(".vid-item").querySelector(".vid-sbqr");
     if(!v.sbLink){
@@ -5761,7 +5761,7 @@ async function videoAction(act, vid, btn){
       else { alert("Este vídeo ainda não foi enviado para o servidor. Toque em \"☁ Enviar p/ servidor\"."); }
       return;
     }
-    showQR(box2, sbDownloadUrl(v.sbPath, v.name, v.sbFonte), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
+    showQR(box2, clienteVideoUrl(v), "QR individual — siga a MK no Instagram e baixe este vídeo (válido por 5 dias).");
   }
   else if(act === "drive"){
     var item = btn.closest(".vid-item");
@@ -6237,7 +6237,7 @@ function sbQualidadeSalvar(q){
 var GALERIA_BASE = (location.protocol === "http:" || location.protocol === "https:")
   ? location.origin + location.pathname.replace(/\/teste-design\/[^/]*$/, "/").replace(/[^/]*$/, "") + "galeria.html" /* galeria mora na raiz; copia teste-design nao tem galeria.html (404) */
   : "https://360.mkaudiovisualoficial.com.br/galeria.html"; /* v92: QR/link no dominio atual, sem passar pelo github.io (redirect http) */
-function galeriaUrl(evId,tipo){ var t=tipo||mkTipoProjetoId(evId)||mkTipoDe(null); var u=GALERIA_BASE + "?evento=" + encodeURIComponent(evId) + "&area=" + t + (sbFonteAtual(t)==="servidor" ? "" : "&fonte=csmm") + seguirInstaParam(evId);
+function galeriaUrl(evId,tipo){ var t=tipo||mkTipoProjetoId(evId)||mkTipoDe(null); var u=GALERIA_BASE + "?evento=" + encodeURIComponent(evId) + "&area=" + t + (sbFonteAtual(t)==="servidor" ? "" : "&fonte=csmm") + "&seguir=0"; /* v179 link total sem seguir */
   try{ var _cfg=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}"); var _casa=String(_cfg.url||"").trim().replace(/\/+$/,"");
     if(/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(_casa)) _casa="https://servidor.mkaudiovisualoficial.com.br"; /* v167 */
     if(/^https:\/\//i.test(_casa)) u += "&casa=" + encodeURIComponent(_casa); }catch(e){} /* galeria espelha principal; endereco sem chave */
@@ -8006,7 +8006,7 @@ async function updateSbBox(){
     else if(dias <= 1) sbSetStatus("✅ Vídeo no servidor — ⚠ expira " + (dias === 1 ? "amanhã" : "hoje") + ". Avise o cliente para baixar logo.");
     else sbSetStatus("✅ Enviado ✓ — link válido por mais " + dias + " dia(s)." + (v.sbLeve ? " (versão leve para o servidor; a original com qualidade total continua neste aparelho)" : ""));
     var bar = $("sbProgBar"); if(bar) bar.style.width = "100%";
-    showQR($("sbQR"), v.sbFonte==="casa" ? clienteVideoUrl(v) : sbDownloadUrl(v.sbPath, v.name, v.sbFonte), v.sbFonte==="casa" ? "QR Code do vídeo no Servidor MK — cliente assiste e baixa do Servidor MK." : "QR Code do vídeo no servidor — aponte a câmera e o vídeo BAIXA direto no celular. Válido por 5 dias.");
+    showQR($("sbQR"), clienteVideoUrl(v), "QR individual — siga a MK no Instagram, volte e baixe este vídeo. Válido por 5 dias.");
     var note = $("sbNote");
     if(note) note.textContent = "Link gerado em " + new Date(v.sbUploadedAt).toLocaleString("pt-BR") + " • expira em " + new Date(sbExpiraEm(v)).toLocaleString("pt-BR") + ". Depois disso o servidor apaga sozinho e o vídeo continua salvo neste aparelho.";
   } else {
@@ -8028,7 +8028,7 @@ $("btnSbUpload").addEventListener("click", async function(){
 });
 $("btnSbCopy").addEventListener("click", async function(){
   var v = await sbTargetVideo();
-  if(v && v.sbLink) copiarTexto(v.sbLink);
+  if(v && v.sbLink) copiarTexto(clienteVideoUrl(v));
 });
 $("btnSbCopyGallery").addEventListener("click", function(){
   if(currentEventId) copiarTexto(galeriaUrl(currentEventId));
@@ -8135,13 +8135,13 @@ async function renderSbList(){
       list.appendChild(d);
     });
     list.querySelectorAll("[data-sbcopy]").forEach(function(b){
-      b.addEventListener("click", async function(){ var v = await idbGet("videos", b.getAttribute("data-sbcopy")); if(v && v.sbLink) copiarTexto(v.sbLink); });
+      b.addEventListener("click", async function(){ var v = await idbGet("videos", b.getAttribute("data-sbcopy")); if(v && v.sbLink) copiarTexto(clienteVideoUrl(v)); });
     });
     list.querySelectorAll("[data-sbqr]").forEach(function(b){
       b.addEventListener("click", async function(){
         var v = await idbGet("videos", b.getAttribute("data-sbqr")); if(!v || !v.sbLink) return;
         var box = b.closest(".ev-item").querySelector(".sb-qr");
-        showQR(box, sbDownloadUrl(v.sbPath, v.name, v.sbFonte), "QR Code do vídeo no servidor — aponte a câmera e o vídeo baixa direto no celular (válido por 5 dias).");
+        showQR(box, clienteVideoUrl(v), "QR individual — siga a MK no Instagram e baixe este vídeo (válido por 5 dias).");
       });
     });
     list.querySelectorAll("[data-sbdel]").forEach(function(b){
@@ -10833,7 +10833,7 @@ html,body{height:100dvh;overscroll-behavior:none}
      seguir nao apaga a opcao de esperar. Mesma chave da galeria:
      seguiu uma vez no evento, nao pede de novo. seguir=0/tv=1 pula. */
   (function(){
-    if(q.get("seguir") === "0" || q.get("tv") === "1") return;
+    if(q.get("seguir") === "0" || q.get("tv") === "1" || drivePasta) return; /* v179 total sem seguir */
     var _evGate = q.get("evento") || eventoId || "geral";
     var _chaveGate = "mk_galeria_seguiu_instagram_" + _evGate;
     try{ if(localStorage.getItem(_chaveGate) === "1") return; }catch(e){}
@@ -10847,7 +10847,7 @@ html,body{height:100dvh;overscroll-behavior:none}
       + '<div style="margin-top:14px;color:#d4af37;letter-spacing:4px;font-weight:800;font-size:13px">MK AUDIOVISUAL</div>'
       + '<h2 id="mkGateTitulo" style="margin:14px 0 8px;font-size:27px;line-height:1.2;color:#fff">Siga a MK Audiovisual no Instagram</h2>'
       + '<p style="color:#f5d76e;font-size:20px;font-weight:900;margin:0 0 10px">@mk_audiovisual01</p>'
-      + '<p id="mkGateTexto" style="color:#bbb;font-size:16px;line-height:1.55;margin:0 0 18px">Para liberar ' + _midiaGate + ', siga a gente lá. Depois volte aqui e toque em <b>Já segui</b>. Enquanto isso, ' + _midiaGate + ' continua subindo aqui atrás.</p>'
+      + '<p id="mkGateTexto" style="color:#bbb;font-size:16px;line-height:1.55;margin:0 0 18px">Para liberar ' + _midiaGate + ', siga a gente lá e <b>volte aqui</b>: libera sozinho, sem tocar em mais nada. Enquanto isso, ' + _midiaGate + ' continua subindo aqui atrás.</p>'
       + '<a id="mkGateSeguir" href="https://www.instagram.com/mk_audiovisual01" target="_blank" rel="noopener" style="display:block;background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);color:#fff;font-size:17px;font-weight:800;padding:16px 12px;border-radius:14px;text-decoration:none;margin:0 0 10px">📷 Seguir no Instagram</a>'
       + '<button id="mkGateJaSegui" type="button" disabled style="display:block;width:100%;background:#222;color:#fff;border:1px solid #d4af37;font:inherit;font-size:17px;font-weight:800;padding:16px 12px;border-radius:14px;opacity:.38;cursor:not-allowed">✅ Já segui, liberar ' + _midiaGate + '</button>'
       + '<p id="mkGateDica" style="color:#bbb;font-size:13px;margin:12px 0 0">Toque primeiro em Seguir no Instagram.</p>'
@@ -10856,16 +10856,42 @@ html,body{height:100dvh;overscroll-behavior:none}
     document.body.appendChild(_gate);
     var _btnJa = document.getElementById("mkGateJaSegui");
     function _liberarGate(salvar){
+      try{ sessionStorage.removeItem("mk_aguardando_insta_"+_evGate); }catch(e){}
       if(salvar){ try{ localStorage.setItem(_chaveGate,"1"); }catch(e){} }
       _gate.remove(); /* v161: atras esta a espera (subindo %) ou o video pronto */
       /* v167: liberou de seguir -> confere NA HORA se ja subiu; se ja
          esta pronto, libera direto sem tela de carregando */
       try{ if(window.__mkClienteChecarAgora167) window.__mkClienteChecarAgora167(); }catch(e){}
     }
-    document.getElementById("mkGateSeguir").addEventListener("click", function(){
-      _btnJa.disabled = false; _btnJa.style.opacity = "1"; _btnJa.style.cursor = "pointer";
-      document.getElementById("mkGateDica").textContent = "Seguiu lá? Agora volte aqui e toque em Já segui para liberar " + _midiaGate + ".";
+    var _aguardandoInsta=false,_saiuInsta=false,_instaEm=0,_autoInstaFeito=false;
+    function _volteiDoInsta(){
+      if(!_aguardandoInsta||_autoInstaFeito||!_saiuInsta) return;
+      if(document.visibilityState && document.visibilityState!=="visible") return;
+      if(Date.now()-_instaEm<800) return;
+      _autoInstaFeito=true;
+      document.getElementById("mkGateDica").textContent="Você voltou! Liberando "+_midiaGate+" sozinho…";
+      _btnJa.disabled=false; _btnJa.click(); /* parabens -> espera/download automatico */
+    }
+    document.addEventListener("visibilitychange",function(){
+      if(document.visibilityState==="hidden"&&_aguardandoInsta)_saiuInsta=true;
+      else _volteiDoInsta();
     });
+    window.addEventListener("blur",function(){ if(_aguardandoInsta)_saiuInsta=true; });
+    window.addEventListener("focus",_volteiDoInsta);
+    window.addEventListener("pageshow",_volteiDoInsta);
+    document.getElementById("mkGateSeguir").addEventListener("click", function(){
+      _aguardandoInsta=true; _saiuInsta=false; _instaEm=Date.now();
+      try{ sessionStorage.setItem("mk_aguardando_insta_"+_evGate,String(_instaEm)); }catch(e){}
+      _btnJa.disabled = false; _btnJa.style.opacity = "1"; _btnJa.style.cursor = "pointer";
+      document.getElementById("mkGateDica").textContent = "Siga lá e volte aqui: " + _midiaGate + " libera sozinho, sem tocar em mais nada.";
+    });
+    try{
+      var _flagInsta=Number(sessionStorage.getItem("mk_aguardando_insta_"+_evGate)||0);
+      if(_flagInsta && Date.now()-_flagInsta<10*60*1000){
+        _aguardandoInsta=true; _saiuInsta=true; _instaEm=_flagInsta;
+        setTimeout(_volteiDoInsta,700);
+      }
+    }catch(e){}
     _btnJa.addEventListener("click", function(){
       if(_btnJa.disabled) return;
       _btnJa.disabled = true;
@@ -10876,7 +10902,7 @@ html,body{height:100dvh;overscroll-behavior:none}
       _btnJa.style.display = "none";
       document.getElementById("mkGateSemInsta").style.display = "none";
       document.getElementById("mkGateDica").textContent = "Obrigado por seguir a MK Audiovisual! 💛";
-      setTimeout(function(){ _liberarGate(false); }, 2200);
+      setTimeout(function(){ _liberarGate(false); }, 1400); /* v179 parabens rapido -> espera/download */
     });
     document.getElementById("mkGateSemInsta").addEventListener("click", function(){ _liberarGate(true); });
   })();
@@ -12219,7 +12245,7 @@ function ligar(){
   $("v90LinkBtn").onclick=function(){
     if(evId()==="geral"){ alert("Abra um evento primeiro — o link personalizado é do evento aberto, senão o cliente cai numa galeria vazia."); return; } /* v92 */
     var nome=$("v90Nome").value||"Minha festa", cor=$("v90Cor").value;
-    var url=(typeof galeriaUrl==="function"?galeriaUrl(evId()):location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"")+"galeria.html?evento="+encodeURIComponent(evId())+"&area=totem&fonte=csmm"+seguirInstaParam(evId()))+"&festa="+slug(nome)+"&cor="+encodeURIComponent(cor)+"&mk=1"; /* v130 area/fonte sempre */
+    var url=(typeof galeriaUrl==="function"?galeriaUrl(evId()):location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"")+"galeria.html?evento="+encodeURIComponent(evId())+"&area=totem&fonte=csmm"+"&seguir=0")+"&festa="+slug(nome)+"&cor="+encodeURIComponent(cor)+"&mk=1"; /* v130 area/fonte sempre */
     $("v90LinkOut").textContent=url;
     store("v90link_"+evId(),{nome:nome,cor:cor,url:url});
     if(navigator.clipboard)navigator.clipboard.writeText(url).catch(function(){});
@@ -12871,7 +12897,7 @@ function urlGaleria(){
   try{ var _t2=(window.mkTipoDe?window.mkTipoDe(null):"360"); url+="&area="+_t2;
        var _f2=(window.mkFonteAtual?window.mkFonteAtual(null):"csmm"); if(_f2!=="servidor")url+="&fonte=csmm";
   }catch(e){ url+="&area=360&fonte=csmm"; } /* v123 */
-  try{ url+=seguirInstaParam(id); }catch(e){}
+  try{ url+="&seguir=0"; /* v179 total sem seguir */ }catch(e){}
   try{
     var salvo=JSON.parse(localStorage.getItem("v90link_"+id)||"null");
     if(salvo&&salvo.nome){
@@ -12968,7 +12994,7 @@ function urlGaleria(){
   try{ var _t2=(window.mkTipoDe?window.mkTipoDe(null):"360"); url+="&area="+_t2;
        var _f2=(window.mkFonteAtual?window.mkFonteAtual(null):"csmm"); if(_f2!=="servidor")url+="&fonte=csmm";
   }catch(e){ url+="&area=360&fonte=csmm"; } /* v123 */
-  try{ url+=seguirInstaParam(id); }catch(e){}
+  try{ url+="&seguir=0"; /* v179 total sem seguir */ }catch(e){}
   try{
     var salvo=JSON.parse(localStorage.getItem("v90link_"+id)||"null");
     if(salvo&&salvo.nome){
@@ -17153,6 +17179,7 @@ try{
 #mk146EventosFrente .mk146-meta{display:block;color:#bbb;font-size:13px;margin-top:3px;line-height:1.35}
 #mk146EventosFrente .mk146-acao{display:block;color:#f0b429;font-size:14px;font-weight:800;margin-top:7px}
 #mk146EventosFrente .mk146-cabine{background:#1a1a1a;color:#fff;border:1px solid #555;border-radius:14px;padding:10px;cursor:pointer;font-weight:700;max-width:112px}
+#mk146EventosFrente .mk146-galeria{background:#1d1808;color:#f5d67b;border:1.5px solid #d4af37;border-radius:14px;padding:10px;cursor:pointer;font-weight:800;max-width:112px;font-size:15px;line-height:1.25}
 #mk146EventosFrente .mk146-criar{width:100%;background:#1a1a1a;color:#f0b429;border:1px solid #d4af37;border-radius:12px;padding:12px;cursor:pointer;font-weight:800;margin:0 0 6px}
 </style>
 <script>
@@ -17254,6 +17281,14 @@ async function entrar146(ev,cabine,btn){
     aviso146("Não consegui abrir este projeto agora. Toque de novo no cartão.");
   }
 }
+async function abrirGaleria146(ev,btn){
+  if(btn)btn.disabled=true;
+  try{ await openEvent(ev.id); }catch(e){ try{ currentEventId=ev.id; }catch(e2){} }
+  try{ window.v118TipoAberto=tipo146(ev); }catch(e){}
+  showScreen("screen-gallery");
+  try{ if(typeof sincronizarGaleriaCompartilhada==="function") sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){}); }catch(e){}
+  if(btn)btn.disabled=false;
+}
 function criar146(tipo){
   window.v118TipoCriacao=tipo;
   if(typeof openCreateEvent==="function")openCreateEvent(null);
@@ -17337,6 +17372,11 @@ function pintar146(box,evsBrutos,grupo){
         main.appendChild(nome); if(meta.textContent)main.appendChild(meta); main.appendChild(acao);
         main.addEventListener("click",function(){entrar146(ev,false,main);});
         card.appendChild(main);
+        var gal=document.createElement("button"); gal.type="button"; gal.className="mk146-galeria";
+        gal.textContent=tipo==="360"?"🎞 Galeria\ntodos os vídeos":"🎞 Galeria\ntodas as fotos";
+        gal.setAttribute("aria-label","Abrir galeria de "+(ev.name||"evento"));
+        gal.addEventListener("click",function(){abrirGaleria146(ev,gal);});
+        card.appendChild(gal);
         if(tipo==="totem"){
           var cab=document.createElement("button"); cab.type="button"; cab.className="mk146-cabine";
           cab.textContent="🎞 Cabine de Fotos";
@@ -21352,14 +21392,14 @@ setTimeout(ligar,1500);})();</script>
 "use strict";
 var q=new URLSearchParams(location.search);
 if(q.get("seguir")!=="1")return;
-if(!q.get("clienteVideo")&&!q.get("clienteDrive")&&!q.get("clienteDrivePasta"))return;
+if(!q.get("clienteVideo")&&!q.get("clienteDrive"))return; /* v179 pasta/total sem seguir */
 var evento=q.get("evento")||"geral";
 var chave="mk_galeria_seguiu_instagram_"+evento;
 try{if(localStorage.getItem(chave)==="1")return;}catch(e){}
 var foto=q.get("area")==="totem"||/\.(jpe?g|png|webp)$/i.test(q.get("nome")||"");
 var midia=foto?"sua foto":"seu vídeo";
 function montar(){
-  if(document.getElementById("mkSeguirGateCli"))return;
+  if(document.getElementById("mkSeguirGateCli")||document.getElementById("mkSeguirGateCliente"))return; /* v179 sem trava duplicada */
   var g=document.createElement("div"); g.id="mkSeguirGateCli";
   g.setAttribute("role","dialog"); g.setAttribute("aria-modal","true");
   g.style.cssText="position:fixed;inset:0;z-index:200000;background:radial-gradient(120% 90% at 50% 0%,#241a02 0%,#000 62%);display:flex;align-items:center;justify-content:center;padding:22px;text-align:center;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif";

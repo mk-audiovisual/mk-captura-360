@@ -107,6 +107,9 @@ body.mkSeguirTravado{overflow:hidden}
   </div>
 </div>
 <script>
+/* v179: galeria/link TOTAL abre direto, sem seguir Instagram.
+   Seguir vale so no QR/link individual (index clienteVideo).
+   Link total antigo com seguir=1 tambem abre direto. */
 /* 31/12/2026: trava do QR — seguir libera no clique (sem verificar
    seguidor; o Instagram nao entrega essa confirmacao pra pagina).
    Modo TV (tv=1) nunca trava: e a segunda tela do evento.
@@ -126,7 +129,7 @@ function liberar(salvar){
      subindo (antes so aparecia no proximo ciclo, ou nem aparecia) */
   try{ if(window.__mkGaleriaAtualizar) window.__mkGaleriaAtualizar(); }catch(e){}
 }
-if(params.get("tv")==="1"||params.get("seguir")==="0"){liberar(false);return;}
+liberar(false);return; /* v179 total sem trava, inclusive link antigo seguir=1 */
 try{if(localStorage.getItem(chave)==="1"){liberar(false);return;}}catch(e){}
 var foto=params.get("area")==="totem";
 var midia=foto?"sua foto":"seu vídeo";
