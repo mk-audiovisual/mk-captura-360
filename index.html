@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v176";
+var VERSAO="mk-captura-360-v174";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -32,50 +32,29 @@ function recarregarNova(versaoNova){
 window.__mkRecarregarNova=recarregarNova;
 try{
   if(/[?&]tv=1(&|$)/.test(location.search)) return;
-  /* v176 iPhone piscando: versao nova assume UMA vez, sem loop.
-     Causas: (1) terminar() era chamado 2x (promise + setTimeout);
-     (2) anti-loop so 60s na sessao: CDN/Safari servindo sw.js
-     alternando versao velha/nova recarregava de novo e de novo,
-     mostrando a tela/configuracao antiga a cada volta;
-     (3) controllerchange tambem recarregava (corrigido abaixo).
-     Agora: so recarrega se a publicada for MAIOR que a desta
-     pagina (nunca volta pra antiga), no maximo 1 vez por versao
-     a cada 10 min (localStorage, sobrevive fechar/abrir), e quem
-     ja chegou com mk_atualizado nao recarrega de novo. */
-  function _numV176(v){ var mm=String(v||"").match(/v(\d+)$/); return mm?parseInt(mm[1],10):0; }
-  try{
-    var _ja=new URL(location.href);
-    if(_ja.searchParams.has("mk_atualizado")){
-      _ja.searchParams.delete("mk_atualizado");
-      history.replaceState(null,"",_ja.toString());
-      try{ localStorage.setItem("mk360_versao_assumida",VERSAO); }catch(e){}
-      return; /* acabou de atualizar: fica, nao pisca */
-    }
-  }catch(e){}
   fetch("sw.js?conferir="+Date.now(),{cache:"no-store"}).then(function(r){
     return r&&r.ok?r.text():null;
   }).then(function(txt){
     if(!txt) return;
     var m=txt.match(/var CACHE\s*=\s*"([^"]+)"/);
     if(!m||!m[1]||m[1]===VERSAO) return;
-    var versaoNova=m[1];
-    if(_numV176(versaoNova)<=_numV176(VERSAO)) return; /* antiga/alternando: nunca recarrega pra tras */
-    var chave="mk360_auto_"+versaoNova, agora=Date.now();
+    var versaoNova=m[1], chave="mk360_auto_"+versaoNova, agora=Date.now();
     try{
-      var ultima=parseInt(localStorage.getItem(chave)||"0",10);
-      if(agora-ultima<600000) return; /* 1 tentativa por versao a cada 10 min */
-      localStorage.setItem(chave,String(agora));
+      var ultima=parseInt(sessionStorage.getItem(chave)||"0",10);
+      if(agora-ultima<60000) return; /* ja tentou agora: nao entra em loop */
+      sessionStorage.setItem(chave,String(agora));
     }catch(e){}
-    var _terminou176=false;
     var terminar=function(){
-      if(_terminou176) return; _terminou176=true; /* uma vez so */
-      recarregarNova(versaoNova); /* nao apaga cache antes: SW novo limpa na ativacao */
+      var apagar=("caches" in window)?caches.keys().then(function(ks){
+        return Promise.all(ks.filter(function(k){return k!==versaoNova;}).map(function(k){return caches.delete(k);}));
+      }):Promise.resolve();
+      apagar.catch(function(){}).then(function(){ recarregarNova(versaoNova); });
     };
     if("serviceWorker" in navigator){
       navigator.serviceWorker.getRegistration().then(function(reg){
         if(reg&&reg.update) return reg.update();
       }).then(terminar).catch(terminar);
-      setTimeout(terminar,3500);
+      setTimeout(terminar,3500); /* nunca trava a abertura esperando */
     }else terminar();
   }).catch(function(){});
 }catch(e){}
@@ -601,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v176";
+window.MK360_VERSION = "v174";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -6978,19 +6957,13 @@ async function galAplicarIndice(idx){
     } else if(m.name && ((m.atualizadoEm || 0) > (local.atualizadoEm || local.createdAt || 0) || (m.cfg && m.cfg.totemEditor && !(local.cfg && local.cfg.totemEditor)) || (m.framePng && !(local.cfg&&local.cfg.framePngRemovidoEm) && (!local.framePng || (m.framePng.atualizadoEm||0)>(local.framePng.atualizadoEm||0) || (m.framePng.hash && local.framePng.hash && m.framePng.hash!==local.framePng.hash))))){ /* v135+v140+v159 moldura nova do servidor entra sempre */
       var _atualEv = await idbGet("events", m.id); /* v62: edicao local durante o sync nao e sobrescrita */
       if(_atualEv && (_atualEv.atualizadoEm || 0) > (m.atualizadoEm || 0) && !(m.framePng && (!_atualEv.framePng || (m.framePng.atualizadoEm||0)>((_atualEv.framePng||{}).atualizadoEm||0)))) continue; /* v140+v159 */
-      /* v176: configuracao MAIS NOVA vence. Registro antigo que so
-         entrou por moldura nova nao sobrescreve nome/config/musica
-         atuais (era a configuracao antiga voltando na tela). */
-      var _cfgNova176 = (m.atualizadoEm || 0) > (local.atualizadoEm || local.createdAt || 0);
-      if(_cfgNova176){
-        local.name = m.name; local.client = m.client; local.date = m.date;
-        if(m.tipoProjeto) local.tipoProjeto = m.tipoProjeto; else if(m.cfg && m.cfg.tipoProjeto) local.tipoProjeto = m.cfg.tipoProjeto;
-        if(m.frame) local.frame = m.frame;
-        if(m.fx) local.fx = m.fx;
-        if(m.fxScope) local.fxScope = m.fxScope;
-        if(m.music !== undefined) local.music = m.music;
-        if(m.cfg !== undefined && m.cfg) local.cfg = m.cfg; /* v38 */
-      }
+      local.name = m.name; local.client = m.client; local.date = m.date;
+      if(m.tipoProjeto) local.tipoProjeto = m.tipoProjeto; else if(m.cfg && m.cfg.tipoProjeto) local.tipoProjeto = m.cfg.tipoProjeto;
+      if(m.frame) local.frame = m.frame;
+      if(m.fx) local.fx = m.fx;
+      if(m.fxScope) local.fxScope = m.fxScope;
+      if(m.music !== undefined) local.music = m.music;
+      if(m.cfg !== undefined && m.cfg) local.cfg = m.cfg; /* v38: config do projeto vem junto */
       if(m.framePng !== undefined){ if(m.framePng) local.framePng = m.framePng;
         else if(m.cfg && m.cfg.framePngRemovidoExplicito164){ local.framePng = null; local.framePngData = ""; }
         /* v164: indice sem moldura (outro aparelho salvou sem ela)
@@ -6998,7 +6971,7 @@ async function galAplicarIndice(idx){
       if(m.framePngNome) local.framePngNome = m.framePngNome;
       if(m.totemExtra !== undefined) local.totemExtra = m.totemExtra;
       if(m.totemExtraName) local.totemExtraName = m.totemExtraName;
-      if((m.atualizadoEm || 0) > (local.atualizadoEm || 0)) local.atualizadoEm = m.atualizadoEm; /* v176: relogio nunca anda pra tras */
+      local.atualizadoEm = m.atualizadoEm;
       await idbPut("events", local); mudou = true;
     }
   }
@@ -8298,10 +8271,6 @@ updateInstallUI();
 if("serviceWorker" in navigator){
   var _swRecarregou = false;
   navigator.serviceWorker.addEventListener("controllerchange", function(){
-    return; /* v176: SW novo assumiu NAO recarrega. Pagina ja vem da
-       rede (network-first); recarregar aqui + head updater era o
-       pisca-pisca no iPhone. Versao nova entra na proxima abertura
-       ou pelo updater do head, uma vez so. */
     if(_swRecarregou) return;
     /* v32: nunca recarregar no meio de gravacao/render/upload (mata o video do cliente).
        A versao nova entra na proxima abertura (rede-primeiro). */
@@ -8320,7 +8289,7 @@ if("serviceWorker" in navigator){
   });
   navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(function(reg){
     try{ var _u=reg.update(); if(_u&&_u.catch)_u.catch(function(){}); }catch(e){}
-    setInterval(function(){ try{ var _u2=reg.update(); if(_u2&&_u2.catch)_u2.catch(function(){}); }catch(e){} }, 300000); /* v176: 5 min, sem recarregar */
+    setInterval(function(){ try{ var _u2=reg.update(); if(_u2&&_u2.catch)_u2.catch(function(){}); }catch(e){} }, 60000);
   }).catch(function(){});
 }
 
@@ -17655,8 +17624,7 @@ body.mk2-gravando #screen-capture .cam-abinhas,body.mk2-gravando #screen-capture
 #mk2TVMain{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
 #mk2TV.horizontal #mk2TVMain{object-fit:cover}
 #mk2TVLive{position:absolute;width:24vmin;aspect-ratio:9/16;right:18px;bottom:18px;border:2px solid var(--mk2-ouro);border-radius:18px;overflow:hidden;background:#111;box-shadow:0 12px 40px rgba(0,0,0,.7);touch-action:none;cursor:grab;z-index:5}
-#mk2TVLive video,#mk2TVLive img{width:100%;height:100%;object-fit:cover;display:block}
-#mk2TVLive img{display:none}
+#mk2TVLive video{width:100%;height:100%;object-fit:cover;display:block}
 #mk2TVLive span{position:absolute;left:8px;top:6px;background:rgba(0,0,0,.65);color:#ffe9a8;font:800 12px system-ui;padding:3px 9px;border-radius:999px}
 #mk2TVQR{position:absolute;left:18px;bottom:18px;width:150px;background:rgba(255,255,255,.96);border-radius:18px;padding:10px;text-align:center;color:#111;font:800 13px system-ui;touch-action:none;cursor:grab;z-index:5;box-shadow:0 12px 40px rgba(0,0,0,.7)}
 #mk2TVQR img,#mk2TVQR canvas,#mk2TVQR table{max-width:100%;margin:0 auto}
@@ -17814,71 +17782,11 @@ window.__mk2Espelhar=espelharTV;
 
 /* ---------- 7/8/9/10. Apresentacao TV ---------- */
 var tv2={idx:0,lista:[],qrModo:localStorage.getItem("mk2QrModo")||"atual",orient:localStorage.getItem("mk2TVOrient")||"horizontal"};
-
-/* ===== v175: AO VIVO = celular que esta gravando, nao a tela do tablet/TV.
-   Causa antiga: a caixa AO VIVO ligava cam.srcObject do MESMO aparelho que
-   abriu a apresentacao (tablet). Agora o aparelho operador (camera aberta,
-   projeto aberto, apresentacao FECHADA nele) publica quadros JPEG da camera
-   em _compartilhado/ao-vivo/<projeto>/quadro.jpg + meta.json (nome do
-   aparelho, hora, gravando) no apoio CSMM; a TV busca e mostra. Sem quadro
-   fresco (<6s) a caixa some; apresentacao de videos segue intacta. */
-function mk175DeviceId(){try{var d=localStorage.getItem("mk-device-id");if(!d){d="d"+Math.random().toString(36).slice(2)+Date.now().toString(36);localStorage.setItem("mk-device-id",d);}return d;}catch(e){return "anon";}}
-function mk175NomeAparelho(){try{var n=localStorage.getItem("mkNomeAparelho");if(n)return n;}catch(e){}
-  var ua=navigator.userAgent||"";if(/iPhone/.test(ua))return "iPhone gravando";if(/iPad/.test(ua))return "iPad gravando";
-  if(/Android/.test(ua))return "Celular gravando";return "Aparelho gravando";}
-function mk175Base(){return "_compartilhado/ao-vivo/"+currentEventId+"/";}
-var _mk175PubBusy=false,_mk175MetaEm=0;
-setInterval(function(){
-  try{
-    if(_mk175PubBusy||document.hidden)return;
-    if(typeof currentEventId==="undefined"||!currentEventId)return;
-    var tv=$("mk2TV");if(tv&&tv.classList.contains("on"))return; /* quem apresenta nao publica */
-    var cam=$("cam");if(!cam||!cam.srcObject||cam.readyState<2||!cam.videoWidth)return;
-    if(typeof sbUploadArquivo!=="function")return;
-    if(typeof sbEnviandoIds!=="undefined"&&Object.keys(sbEnviandoIds).length)return; /* nao compete com upload do video */
-    _mk175PubBusy=true;
-    var c=document.createElement("canvas");c.width=360;c.height=640;
-    var x=c.getContext("2d"),vw=cam.videoWidth,vh=cam.videoHeight,esc=Math.max(360/vw,640/vh);
-    x.drawImage(cam,(360-vw*esc)/2,(640-vh*esc)/2,vw*esc,vh*esc);
-    c.toBlob(function(blob){
-      if(!blob){_mk175PubBusy=false;return;}
-      sbUploadArquivo(mk175Base()+"quadro.jpg",blob,null,"csmm",{timeoutMs:8000}).then(function(){
-        var agora=Date.now();
-        if(agora-_mk175MetaEm>4000){_mk175MetaEm=agora;
-          var meta={device:mk175DeviceId(),nome:mk175NomeAparelho(),ts:agora,
-            gravando:!!(typeof rec!=="undefined"&&rec&&rec.state==="recording")};
-          return sbUploadArquivo(mk175Base()+"meta.json",new Blob([JSON.stringify(meta)],{type:"application/json"}),null,"csmm",{timeoutMs:8000});
-        }
-      }).catch(function(){}).then(function(){_mk175PubBusy=false;});
-    },"image/jpeg",0.62);
-  }catch(e){_mk175PubBusy=false;}
-},800);
-var _mk175Meta=null,_mk175MetaBusca=0;
-function tv2AoVivoTick(){
-  try{
-    var box=$("mk2TVLive"),img=$("mk2TVLiveImg"),nome=$("mk2TVLiveNome");
-    if(!box||!img||typeof currentEventId==="undefined"||!currentEventId)return;
-    var agora=Date.now();
-    if(agora-_mk175MetaBusca>1500&&typeof sbPublicUrl==="function"){ /* confere quem esta ao vivo */
-      _mk175MetaBusca=agora;
-      fetch(sbPublicUrl(mk175Base()+"meta.json","csmm")+"?t="+agora,{cache:"no-store"})
-        .then(function(r){return r.ok?r.json():null;})
-        .then(function(m){if(m&&m.ts)_mk175Meta=m;}).catch(function(){});
-    }
-    var m=_mk175Meta;
-    var fresco=m&&(agora-m.ts<6000)&&m.device!==mk175DeviceId();
-    if(!fresco){box.style.display="none";return;}
-    box.style.display="block";
-    if(nome)nome.textContent="🔴 AO VIVO — "+(m.nome||"celular gravando")+(m.gravando?" · gravando":"");
-    img.style.display="block";
-    img.src=sbPublicUrl(mk175Base()+"quadro.jpg","csmm")+"?t="+agora;
-  }catch(e){}
-}
 function montarTV(){
   if($("mk2TV"))return;
   var d=document.createElement("div");d.id="mk2TV";d.className=tv2.orient;
   d.innerHTML='<div id="mk2TVPalco"><video id="mk2TVMain" playsinline autoplay muted loop></video>'+
-  '<div id="mk2TVLive" style="display:none"><span id="mk2TVLiveNome">🔴 AO VIVO</span><img id="mk2TVLiveImg" alt=""><video id="mk2TVLiveVideo" playsinline autoplay muted style="display:none"></video></div>'+
+  '<div id="mk2TVLive"><span>🔴 AO VIVO</span><video id="mk2TVLiveVideo" playsinline autoplay muted></video></div>'+
   '<div id="mk2TVQR"><div id="mk2TVQRBox"></div><div id="mk2TVQRNome">QR do vídeo</div></div></div>'+
   '<div id="mk2TVBar"><button type="button" id="mk2TVQrModo">🔳 QR: do vídeo que passa</button>'+
   '<button type="button" id="mk2TVCfgBtn">⚙ Configurar apresentação</button>'+
@@ -17989,7 +17897,7 @@ async function abrirTV(telaCheia){
   }catch(e){tv2.lista=[];}
   await tv2BuscarRemotos(false);
   tv2Mostrar(tv2.lista.length-1>=0?tv2.lista.length-1:0);
-  tv2AoVivoTick(); /* v175: ao vivo vem do celular gravando, nao deste aparelho */
+  try{var cam=$("cam"),live=$("mk2TVLiveVideo");if(cam&&live&&cam.srcObject){live.srcObject=cam.srcObject;live.play().catch(function(){});}}catch(e){}
   d.classList.remove("mk2-sem-botoes");
   clearTimeout(d._mk2t);d._mk2t=setTimeout(function(){d.classList.add("mk2-sem-botoes");},5000);
   if(telaCheia!==false){try{if(document.documentElement.requestFullscreen)await document.documentElement.requestFullscreen();}catch(e){}}
@@ -18008,7 +17916,8 @@ setInterval(function(){
       if(pos<0){tv2.lista.push(lastSavedVideo);pos=tv2.lista.length-1;}
       tv2.qrModo="atual";tv2Mostrar(pos);
     }
-    tv2AoVivoTick(); /* v175 */
+    var cam=$("cam"),live=$("mk2TVLiveVideo");
+    if(cam&&live&&cam.srcObject&&live.srcObject!==cam.srcObject){live.srcObject=cam.srcObject;live.play().catch(function(){});}
   }catch(e){}
 },1500);
 
