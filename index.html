@@ -9,6 +9,57 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<script>
+/* v157: atualizar SOZINHO ao abrir, sem cache velho.
+   Dono 31/12: abriu, ja tem que estar na versao nova (estava preso na
+   v152 com a v156 publicada). Ao abrir confere o sw.js direto na rede
+   (no-store); se a versao publicada for outra, atualiza o service
+   worker, apaga os caches velhos e recarrega UMA vez com endereco
+   anti-cache (fura o cache HTTP do GitHub Pages). Anti-loop: no
+   maximo uma tentativa por versao a cada 60s nesta sessao; sem
+   internet, abre normal da copia guardada. Modo TV nao recarrega. */
+(function(){
+"use strict";
+var VERSAO="mk-captura-360-v157";
+window.__mkVersaoPagina=VERSAO;
+function recarregarNova(versaoNova){
+  try{
+    var u=new URL(location.href);
+    u.searchParams.set("mk_atualizado",versaoNova.replace("mk-captura-360-","")+"-"+Date.now());
+    location.replace(u.toString());
+  }catch(e){ location.reload(); }
+}
+window.__mkRecarregarNova=recarregarNova;
+try{
+  if(/[?&]tv=1(&|$)/.test(location.search)) return;
+  fetch("sw.js?conferir="+Date.now(),{cache:"no-store"}).then(function(r){
+    return r&&r.ok?r.text():null;
+  }).then(function(txt){
+    if(!txt) return;
+    var m=txt.match(/var CACHE\s*=\s*"([^"]+)"/);
+    if(!m||!m[1]||m[1]===VERSAO) return;
+    var versaoNova=m[1], chave="mk360_auto_"+versaoNova, agora=Date.now();
+    try{
+      var ultima=parseInt(sessionStorage.getItem(chave)||"0",10);
+      if(agora-ultima<60000) return; /* ja tentou agora: nao entra em loop */
+      sessionStorage.setItem(chave,String(agora));
+    }catch(e){}
+    var terminar=function(){
+      var apagar=("caches" in window)?caches.keys().then(function(ks){
+        return Promise.all(ks.filter(function(k){return k!==versaoNova;}).map(function(k){return caches.delete(k);}));
+      }):Promise.resolve();
+      apagar.catch(function(){}).then(function(){ recarregarNova(versaoNova); });
+    };
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.getRegistration().then(function(reg){
+        if(reg&&reg.update) return reg.update();
+      }).then(terminar).catch(terminar);
+      setTimeout(terminar,3500); /* nunca trava a abertura esperando */
+    }else terminar();
+  }).catch(function(){});
+}catch(e){}
+})();
+</script>
 <!-- Totem cliente: lateral antiga/menu/selo/sair NUNCA piscam antes do Iniciar.
      CSS no head (antes de qualquer pintura) esconde no modo totem; operador
      libera com html.mk-op (botao Operador ou sessao de operador). -->
@@ -529,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v152";
+window.MK360_VERSION = "v157";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -8025,7 +8076,14 @@ if("serviceWorker" in navigator){
     try{ _ocupado = (typeof renderingFinal!=="undefined" && renderingFinal) || (typeof rec!=="undefined" && rec && rec.state==="recording") || (typeof sbFilaProcessando!=="undefined" && sbFilaProcessando); }catch(e){}
     if(_ocupado) return;
     _swRecarregou = true;
-    try{ if(!sessionStorage.getItem("mk360_sw_reload")){ sessionStorage.setItem("mk360_sw_reload","1"); location.reload(); } }catch(e){ location.reload(); }
+    /* v157: anti-loop por tempo (15s), nao uma vez por sessao — a trava
+       antiga prendia o aparelho na versao velha o dia inteiro. */
+    try{
+      var _agora=Date.now(), _ult=parseInt(sessionStorage.getItem("mk360_sw_reload_em")||"0",10);
+      if(_agora-_ult<15000) return;
+      sessionStorage.setItem("mk360_sw_reload_em",String(_agora));
+    }catch(e){}
+    if(window.__mkRecarregarNova) window.__mkRecarregarNova("nova"); else location.reload();
   });
   navigator.serviceWorker.register("sw.js", {updateViaCache:"none"}).then(function(reg){
     try{ var _u=reg.update(); if(_u&&_u.catch)_u.catch(function(){}); }catch(e){}
@@ -17042,8 +17100,8 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v156';document.body.appendChild(selo);
-  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v156')av.textContent='v156';}seloVersao();setInterval(seloVersao,1500);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v157';document.body.appendChild(selo);
+  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v157')av.textContent='v157';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
@@ -17114,7 +17172,7 @@ body{background:#0a0a0c!important}
     if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
-  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v156')<0)f.textContent='v156';}
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v157')<0)f.textContent='v157';}
   rodapeTeste();setInterval(rodapeTeste,1500);
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
@@ -20114,11 +20172,12 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    ficava na versao velha sem dizer nada. Agora a pagina sabe a
    propria versao, confere a versao publicada (sw.js sem cache) ao
    abrir, ao voltar pra aba, ao voltar a internet e a cada 60s;
-   achou versao nova, mostra a faixa dourada com Atualizar agora.
+   v157: achou versao nova, atualiza SOZINHO (faixa so de reserva
+   se estiver gravando/renderizando ou na tela do cliente).
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v156";
+var VERSAO_PAGINA="mk-captura-360-v157";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -20133,7 +20192,7 @@ function montar(){
   document.body.appendChild(faixa);
   faixa.querySelector("#mkAtualizarAgora").addEventListener("click",function(){
     this.disabled=true; this.textContent="⏳ Atualizando...";
-    var recarregar=function(){ try{ sessionStorage.removeItem("mk360_sw_reload"); }catch(e){} location.reload(); };
+    var recarregar=function(){ if(window.__mkRecarregarNova)window.__mkRecarregarNova(versaoNova||"nova"); else location.reload(); };
     try{
       if("serviceWorker" in navigator){
         navigator.serviceWorker.getRegistration().then(function(reg){
@@ -20149,11 +20208,33 @@ function montar(){
   });
   return faixa;
 }
+var atualizando=false;
+function ocupado(){
+  try{ return (typeof renderingFinal!=="undefined"&&renderingFinal)||(typeof rec!=="undefined"&&rec&&rec.state==="recording")||(typeof sbFilaProcessando!=="undefined"&&sbFilaProcessando); }catch(e){ return false; }
+}
+function atualizarSozinho(){
+  if(atualizando||!versaoNova)return;
+  atualizando=true;
+  var recarregar=function(){ if(window.__mkRecarregarNova)window.__mkRecarregarNova(versaoNova); else location.reload(); };
+  try{
+    if("serviceWorker" in navigator){
+      navigator.serviceWorker.getRegistration().then(function(reg){
+        if(reg&&reg.update)return reg.update();
+      }).then(recarregar).catch(recarregar);
+      setTimeout(recarregar,4000);
+    }else recarregar();
+  }catch(e){ recarregar(); }
+}
 function mostrar(){
   if(!versaoNova||Date.now()<adiadoAte)return;
-  if(telaCliente()){ if(faixa)faixa.style.display="none"; return; }
-  montar().style.display="block";
+  /* v157: livre = atualiza sozinho na hora, sem pedir clique.
+     Gravando/renderizando ou tela do cliente: espera e tenta de
+     novo em 15s (nunca mata o video do cliente); faixa fica de reserva. */
+  if(!telaCliente()&&!ocupado()){ atualizarSozinho(); return; }
+  if(telaCliente()){ if(faixa)faixa.style.display="none"; }
+  else montar().style.display="block";
   window.__mkAvisoAtualizacao={mostrando:true,versaoNova:versaoNova,versaoPagina:VERSAO_PAGINA,em:Date.now()};
+  setTimeout(mostrar,15000);
 }
 async function conferir(){
   if(conferindo)return; conferindo=true;
@@ -20184,7 +20265,7 @@ try{
   }
 }catch(e){}
 window.__mkConferirAtualizacao=conferir;
-setTimeout(conferir,2500);
+conferir(); /* v157: confere ja ao abrir */
 setInterval(function(){ conferir(); mostrar(); },60000);
 document.addEventListener("visibilitychange",function(){ if(!document.hidden)conferir(); });
 window.addEventListener("focus",conferir);
