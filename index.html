@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v174";
+var VERSAO="mk-captura-360-v177";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -917,7 +917,7 @@ window.MK360_VERSION = "v174";
 <button class="music-cat" type="button" data-music-cat="secular">🎤 Secular</button>
 </div>
 <input id="itQuery" placeholder="Buscar música — ex.: nome da música ou do artista">
-<button class="btn" id="btnItSearch">🔍 Buscar</button>
+<button class="btn" type="button" id="btnItSearch">🔍 Buscar</button>
 <button class="btn sec" id="btnItTrending">🔥 Ver músicas em alta</button>
 <p class="mut" id="itSearchStatus"></p>
 <div id="itResults" style="margin-top:8px"></div>
@@ -3430,11 +3430,9 @@ function spSaveTrackAgendado161(){
      Salvar le/grava o projeto inteiro no banco do aparelho (com a
      moldura dentro) — no toque, com camera ligada, travava o celular. */
   if(_spSaveTimer161) clearTimeout(_spSaveTimer161);
-  _spSaveTimer161 = setTimeout(function(){
-    _spSaveTimer161 = null;
-    var salvar = function(){ try{ spSaveTrackToEvent(); }catch(e){} };
-    if(window.requestIdleCallback) requestIdleCallback(salvar, {timeout:3000}); else salvar();
-  }, 1500);
+  /* v177: salva JA no projeto (antes 1,5s+idle ate 3s: fechar/trocar
+     aparelho ou sync velho apagava a musica antes de gravar). */
+  _spSaveTimer161 = setTimeout(function(){ _spSaveTimer161=null; try{ spSaveTrackToEvent(); }catch(e){} }, 50);
 }
 async function spSaveTrackToEvent(){
   try{
@@ -3450,7 +3448,12 @@ async function spSaveTrackToEvent(){
     ev.cfg = Object.assign({}, ev.cfg || {}, {musicStart: musicStartSec || 0}); /* v42 */
     ev.atualizadoEm = Date.now();
     await idbPut("events", ev);
-    /* v161: SEM sincronizacao completa da galeria ao escolher musica (ela le todos os projetos/molduras e travava o celular); o projeto.json leve abaixo leva a musica pro outro aparelho. */ try{ if(typeof v135SalvarProjetoServidor==="function")v135SalvarProjetoServidor(ev).catch(function(){}); }catch(e){} /* v142: musica escolhida no projeto.json */
+    /* v177: aguarda projeto.json no servidor e confirma na tela. */
+    var _okSrv=false;
+    try{ if(typeof v135SalvarProjetoServidor==="function")_okSrv=await v135SalvarProjetoServidor(ev); }catch(e){}
+    try{ if(typeof agendarSyncGaleria==="function")agendarSyncGaleria(); }catch(e){}
+    if(chosenTrack) itSetStatus(_okSrv?("✅ Música salva no projeto: "+chosenTrack.name+" — "+chosenTrack.artist+". Vai entrar no vídeo e aparece no outro aparelho."):("Música salva neste aparelho: "+chosenTrack.name+". Servidor não confirmou — confira a internet."));
+    window.__mk177MusicaSalva={id:ev.id,musica:ev.music?ev.music.name:null,servidor:!!_okSrv,em:Date.now()};
   }catch(e){}
 }
 function spRestoreFromEvent(ev){
@@ -3509,23 +3512,42 @@ var ITUNES_API_URL = "https://itunes.apple.com/search";
 var ITUNES_TRENDING_TERM = "hits 2026";
 var itTrendingLoaded = false;
 function itSetStatus(t){ var el = $("itSearchStatus"); if(el) el.textContent = t; }
+
+/* v177: busca musica robusta iPhone: fetch timeout 12s, 2 tentativas
+   (BR e sem pais) e JSONP de reserva se fetch/CORS falhar. */
+function itJsonp177(url){
+  return new Promise(function(resolve){
+    var cb="mkIt"+Date.now()+Math.floor(Math.random()*99999), sc=document.createElement("script"), fim=false;
+    var t=setTimeout(function(){ if(!fim){fim=true;cleanup();resolve(null);} },12000);
+    function cleanup(){ clearTimeout(t); try{delete window[cb];}catch(e){window[cb]=undefined;} if(sc.parentNode)sc.parentNode.removeChild(sc); }
+    window[cb]=function(d){ if(!fim){fim=true;cleanup();resolve(d);} };
+    sc.onerror=function(){ if(!fim){fim=true;cleanup();resolve(null);} };
+    sc.src=url+"&callback="+cb; document.head.appendChild(sc);
+  });
+}
+async function itBuscar177(q){
+  var urls=[ITUNES_API_URL+"?term="+encodeURIComponent(q)+"&media=music&entity=song&limit=25&country=BR",
+            ITUNES_API_URL+"?term="+encodeURIComponent(q)+"&media=music&entity=song&limit=25"];
+  for(var i=0;i<urls.length;i++){
+    try{
+      var ctl=(typeof AbortController!=="undefined")?new AbortController():null;
+      var timer=ctl?setTimeout(function(){try{ctl.abort();}catch(e){}},12000):null;
+      var r=await fetch(urls[i],ctl?{signal:ctl.signal,cache:"no-store"}:{cache:"no-store"});
+      if(timer)clearTimeout(timer);
+      if(r&&r.ok){ var j=await r.json(); if(j&&(j.results||[]).length)return j; }
+    }catch(e){}
+    var jp=await itJsonp177(urls[i]);
+    if(jp&&(jp.results||[]).length)return jp;
+  }
+  return null;
+}
 async function itSearch(term){
   var q = (term !== undefined ? term : ($("itQuery") ? ($("itQuery").value || "").trim() : ""));
   if(typeof navigator !== "undefined" && navigator.onLine === false){ itSetStatus("Sem internet — a busca de músicas precisa de internet."); return; }
   if(!q){ itSetStatus("Digite o nome da música ou do artista — ou toque em Ver músicas em alta."); return; }
-  itSetStatus("Buscando músicas em alta...");
-  var url = ITUNES_API_URL + "?term=" + encodeURIComponent(q) + "&media=music&entity=song&limit=25&country=BR";
-  var r;
-  try{
-    r = await fetch(url);
-  }catch(e){
-    if(typeof navigator !== "undefined" && navigator.onLine === false){ itSetStatus("Sem internet — a busca de músicas precisa de internet."); }
-    else { itSetStatus("Não consegui buscar as músicas. Verifique a internet e tente de novo."); }
-    return;
-  }
-  if(!r.ok){ itSetStatus("O serviço de músicas respondeu com erro (" + r.status + "). Tente de novo."); return; }
-  var j = null;
-  try{ j = await r.json(); }catch(e){ itSetStatus("Não consegui ler a resposta da busca. Tente de novo."); return; }
+  itSetStatus("Buscando músicas...");
+  var j = await itBuscar177(q);
+  if(!j){ itSetStatus("Não consegui buscar as músicas. Verifique a internet e toque em Buscar de novo."); return; }
   var tracks = ((j && j.results) || []).map(function(it){
     return {source:"itunes", id:"itunes-" + it.trackId, name: it.trackName || "Música sem nome", artist: it.artistName || "", cover: it.artworkUrl100 || "", preview_url: it.previewUrl || ""};
   }).filter(function(t){ return !!t.preview_url; });
@@ -6962,7 +6984,7 @@ async function galAplicarIndice(idx){
       if(m.frame) local.frame = m.frame;
       if(m.fx) local.fx = m.fx;
       if(m.fxScope) local.fxScope = m.fxScope;
-      if(m.music !== undefined) local.music = m.music;
+      if(m.music !== undefined){ if(m.music) local.music = m.music; else if(!(local.music&&local.music.preview_url)) local.music = null; } /* v177: indice velho sem musica nao apaga a escolhida */
       if(m.cfg !== undefined && m.cfg) local.cfg = m.cfg; /* v38: config do projeto vem junto */
       if(m.framePng !== undefined){ if(m.framePng) local.framePng = m.framePng;
         else if(m.cfg && m.cfg.framePngRemovidoExplicito164){ local.framePng = null; local.framePngData = ""; }
@@ -16955,6 +16977,7 @@ async function limparMusicaArquivo(){
     var ev=await idbGet("events",currentEventId); if(!ev||!(ev.cfg&&ev.cfg.musicArquivo))return;
     var path=ev.cfg.musicArquivo.path||caminhoMusica(ev.id);
     delete ev.cfg.musicArquivo; ev.atualizadoEm=Date.now();
+    if(typeof chosenTrack!=="undefined"&&chosenTrack){ ev.music=chosenTrack; ev.spotifyTrack=chosenTrack; } /* v177: limpeza nao apaga musica nova */
     await idbPut("events",ev);
     try{await sbApagarArquivo(path,"csmm");}catch(e){}
     if(typeof v135SalvarProjetoServidor==="function")try{await v135SalvarProjetoServidor(ev);}catch(e){}
@@ -20656,7 +20679,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v174";
+var VERSAO_PAGINA="mk-captura-360-v177";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -21879,6 +21902,12 @@ window.addEventListener("pageshow",function(){agendar171(400);});
 window.addEventListener("online",function(){agendar171(400);});
 window.addEventListener("focus",function(){agendar171(400);});
 })();
+</script>
+<script>/* v177 musica: buscar ao digitar + Enter, sem depender so do botao */
+(function(){var t=null;function ligar(){var q=document.getElementById("itQuery");if(!q||q.__mk177)return;q.__mk177=1;
+q.addEventListener("input",function(){clearTimeout(t);var v=(q.value||"").trim();if(v.length<3)return;t=setTimeout(function(){if(typeof itSearch==="function")itSearch(v);},700);});
+q.addEventListener("search",function(){if(typeof itSearch==="function")itSearch();});}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ligar);else ligar();setTimeout(ligar,1500);})();
 </script>
 </body>
 </html>
