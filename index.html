@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v166";
+var VERSAO="mk-captura-360-v167";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v166";
+window.MK360_VERSION = "v167";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -6147,7 +6147,7 @@ function clienteVideoUrl(v){
   if(!v) return "";
   var path = v.sbPath || sbPathFor(v);
   var fonte = v.sbFonte || (sbFonteAtual(v)==="servidor" ? "servidor" : sbFonteAtual(v)==="casa" ? "casa" : "csmm");
-  var _casa=""; try{ var _cc=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}"); var _cu=String(v.casaBase||_cc.url||"").trim().replace(/\/+$/,""); if(/^https:\/\//i.test(_cu)) _casa="&casa="+encodeURIComponent(_cu); }catch(e){} /* casa 30/12: cliente acha a midia da casa/reserva */
+  var _casa=""; try{ var _cc=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}"); var _cu=String(v.casaBase||_cc.url||"").trim().replace(/\/+$/,""); if(/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(_cu)) _cu="https://servidor.mkaudiovisualoficial.com.br"; /* v167: QR nunca nasce com endereco morto */ if(/^https:\/\//i.test(_cu)) _casa="&casa="+encodeURIComponent(_cu); }catch(e){} /* casa 30/12: cliente acha a midia da casa/reserva */
   var _mus=""; try{ if(typeof chosenTrack!=="undefined" && chosenTrack && chosenTrack.preview_url) _mus="&musica="+encodeURIComponent(chosenTrack.preview_url)+"&musicaNome="+encodeURIComponent((chosenTrack.name||"")+(chosenTrack.artist?" — "+chosenTrack.artist:"")); }catch(e){}
   return location.origin + location.pathname + "?clienteVideo=" + encodeURIComponent(path) + "&nome=" + encodeURIComponent(v.name || "video-360-mk.mp4") + "&area=" + mkTipoDe(v) + (fonte==="csmm" ? "&fonte=csmm" : fonte==="casa" ? "&fonte=casa" : "") + _casa + _mus + "&evento=" + encodeURIComponent(v.eventId||"") + seguirInstaParam(v.eventId); /* v123 musica na espera */
 }
@@ -6217,6 +6217,7 @@ var GALERIA_BASE = (location.protocol === "http:" || location.protocol === "http
   : "https://360.mkaudiovisualoficial.com.br/galeria.html"; /* v92: QR/link no dominio atual, sem passar pelo github.io (redirect http) */
 function galeriaUrl(evId,tipo){ var t=tipo||mkTipoProjetoId(evId)||mkTipoDe(null); var u=GALERIA_BASE + "?evento=" + encodeURIComponent(evId) + "&area=" + t + (sbFonteAtual(t)==="servidor" ? "" : "&fonte=csmm") + seguirInstaParam(evId);
   try{ var _cfg=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}"); var _casa=String(_cfg.url||"").trim().replace(/\/+$/,"");
+    if(/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(_casa)) _casa="https://servidor.mkaudiovisualoficial.com.br"; /* v167 */
     if(/^https:\/\//i.test(_casa)) u += "&casa=" + encodeURIComponent(_casa); }catch(e){} /* galeria espelha principal; endereco sem chave */
   return u; } /* v120: galeria da area/projeto */
 var lightBlobs = {}; /* id do vídeo -> Blob leve (6 Mbps), só na memória, até o envio terminar */
@@ -10755,7 +10756,12 @@ html,body{height:100dvh;overscroll-behavior:none}
   var _ehFotoCliente = /\.(jpe?g|png|webp)$/i.test(nome) || /\.(jpe?g|png|webp)$/i.test(arquivo)
     || _areaCliente === "totem" || q.get("area") === "totem";
   var sbBase = (q.get("fonte") === "csmm") ? "https://nghaaqjnaqtnullqrcxl.supabase.co" : "https://pxgseazqbdsiqinrosio.supabase.co"; /* v119 */
-  var _casaBase = String(q.get("casa") || "").replace(/\/+$/, ""); if(!/^https:\/\//i.test(_casaBase)) _casaBase = "";
+  var _casaBase = String(q.get("casa") || "").replace(/\/+$/, "");
+  /* v167: QR sem casa= (ou com endereco morto casa./tunel) NAO fica sem
+     conferir o Servidor MK: o endereco fixo e o padrao. Era uma das
+     causas da tela "carregando" infinita depois de seguir no Instagram:
+     o video ja estava no Servidor MK e a pagina nunca olhava la. */
+  if(!/^https:\/\//i.test(_casaBase) || /trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(_casaBase)) _casaBase = "https://servidor.mkaudiovisualoficial.com.br";
   var _fonteCasa = q.get("fonte") === "casa" && !!_casaBase; /* casa 30/12 */
   var _casaNome = (eventoId + "__" + arquivo).replace(/[^A-Za-z0-9._-]+/g, "-"); /* nome deterministico na casa: Projeto__id_nome */
   var _casaUrl = _casaBase ? _casaBase + "/midia/mk360-teste/" + encodeURIComponent(_casaNome) : "";
@@ -10791,6 +10797,7 @@ html,body{height:100dvh;overscroll-behavior:none}
     + '<img id="mkClienteFoto" alt="Sua foto — MK Audiovisual" style="display:none;width:100%;max-height:62dvh;object-fit:contain;border-radius:16px;background:#000">'
     + '<p><a id="mkClienteBaixar" href="#" download style="display:none;background:#25d366;color:#062b16;font-weight:800;font-size:19px;text-decoration:none;padding:16px 22px;border-radius:99px">⬇ Baixar meu vídeo</a></p>'
     + '<p id="mkClienteInfo" style="opacity:.8;font-size:14px;line-height:1.5;margin:10px 0 2px"></p>'
+    + '<p id="mkClienteAcoes167" style="display:none;margin:14px 0 4px"><button id="mkClienteTentar167" type="button" style="background:#f5d76e;color:#111;border:0;font-weight:800;font-size:17px;padding:14px 22px;border-radius:99px;cursor:pointer">🔄 Tentar de novo agora</button></p>'
     + '<p style="opacity:.65;font-size:13px">Plataforma 360 • Pista Paris • DJ • Som e iluminação</p></div></div>';
   /* v161: seguir a MK no QR individual tambem (antes so na galeria:
      o QR do video abria direto, sem seguir). A espera do video
@@ -10823,6 +10830,9 @@ html,body{height:100dvh;overscroll-behavior:none}
     function _liberarGate(salvar){
       if(salvar){ try{ localStorage.setItem(_chaveGate,"1"); }catch(e){} }
       _gate.remove(); /* v161: atras esta a espera (subindo %) ou o video pronto */
+      /* v167: liberou de seguir -> confere NA HORA se ja subiu; se ja
+         esta pronto, libera direto sem tela de carregando */
+      try{ if(window.__mkClienteChecarAgora167) window.__mkClienteChecarAgora167(); }catch(e){}
     }
     document.getElementById("mkGateSeguir").addEventListener("click", function(){
       _btnJa.disabled = false; _btnJa.style.opacity = "1"; _btnJa.style.cursor = "pointer";
@@ -10946,6 +10956,7 @@ html,body{height:100dvh;overscroll-behavior:none}
     return "⏳ Seu vídeo está carregando… " + pct + "%<br>Aguarde nesta tela — assim que ficar pronto, ele aparece aqui para baixar.";
   }
   var _inicioCli = Date.now();
+  var _prontoVisto167 = 0, _ultimoPctEm167 = Date.now(), _ultimoPct167 = -1;
   function _fetchTimeout(url, op, ms){
     op = op || {};
     if(typeof AbortController !== "undefined"){
@@ -10956,42 +10967,131 @@ html,body{height:100dvh;overscroll-behavior:none}
   }
   function _proximaConsulta(){
     var decorrido = Date.now() - _inicioCli;
+    if(maiorPct >= 90) return 500; /* v167: reta final confere rapido */
     return decorrido < 30000 ? 700 : decorrido < 120000 ? 1200 : 2500; /* rapido no comeco */
   }
+  /* v167: candidatos nos DOIS servidores, sempre: Servidor MK (fixo),
+     CSMM e MK apoio. Antes, sem casa= no QR, o Servidor MK nem era
+     conferido — video pronto la e tela carregando pra sempre aqui. */
+  function _candidatos167(){
+    var alt = (sbBase.indexOf("nghaaq")>=0 ? "https://pxgseazqbdsiqinrosio.supabase.co" : "https://nghaaqjnaqtnullqrcxl.supabase.co")
+      + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/");
+    var lista = [];
+    [_casaUrl, base, sbBase + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/"), alt]
+      .forEach(function(u){ if(u && lista.indexOf(u) < 0) lista.push(u); });
+    return lista;
+  }
+  function _progressos167(){
+    if(!videoId) return [];
+    var lista = [_casaBase + "/midia/mk360-teste/" + encodeURIComponent("progresso__" + videoId + ".json")];
+    ["https://nghaaqjnaqtnullqrcxl.supabase.co", "https://pxgseazqbdsiqinrosio.supabase.co"].forEach(function(b){
+      lista.push(b + "/storage/v1/object/public/videos-360/_progresso/" + (_areaCliente?encodeURIComponent(_areaCliente)+"/":"") + encodeURIComponent(eventoId) + "/" + encodeURIComponent(videoId) + ".json");
+    });
+    return lista;
+  }
+  /* v167: prova de que o arquivo existe de verdade. HEAD sozinho
+     prendia a tela quando o servidor/CDN recusava HEAD (405/403):
+     agora cai pra GET de 1 byte (Range). Arquivo minusculo/ parcial
+     nao libera; tamanho desconhecido com 200/206 libera. */
+  function _provar167(u){
+    var minTam = _ehFotoCliente ? 1000 : 10000;
+    function tamOk(r){
+      var cr = r.headers && r.headers.get ? (r.headers.get("content-range") || "") : "";
+      var m = cr.match(/\/(\d+)\s*$/); if(m) return parseInt(m[1],10) >= minTam;
+      var cl = r.headers && r.headers.get ? parseInt(r.headers.get("content-length") || "", 10) : NaN;
+      if(!isNaN(cl) && cl > 0) return cl >= minTam;
+      return true;
+    }
+    return _fetchTimeout(u + "?t=" + Date.now(), {method:"HEAD", cache:"no-store"}, 4000)
+      .then(function(r){
+        if(r.ok && tamOk(r)) return true;
+        if(r.status === 404) return false;
+        return _fetchTimeout(u + "?t=" + Date.now(), {headers:{"Range":"bytes=0-0"}, cache:"no-store"}, 5000)
+          .then(function(r2){ return (r2.status === 200 || r2.status === 206) && tamOk(r2); })
+          .catch(function(){ return false; });
+      })
+      .catch(function(){
+        return _fetchTimeout(u + "?t=" + Date.now(), {headers:{"Range":"bytes=0-0"}, cache:"no-store"}, 5000)
+          .then(function(r2){ return (r2.status === 200 || r2.status === 206) && tamOk(r2); })
+          .catch(function(){ return false; });
+      });
+  }
+  function _mostrarAcoes167(){
+    var a = document.getElementById("mkClienteAcoes167");
+    if(a) a.style.display = "block";
+    var b = document.getElementById("mkClienteBaixar");
+    if(b && !pronto){ /* baixar mesmo assim: melhor tentar o arquivo do que ficar preso */
+      var cand = _candidatos167();
+      b.href = (_fonteCasa ? _casaUrl : base) + "?download=" + encodeURIComponent(nome);
+      b.textContent = _ehFotoCliente ? "⬇ Baixar minha foto" : "⬇ Baixar meu vídeo";
+      b.style.display = "inline-block";
+    }
+  }
+  (function(){
+    var btn = document.getElementById("mkClienteTentar167");
+    if(btn) btn.onclick = function(){
+      _inicioCli = Date.now(); _ultimoPctEm167 = Date.now(); _prontoVisto167 = 0;
+      mostrarPct(maiorPct, textoEstado(maiorPct > 0 ? "subindo" : "preparando", maiorPct));
+      checar();
+    };
+    document.addEventListener("visibilitychange", function(){ if(!document.hidden) checar(); });
+    window.addEventListener("online", function(){ checar(); });
+  })();
+  window.__mkClienteChecarAgora167 = function(){ checar(); };
   function checar(){
     if(pronto) return;
     tentativas++;
-    var _altBase = (sbBase.indexOf("nghaaq")>=0 ? "https://pxgseazqbdsiqinrosio.supabase.co" : "https://nghaaqjnaqtnullqrcxl.supabase.co")
-      + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/"); /* v119 reserva hibrida */
-    var _candidatos = [base];
-    if(!_fonteCasa) _candidatos.push(_altBase);
-    if(_casaUrl && _candidatos.indexOf(_casaUrl) < 0) _candidatos.push(_casaUrl); /* casa 30/12 reserva */
-    if(_fonteCasa) _candidatos.push(sbBase + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/"), _altBase);
-    /* cliente rapido 30/12: HEADs EM PARALELO (antes um atras do outro,
-       ~0,6-0,9s cada = ciclo de ~5s) e libera assim que o arquivo
-       existir, sem esperar o JSON de progresso. Timeout de 4s pra uma
-       fonte travada nao segurar a pagina. */
     var _liberou = false;
-    _candidatos.forEach(function(u){
-      _fetchTimeout(u + "?t=" + Date.now(), {method:"HEAD", cache:"no-store"}, 4000)
-        .then(function(r){ if(r.ok && !_liberou){ _liberou = true; base = u; ficarPronto(); } })
-        .catch(function(){});
+    _candidatos167().forEach(function(u){
+      _provar167(u).then(function(ok){
+        if(ok && !_liberou && !pronto){ _liberou = true; base = u; ficarPronto(); }
+      });
     });
-    var progresso = progressoUrl
-      ? _fetchTimeout(progressoUrl + "?t=" + Date.now(), {cache:"no-store"}, 4000)
-          .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; })
+    /* v167: progresso REAL dos dois servidores; vale o maior, e
+       "pronto" de qualquer um manda liberar (antes so um era lido e
+       pronto+HEAD falhando = 99% carregando infinito) */
+    var progUrls = _progressos167();
+    var progresso = progUrls.length
+      ? Promise.all(progUrls.map(function(u){
+          return _fetchTimeout(u + "?t=" + Date.now(), {cache:"no-store"}, 4000)
+            .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
+        })).then(function(js){
+          var melhor = null;
+          js.forEach(function(j){
+            if(!j || typeof j.pct !== "number") return;
+            if(j.estado === "pronto") melhor = j;
+            else if(!melhor || melhor.estado !== "pronto" && j.pct > melhor.pct) melhor = j;
+          });
+          return melhor;
+        })
       : Promise.resolve(null);
     progresso.then(function(j){
       if(pronto || _liberou) return;
       if(j && typeof j.pct === "number"){
         var pct = Math.max(0, Math.min(100, Math.round(j.pct)));
-        if(j.estado === "pronto" && pct >= 100){ mostrarPct(99, textoEstado("subindo", 99)); setTimeout(checar, 300); return; }
+        if(pct !== _ultimoPct167){ _ultimoPct167 = pct; _ultimoPctEm167 = Date.now(); }
+        if(j.estado === "pronto" && pct >= 100){
+          _prontoVisto167++;
+          if(_prontoVisto167 >= 3){
+            /* servidor ja disse pronto 3x: libera direto no melhor
+               candidato, sem ficar preso esperando a prova */
+            base = _fonteCasa ? _casaUrl : base;
+            ficarPronto();
+            return;
+          }
+          mostrarPct(99, textoEstado("subindo", 99));
+          setTimeout(checar, 400);
+          return;
+        }
         mostrarPct(pct, textoEstado(j.estado, Math.max(pct, maiorPct)));
       } else if(Date.now() - _inicioCli > 180000){
-        mostrarPct(maiorPct, "⏳ Ainda carregando… confira sua internet e mantenha esta tela aberta. Se demorar muito, fale com a equipe MK no evento.");
+        mostrarPct(maiorPct, "⏳ Ainda carregando… confira sua internet e mantenha esta tela aberta. Toque em Tentar de novo ou em Baixar. Se demorar muito, fale com a equipe MK no evento.");
+        _mostrarAcoes167();
       } else {
         mostrarPct(maiorPct, textoEstado(maiorPct > 0 ? "subindo" : "preparando", maiorPct));
       }
+      /* v167: 45s sem sair do lugar = botoes na tela, nunca preso calado */
+      if(Date.now() - _inicioCli > 45000 || Date.now() - _ultimoPctEm167 > 45000) _mostrarAcoes167();
       setTimeout(checar, _proximaConsulta());
     });
   }
@@ -17403,7 +17503,7 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v166';document.body.appendChild(selo);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v167';document.body.appendChild(selo);
   function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v166')av.textContent='v166';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
@@ -20506,7 +20606,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v166";
+var VERSAO_PAGINA="mk-captura-360-v167";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){

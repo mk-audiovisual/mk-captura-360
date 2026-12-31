@@ -307,13 +307,18 @@ function mostrarBanner(){
   b.className = "banner";
 }
 function publicUrlFonte(fonte,path){ return fonte.url + "/storage/v1/object/public/" + BUCKET + "/" + path.split("/").map(function(p){ return encodeURIComponent(p); }).join("/"); }
+function fetchTimeout167(url, op, ms){ /* v167: nada pendura a galeria */
+  op = op || {};
+  if("AbortController" in window){ var ctl = new AbortController(); op.signal = ctl.signal; setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, ms || 6000); }
+  return fetch(url, op);
+}
 function listarPastaAPI(pasta, fonte){
   fonte = fonte || FONTES_TENTAR[0];
-  return fetch(fonte.url + "/storage/v1/object/list/" + BUCKET, {
+  return fetchTimeout167(fonte.url + "/storage/v1/object/list/" + BUCKET, {
     method: "POST",
     headers: {apikey: fonte.key, Authorization: "Bearer " + fonte.key, "Content-Type": "application/json"},
     body: JSON.stringify({prefix: pasta + "/", limit: 500, offset: 0, sortBy: {column: "created_at", order: "asc"}})
-  }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+  }, 6000).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
   .then(function(files){
     var out = [];
     (files || []).forEach(function(f){
@@ -379,15 +384,15 @@ function lerGaleriaJson(){
 }
 var subindo = []; /* v76: videos ainda subindo (_progresso/<evento>/*.json) */
 function listarSubindoPasta(fonte, pasta){
-  return fetch(fonte.url + "/storage/v1/object/list/" + BUCKET, {
+  return fetchTimeout167(fonte.url + "/storage/v1/object/list/" + BUCKET, {
     method: "POST",
     headers: {apikey: fonte.key, Authorization: "Bearer " + fonte.key, "Content-Type": "application/json"},
     body: JSON.stringify({prefix: "_progresso/" + pasta + "/", limit: 50, offset: 0})
-  }).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+  }, 6000).then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
   .then(function(files){
     var nomes = (files || []).filter(function(f){ return f && f.name && /\.json$/.test(f.name); }).map(function(f){ return f.name; });
     return Promise.all(nomes.map(function(n){
-      return fetch(publicUrlFonte(fonte, "_progresso/" + pasta + "/" + n), {cache: "no-store"})
+      return fetchTimeout167(publicUrlFonte(fonte, "_progresso/" + pasta + "/" + n), {cache: "no-store"}, 4000)
         .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
     }));
   });
@@ -424,9 +429,11 @@ function atualizarSplashMK(){
       fill.style.width = pct + "%";
       txt.textContent = "Subindo… " + pct + "% — já já aparece aqui ✨";
     } else {
+      /* v167: sem porcentagem inventada — so a real do servidor */
       var seg = Math.max(1, Math.round((Date.now() - _splashInicio) / 1000));
-      fill.style.width = Math.min(92, 12 + seg * 4) + "%";
-      txt.textContent = "Preparando… " + seg + "s — aguarde nesta tela 💛";
+      fill.style.width = "15%";
+      txt.innerHTML = "Preparando… " + seg + "s — aguarde nesta tela 💛" +
+        (seg >= 45 ? '<br><button type="button" onclick="window.__mkGaleriaAtualizar&&window.__mkGaleriaAtualizar()" style="margin-top:12px;background:#f5d76e;color:#111;border:0;font-weight:800;font-size:16px;padding:12px 20px;border-radius:99px;cursor:pointer">🔄 Tentar de novo agora</button>' : "");
     }
   }
   pintar();
@@ -435,7 +442,8 @@ function atualizarSplashMK(){
 function buscarPrincipal(){
   /* 30/12: galeria espelha o Servidor MK principal; apoio so se der errado.
      Principal respondeu (mesmo vazio = limpo), ele manda. */
-  var casa = String(params.get("casa") || "https://casa.mkaudiovisualoficial.com.br").replace(/\/+$/, "");
+  var casa = String(params.get("casa") || "https://servidor.mkaudiovisualoficial.com.br").replace(/\/+$/, "");
+  if(/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(casa)) casa = "https://servidor.mkaudiovisualoficial.com.br"; /* v167: endereco fixo, nunca o morto */
   if(!/^https:\/\//i.test(casa) || !evento) return Promise.reject(new Error("sem principal"));
   var ctl = ("AbortController" in window) ? new AbortController() : null;
   var timer = ctl ? setTimeout(function(){ ctl.abort(); }, 4000) : null;
@@ -608,7 +616,9 @@ window.__mkGaleriaAtualizar = function(){ atualizarGaleria(); }; /* v161: gate d
 function atualizarGaleria(){
   if(atualizando) return;
   atualizando = true;
-  buscarDados().then(function(res){
+  /* v167: watchdog — busca pendurada nao trava o polling pra sempre */
+  var _busca167 = Promise.race([buscarDados(), new Promise(function(_, rej){ setTimeout(function(){ rej(new Error("tempo")); }, 12000); })]);
+  _busca167.then(function(res){
     var mudou = aplicarResultado(res);
     if(mudou && !algumVideoTocando() && !$("viewer").classList.contains("open") && !slideshowOn){
       render($("search").value);
@@ -623,7 +633,10 @@ function atualizarGaleria(){
     var ln = $("liveNote");
     if(ln){ ln.style.display = ""; ln.textContent = "🔄 Ao vivo — atualiza sozinha a cada 3 segundos • última atualização " + new Date().toLocaleTimeString("pt-BR") + (_fonteGaleria === "principal" ? " • Servidor MK" : _fonteGaleria === "apoio" ? " • servidor reserva" : ""); }
   }).catch(function(){ /* sem internet nesta volta: tenta de novo em 3 s */ })
-  .then(function(){ atualizando = false; });
+  .then(function(){ atualizando = false;
+    /* v167: subindo na reta final confere de novo rapidinho */
+    if(subindo.some(function(sv){ return sv.pct >= 99; })) setTimeout(atualizarGaleria, 800);
+  });
 }
 /* ============ VISUALIZADOR EM TELA CHEIA + APRESENTAÇÃO ============
    Clicar num vídeo/foto abre ele em tela cheia (neste mesmo aparelho,
@@ -771,17 +784,21 @@ function main(){
     erro("Link inválido — faltou o código do evento.");
     return;
   }
+  /* v167: polling comeca JA — se a primeira busca demorar ou falhar,
+     a galeria continua tentando sozinha, sem recarregar a pagina */
+  setInterval(atualizarGaleria, 3000);
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) atualizarGaleria(); });
+  window.addEventListener("online", function(){ atualizarGaleria(); });
   buscarDados().then(function(res){
     aplicarResultado(res);
     $("search").style.display = "";
     $("liveNote").style.display = "";
     render("");
     listaChave = chaveLista(todos) + "|sub:" + subindo.map(function(sv){ return sv.nome; }).join(",");
-    /* Atualização automática a cada 3 segundos + ao voltar para a aba. */
-    setInterval(atualizarGaleria, 3000);
-    document.addEventListener("visibilitychange", function(){ if(!document.hidden) atualizarGaleria(); });
   }).catch(function(){
-    erro("Sem internet ou erro ao buscar os vídeos. Verifique a internet e atualize a página.");
+    $("search").style.display = "";
+    render("");
+    atualizarGaleria(); /* tenta de novo sozinha, sem tela de erro presa */
   });
 }
 $("search").addEventListener("input", function(){ render(this.value); });
