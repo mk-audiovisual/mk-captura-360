@@ -45,7 +45,7 @@ main{max-width:720px;margin:0 auto;padding:10px 14px 40px}
 .spin{width:34px;height:34px;border:3px solid #333;border-top-color:var(--gold);border-radius:50%;margin:14px auto;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
-/* v183: voltar pro projeto (so operador) — fixo no topo, bem visivel */
+/* v184: voltar pro projeto (so operador) — fixo no topo, bem visivel */
 #btnVoltar183{position:sticky;top:calc(8px + env(safe-area-inset-top));z-index:40;display:none;width:calc(100% - 24px);max-width:696px;margin:10px auto 0;padding:16px 12px;border:0;border-radius:14px;background:linear-gradient(135deg,#ffe9a8,var(--gold2) 55%,#b97e06);color:#171200;font:inherit;font-size:18px;font-weight:900;cursor:pointer;box-shadow:0 8px 28px rgba(240,180,41,.4)}
 #btnVoltar183.on{display:block}
 /* v130: chegada bonita MK — logo, mensagem e contagem do carregamento */
@@ -176,7 +176,7 @@ document.getElementById("mkSemInstaBtn").addEventListener("click",function(){
   <div class="mkpct" id="mkSplashPct">Preparando…</div>
 </div>
 <button id="btnVoltar183" type="button">⬅ Voltar — fazer outro vídeo</button>
-<script>/* v183: botao voltar so quando operador abriu (operador=1);
+<script>/* v184: botao voltar so quando operador abriu (operador=1);
    link do cliente nao mostra caminho pro aplicativo. */
 (function(){
 try{
