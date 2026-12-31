@@ -1756,5 +1756,37 @@ document.addEventListener("click", function(ev){
  });
 })();
 </script>
+<script>
+/* v198: codigo curto da TV (?tv=123456) -> projeto guardado no apoio */
+(function(){
+  try{
+    var q=new URLSearchParams(location.search),codigo=q.get("tv")||q.get("c")||"";
+    if(!/^\d{6}$/.test(codigo)||q.get("evento"))return;
+    var bases=["https://nghaaqjnaqtnullqrcxl.supabase.co","https://pxgseazqbdsiqinrosio.supabase.co"];
+    var tentativas=0;
+    document.addEventListener("DOMContentLoaded",function(){
+      var d=document.createElement("div");d.id="mk198TV";
+      d.style.cssText="position:fixed;inset:0;z-index:999;background:#000;color:#f0b429;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:system-ui,sans-serif";
+      d.innerHTML="<div style='font-size:64px'>📺</div><h2 style='margin:12px 0 6px'>Abrindo a TV do evento…</h2><p style='color:#bbb;margin:0'>Código "+codigo+" — buscando o projeto.</p>";
+      document.body.appendChild(d);
+    });
+    function buscar(){
+      tentativas++;
+      var url=bases[(tentativas-1)%bases.length]+"/storage/v1/object/public/videos-360/_compartilhado/tv/"+codigo+".json?t="+Date.now();
+      fetch(url,{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+        if(j&&j.evento){
+          var p=new URLSearchParams();p.set("evento",j.evento);p.set("tv","1");
+          if(j.area)p.set("area",j.area);if(j.fonte)p.set("fonte",j.fonte);
+          if(j.festa)p.set("festa",j.festa);if(j.cor)p.set("cor",j.cor);
+          if(j.modelo)p.set("modelo",j.modelo);if(j.rot)p.set("rot",j.rot);
+          location.replace(location.pathname+"?"+p.toString());
+        }else if(tentativas<24){setTimeout(buscar,1500);}
+        else{var d=document.getElementById("mk198TV");if(d)d.innerHTML="<div style='font-size:64px'>📺</div><h2>Código não encontrado</h2><p style='color:#bbb'>Confira os 6 números no celular, em Link da TV, e digite de novo.</p>";}
+      }).catch(function(){if(tentativas<24)setTimeout(buscar,1500);});
+    }
+    buscar();
+  }catch(e){}
+})();
+</script>
 </body>
 </html>

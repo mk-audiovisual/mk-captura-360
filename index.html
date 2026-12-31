@@ -20,7 +20,9 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v197";
+var VERSAO="mk-captura-360-v198";
+/* v198: link curto da TV: 360.../#123456 */
+try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -595,7 +597,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v197";
+window.MK360_VERSION = "v198";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -13101,7 +13103,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 #v95Share .box{background:#141414;border:1px solid #f0b429;border-radius:16px;max-width:520px;width:100%;max-height:92dvh;overflow:auto;padding:18px;color:#eee}
 #v95Share h3{margin:0 0 8px;color:#f0b429}
 #v95Share .qr{background:#fff;padding:10px;border-radius:12px;width:fit-content;margin:10px auto}
-#v95Share .link{word-break:break-all;background:#000;border:1px solid #444;border-radius:10px;padding:10px;font-size:13px}
+#v95Share .link{word-break:break-all;background:#000;border:1px solid #d4af37;border-radius:10px;padding:14px;font-size:24px;font-weight:900;text-align:center;color:#f0b429}
 #v95Share .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 #v95Share .row .btn{flex:1}
 #v95Share p{line-height:1.45}
@@ -13154,6 +13156,24 @@ function telaCheia(){
     }else alert("Este navegador não tem tela cheia. Na TV, use o zoom/tela cheia do controle.");
   }catch(e){}
 }
+/* v198: codigo curto da TV (6 numeros) — projeto guardado no apoio */
+function mk198Codigo(id,salt){var h=2166136261,str=id+"|"+(salt||0);for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return String(Math.abs(h)%1000000).padStart(6,"0");}
+function mk198Registrar(id,urlLonga){
+  try{
+    var q=new URL(urlLonga).searchParams;
+    var dados={evento:id,area:q.get("area")||"360",fonte:q.get("fonte")||"",festa:q.get("festa")||"",cor:q.get("cor")||"",modelo:q.get("modelo")||"",rot:q.get("rot")||"0",atualizadoEm:Date.now()};
+    var tentar=function(salt){
+      var codigo=mk198Codigo(id,salt),path="_compartilhado/tv/"+codigo+".json";
+      var subir=function(){try{localStorage.setItem("mk198tv_"+id,codigo);}catch(e){}
+        if(typeof sbUploadArquivo==="function")sbUploadArquivo(path,new Blob([JSON.stringify(dados)],{type:"application/json"}),null,"csmm").catch(function(){});};
+      if(typeof sbPublicUrl!=="function"){subir();return;}
+      fetch(sbPublicUrl(path,"csmm")+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+        if(j&&j.evento&&j.evento!==id&&salt<20)tentar(salt+1);else subir();
+      }).catch(subir);
+    };
+    tentar(0);
+  }catch(e){}
+}
 function linkTV(){
   var id=evId(); if(!id)return "";
   var base=location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"");
@@ -13171,7 +13191,12 @@ function linkTV(){
   }catch(e){}
   var sel=$("v90TVSel"); if(sel&&sel.value)url+="&modelo="+encodeURIComponent(sel.value);
   url+="&rot="+rotAtual();
-  return url;
+  /* v198: mostra o link curto de digitar na TV; o longo fica guardado */
+  window.__mk198TVLonga=url;
+  mk198Registrar(id,url);
+  var codigo="";try{codigo=localStorage.getItem("mk198tv_"+id)||"";}catch(e){}
+  if(!/^\d{6}$/.test(codigo))codigo=mk198Codigo(id,0);
+  return base+"#"+codigo;
 }
 function abrirCompartilhar(){
   if(!evId()){alert("Abra um evento primeiro — o link da TV é do evento aberto.");return;}
@@ -13214,7 +13239,7 @@ function build(){
   sh.innerHTML='<div class="box">'+
   '<h3>📺 Link da TV (segunda tela)</h3>'+
   '<p><b>A TV vira a segunda tela, em segundo plano.</b> Você continua usando o celular só pra rodar o evento, e os vídeos 360 que vão sendo feitos vão rodando na TV sozinhos, conforme sobem — sem travar o celular e sem precisar recarregar nada na TV.</p>'+
-  '<p><b>Link da TV:</b> abra este link no navegador da smart TV (ou em outro aparelho ligado nela), ou aponte a câmera pro QR Code. Na TV, toque em “▶ Ligar Modo TV”. Vídeo novo entra no loop sozinho.</p>'+
+  '<p><b>Link curto da TV:</b> digite este endereço no navegador da smart TV — é só o site e os 6 números depois da cerquinha. Ou aponte a câmera pro QR Code. Na TV, toque em “▶ Ligar Modo TV”. Vídeo novo entra no loop sozinho, no mesmo projeto.</p>'+
   '<div class="qr" id="v95ShareQR"></div>'+
   '<div class="link" id="v95ShareLink"></div>'+
   '<div class="row"><button class="btn sec" id="v95Copy">🔗 Copiar link da TV</button>'+
