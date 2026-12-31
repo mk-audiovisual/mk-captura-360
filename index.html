@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v159";
+var VERSAO="mk-captura-360-v160";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v159";
+window.MK360_VERSION = "v160";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -879,7 +879,7 @@ window.MK360_VERSION = "v159";
 <p class="mut">Arte pronta, sem criar no aplicativo: <b>360 = PNG transparente 720×1280</b> • <b>Totem foto normal = PNG transparente 1080×1920</b> • <b>Totem tira = PNG transparente 720×2160</b>. Centro transparente, encaixe completo no quadro.</p>
 <button class="btn sec" id="btnEvCustomFrame">🖼 Adicionar arte / moldura PNG</button>
 <input id="evCustomFrameFile" type="file" accept="image/png,image/*" style="display:none">
-<img id="evCustomFramePreview" alt="Prévia da moldura PNG" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px">
+<img id="evCustomFramePreview" alt="Prévia da moldura PNG" style="display:none;width:min(280px,82vw);height:auto;border-radius:12px;border:2px solid #d4af37;margin-top:10px;background:repeating-conic-gradient(#cfcfcf 0% 25%,#ffffff 0% 50%) 0 0/22px 22px">
 <p class="mut" id="evCustomFrameInfo">Moldura: nenhuma adicionada. Adicione o PNG — ela fica no servidor e aparece em todos os aparelhos.</p>
 <button class="btn ghost" id="btnEvRemoveCustomFrame" style="display:none">✕ Remover moldura PNG</button>
 </div>
@@ -1012,7 +1012,7 @@ window.MK360_VERSION = "v159";
 <p class="mut"><b>Adicionar arte/moldura pronta</b> (não cria arte aqui): 360 <b>720×1280</b>, Totem foto normal <b>1080×1920</b>, Totem tira <b>720×2160</b> — PNG com centro transparente, encaixe completo.</p>
 <button class="btn sec" id="btnCustomFrame">🖼 Adicionar arte / moldura PNG</button>
 <input id="customFrameFile" type="file" accept="image/png,image/*" style="display:none">
-<img id="customFramePreview" alt="Prévia da moldura PNG" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px">
+<img id="customFramePreview" alt="Prévia da moldura PNG" style="display:none;width:min(280px,82vw);height:auto;border-radius:12px;border:2px solid #d4af37;margin-top:10px;background:repeating-conic-gradient(#cfcfcf 0% 25%,#ffffff 0% 50%) 0 0/22px 22px">
 <p class="mut" id="customFrameInfo">Moldura: nenhuma adicionada. Adicione o PNG — ela fica no servidor e aparece em todos os aparelhos.</p>
 <button class="btn ghost" id="btnRemoveCustomFrame" style="display:none">✕ Remover moldura PNG</button>
 
@@ -1043,7 +1043,7 @@ window.MK360_VERSION = "v159";
 <p class="mut">Esta moldura é <b>só do Totem</b> — separada da moldura da Plataforma 360. No modo Totem ela é a usada; a do 360 não entra aqui.</p>
 <button class="btn sec" id="btnTotemFrame">🖼 Adicionar moldura do Totem PNG</button>
 <input id="totemFrameFile" type="file" accept="image/png,image/*" style="display:none">
-<img id="totemFramePreview" alt="Prévia da moldura do Totem" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px;background:#fff">
+<img id="totemFramePreview" alt="Prévia da moldura do Totem" style="display:none;width:min(280px,82vw);height:auto;border-radius:12px;border:2px solid #d4af37;margin-top:10px;background:repeating-conic-gradient(#cfcfcf 0% 25%,#ffffff 0% 50%) 0 0/22px 22px">
 <p class="mut" id="totemFrameInfo">Moldura do Totem: nenhuma adicionada. Adicione o PNG — ela fica no servidor e aparece em todos os aparelhos.</p>
 <button class="btn ghost" id="btnRemoveTotemFrame" style="display:none">✕ Remover moldura do Totem</button>
 <h4>Quantas fotos na arte</h4>
@@ -1392,7 +1392,7 @@ window.MK360_VERSION = "v159";
 <label>Adicionar arte / moldura PNG pronta (360: 720×1280 • Totem normal: 1080×1920 • Totem tira: 720×2160)</label>
 <button class="btn sec" id="btnCustomFrameSet">🖼 Adicionar arte / moldura PNG</button>
 <input id="customFrameFileSet" type="file" accept="image/png,image/*" style="display:none">
-<img id="customFramePreviewSet" alt="Prévia da moldura PNG" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px">
+<img id="customFramePreviewSet" alt="Prévia da moldura PNG" style="display:none;width:min(280px,82vw);height:auto;border-radius:12px;border:2px solid #d4af37;margin-top:10px;background:repeating-conic-gradient(#cfcfcf 0% 25%,#ffffff 0% 50%) 0 0/22px 22px">
 <p class="mut" id="customFrameInfoSet">Moldura: nenhuma adicionada. Adicione o PNG — ela fica no servidor e aparece em todos os aparelhos.</p>
 <button class="btn ghost" id="btnRemoveCustomFrameSet" style="display:none">✕ Remover moldura PNG</button>
 <label for="filterSel">Filtro do vídeo final</label>
@@ -1889,11 +1889,18 @@ function molduraComCentroTransparente(img){
     if(d[ci+3] > 20){ /* centro opaco: abre o espaço vazio */
       var cr = d[ci], cg = d[ci+1], cb = d[ci+2];
       var visto = new Uint8Array(W*H), pilha = [cy*W+cx]; visto[cy*W+cx] = 1;
+      /* v160: so a cor do centro (sem atalho "pixel escuro = fundo":
+         ele apagava a arte preta/dourada inteira e a imagem sumia da
+         tela) e so dentro da janela central — faixas de cima/baixo e
+         laterais da arte nunca sao apagadas. */
+      var _bx0=Math.floor(W*0.05), _bx1=Math.ceil(W*0.95), _by0=Math.floor(H*0.12), _by1=Math.ceil(H*0.88);
       function ehFundo(p){
         var i = p*4;
         if(d[i+3] < 20) return true;
+        var px = p % W, py = (p/W)|0;
+        if(px < _bx0 || px > _bx1 || py < _by0 || py > _by1) return false;
         var dr = d[i]-cr, dg = d[i+1]-cg, db = d[i+2]-cb;
-        return (dr*dr+dg*dg+db*db) < 3600 || (d[i] < 55 && d[i+1] < 55 && d[i+2] < 80);
+        return (dr*dr+dg*dg+db*db) < 3600;
       }
       while(pilha.length){
         var p = pilha.pop();
@@ -3598,6 +3605,7 @@ function switchMusicTab(which){
 
 /* ============ Moldura PNG da Mayara + efeito por trecho + duração ============ */
 function updateCustomFrameUI(){
+  try{ window._ovKey=""; if(typeof _frameStaticCache!=="undefined") _frameStaticCache.key=""; if(typeof _frameProcCache!=="undefined") _frameProcCache={src:null,canvas:null}; if(typeof startFrameOverlay==="function") startFrameOverlay(); }catch(e){} /* v160: arte nova aparece na tela na hora, sem cache da antiga */
   var has = !!customFrameImg;
   var label = has ? ("Moldura atual: imagem aplicada (" + customFrameName + ").") : "Moldura: nenhuma adicionada. Adicione o PNG — ela fica no servidor e aparece em todos os aparelhos."; /* v94: pode ser PNG da Mayara, arte criada ou das varias molduras */
   ["customFrameInfo","customFrameInfoSet","evCustomFrameInfo"].forEach(function(id){ var el = $(id); if(el) el.textContent = label; });
@@ -3662,6 +3670,7 @@ function restoreCustomFrame(){
 }
 /* v115: moldura individual do Totem (separada da 360), salva neste aparelho */
 function updateTotemFrameUI(){
+  try{ window._ovKey=""; if(typeof _frameStaticCache!=="undefined") _frameStaticCache.key=""; if(typeof _frameProcCache!=="undefined") _frameProcCache={src:null,canvas:null}; }catch(e){} /* v160 */
   var has = !!totemFrameImg, el;
   el = $("totemFrameInfo"); if(el) el.textContent = has ? ("Moldura do Totem: " + totemFrameName + " (só do Totem).") : "Moldura do Totem: nenhuma adicionada. Adicione o PNG — ela fica no servidor e aparece em todos os aparelhos.";
   el = $("totemFramePreview"); if(el){ if(has){ el.src = totemFrameImg.src; el.style.display = "block"; } else el.style.display = "none"; }
@@ -14320,7 +14329,7 @@ function _v118InjetarUI(){
         '<h4>🖼 Moldura individual deste projeto Totem</h4>' +
         '<p class="mut">Suba o PNG transparente da moldura do cliente, na medida que ela já tem. <b>O sistema detecta sozinho</b> a medida e os quadros transparentes onde as fotos encaixam — não precisa escolher medida, quantidade nem modelo. Esta moldura vale só neste projeto Totem.</p>' +
         '<button type="button" class="btn sec" id="btnV118TotemFrame">🖼 Adicionar moldura do Totem PNG</button>' +
-        '<img id="v118TotemFramePreview" alt="Prévia da moldura do Totem" style="display:none;width:120px;border-radius:10px;border:1px solid #d4af37;margin-top:8px;background:#fff">' +
+        '<img id="v118TotemFramePreview" alt="Prévia da moldura do Totem" style="display:none;width:min(280px,82vw);height:auto;border-radius:12px;border:2px solid #d4af37;margin-top:10px;background:repeating-conic-gradient(#cfcfcf 0% 25%,#ffffff 0% 50%) 0 0/22px 22px">' +
         '<p class="mut" id="v118TotemFrameInfo">Moldura do Totem: nenhuma adicionada. Adicione o PNG — ela fica no servidor e aparece em todos os aparelhos.</p>' +
         '<button type="button" class="btn ghost" id="btnV118RemoveTotemFrame" style="display:none">✕ Remover moldura do Totem</button>' +
         '<div id="v118QuadrosAutoInfo" style="border:2px solid #d4af37;border-radius:14px;padding:12px 14px;margin:10px 0;background:rgba(212,175,55,.10);font-weight:800;color:#ffe9a8">🖼 Quadros automáticos: 1 quadro = 1 foto. Suba a moldura e os quadros dela entram sozinhos.</div>' +
@@ -14384,7 +14393,7 @@ function v118SyncCreateUI(ev){
     if(cards[3]) cards[3].style.display = t === "totem" ? "none" : "";
   }
   ["btnEvCustomFrame","evCustomFramePreview","evCustomFrameInfo","btnEvRemoveCustomFrame"].forEach(function(id){
-    var el = $(id); if(el) el.style.display = t === "totem" ? "none" : (id === "btnEvRemoveCustomFrame" && !(typeof customFrameImg !== "undefined" && customFrameImg) ? "none" : "");
+    var el = $(id); if(el) el.style.display = t === "totem" ? "none" : ((id === "btnEvRemoveCustomFrame" || id === "evCustomFramePreview") && !(typeof customFrameImg !== "undefined" && customFrameImg) ? "none" : (id === "evCustomFramePreview" ? "block" : "")); /* v160: previa da arte adicionada fica VISIVEL na tela */
     var lab = document.querySelector('label[for="' + id + '"]'); if(lab) lab.style.display = t === "totem" ? "none" : "";
   });
   var box = $("v118TotemCreateBox"); if(box) box.style.display = t === "totem" ? "block" : "none";
@@ -17125,8 +17134,8 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v159';document.body.appendChild(selo);
-  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v159')av.textContent='v159';}seloVersao();setInterval(seloVersao,1500);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v160';document.body.appendChild(selo);
+  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v160')av.textContent='v160';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
@@ -17197,7 +17206,7 @@ body{background:#0a0a0c!important}
     if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
-  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v159')<0)f.textContent='v159';}
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v160')<0)f.textContent='v160';}
   rodapeTeste();setInterval(rodapeTeste,1500);
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
@@ -20228,7 +20237,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v159";
+var VERSAO_PAGINA="mk-captura-360-v160";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
