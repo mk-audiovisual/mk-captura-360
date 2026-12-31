@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v167";
+var VERSAO="mk-captura-360-v168";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v167";
+window.MK360_VERSION = "v168";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -17503,7 +17503,7 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v167';document.body.appendChild(selo);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v168';document.body.appendChild(selo);
   function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v166')av.textContent='v166';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
@@ -18540,9 +18540,9 @@ function salvarCfg(c){try{localStorage.setItem("mk-casa-cfg-v1",JSON.stringify(c
    velho (trycloudflare morto) dava "Failed to fetch" e o projeto
    nunca chegava. Migra sozinho pro fixo, chave guardada continua. */
 var BASE_FIXA="https://servidor.mkaudiovisualoficial.com.br";
-function enderecoVelho(u){return !u||/trycloudflare\.com/i.test(String(u));}
-(function migrarEndereco(){try{var c=cfg();if(c.chave&&enderecoVelho(c.url)){c.url=BASE_FIXA;salvarCfg(c);}}catch(e){}})();
-function base(){var u=String(cfg().url||"").trim().replace(/\/+$/,"");if(cfg().chave&&enderecoVelho(u))return BASE_FIXA;return u;}
+function enderecoVelho(u){return !u||/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(String(u));} /* v168: casa. morto tambem migra */
+(function migrarEndereco(){try{var c=cfg();if(enderecoVelho(c.url)){c.url=BASE_FIXA;salvarCfg(c);}}catch(e){}})(); /* v168: migra mesmo sem chave guardada, chave preservada */
+function base(){var u=String(cfg().url||"").trim().replace(/\/+$/,"");if(enderecoVelho(u))return BASE_FIXA;return u;} /* v168 */
 function cab(){return {"X-MK-Chave":String(cfg().chave||"")};}
 function misto(){var u=base();return location.protocol==="https:"&&/^http:\/\//i.test(u)&&!/^http:\/\/(localhost|127\.0\.0\.1)/i.test(u);}
 async function chamar(rota,op){
@@ -18618,7 +18618,8 @@ function publicarProgressoCasa(v,pct,estado){
   }catch(e){}
 }
 window.MKCasa={api:api,cfg:cfg,sistema:SISTEMA,
-  configurada:function(){var c=cfg();return !!(c.url&&c.chave&&!misto());},
+  configurada:function(){var c=cfg();return !!(c.chave&&base()&&!misto());}, /* v168: url vazia/morta nao bloqueia, base e o fixo */
+  temChave:function(){return !!cfg().chave;}, baseFixa:function(){return BASE_FIXA;}, baseAtual:base,
   /* casa 30/12: video/foto do cliente sobe pra casa com nome deterministico
      Projeto__id_nome (gerenciador agrupa por projeto) e progresso publico
      pra pagina do cliente acompanhar e liberar sozinha. */
@@ -18680,7 +18681,7 @@ caixa.innerHTML="<h2 style='margin:0 0 4px;color:#f5c542;font-size:20px'>🖥 Se
 painel.appendChild(caixa);
 function status(t){var s=caixa.querySelector("#mkCasaStatus");if(s)s.textContent=t;}
 function lerCampos(){var c={url:caixa.querySelector("#mkCasaUrl").value.trim(),chave:caixa.querySelector("#mkCasaChave").value.trim(),auto:caixa.querySelector("#mkCasaAuto").checked};salvarCfg(c);return c;}
-btn.onclick=function(){var c=cfg();caixa.querySelector("#mkCasaUrl").value=c.url||"http://192.168.1.82:8787";caixa.querySelector("#mkCasaChave").value=c.chave||"";caixa.querySelector("#mkCasaAuto").checked=!!c.auto;painel.style.display="flex";status(misto()?"⚠️ Endereço http numa página https: o navegador bloqueia. Troque pelo endereço https do túnel quando ele existir.":"Preencha endereço e chave e toque em testar.");};
+btn.onclick=function(){var c=cfg();caixa.querySelector("#mkCasaUrl").value=(c.url&&!/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(c.url))?c.url:BASE_FIXA; /* v168 */caixa.querySelector("#mkCasaChave").value=c.chave||"";caixa.querySelector("#mkCasaAuto").checked=!!c.auto;painel.style.display="flex";status(misto()?"⚠️ Endereço http numa página https: o navegador bloqueia. Troque pelo endereço https do túnel quando ele existir.":"Preencha endereço e chave e toque em testar.");};
 caixa.querySelector("#mkCasaFechar").onclick=function(){painel.style.display="none";};
 painel.addEventListener("click",function(e){if(e.target===painel)painel.style.display="none";});
 caixa.querySelector("#mkCasaTestar").onclick=async function(){lerCampos();status("Testando…");try{var j=await api.ping();status("✅ Ligado no Servidor MK (versão "+j.versao+"). Endereço e chave guardados neste aparelho.");}catch(e){status("⚠️ "+e.message);}};
@@ -20606,7 +20607,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v167";
+var VERSAO_PAGINA="mk-captura-360-v168";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -21328,5 +21329,174 @@ function montar(){
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",montar);else montar();
 setTimeout(montar,600);
 })();</script>
+
+<script>
+/* ===== v168: outro telefone acha o Servidor MK e a arte NOVA (31/12 10:44) =====
+   Foto dele: outro telefone, Biblica 360+Totem, aviso vermelho "So no
+   apoio — ainda nao chegou no Servidor MK" e arte ANTIGA na tela.
+   Causas: (1) endereco morto casa./vazio so migrava pro fixo se ja
+   tivesse chave, e configurada() exigia url — sem url/chave neste
+   aparelho o espelho nem tentava e o retry repetia o mesmo "nao";
+   (2) garantirMolduraNaTela162: tendo QUALQUER arte guardada (a velha)
+   retornava na hora, nunca conferia hash novo no Servidor MK/apoio.
+   Correcao ao abrir (e ao voltar pra aba/internet, e a cada 60s):
+   migra pro fixo, confere /api/saude, sincroniza o grupo, confere a
+   arte pelo HASH no apoio e no arquivo publico do Servidor MK; achou
+   nova: baixa, substitui na tela/previa/camera e guarda offline.
+   Projeto so no apoio: espelha pro Servidor MK (com a chave guardada
+   neste aparelho) e o aviso vira ✅; ja estando no Servidor MK, o ✅
+   sai mesmo sem chave neste aparelho (leitura publica da moldura).
+   Sem chave e sem estar la: aviso em portugues com o proximo passo,
+   tentando de novo sozinho — nunca ingles, nunca "so no apoio" eterno
+   sem saida. Arte local nova ainda nao subida nunca volta pra velha. */
+(function(){
+"use strict";
+try{var _q=new URLSearchParams(location.search);if(_q.get("clienteVideo")||_q.get("clienteDrive")||_q.get("clienteDrivePasta"))return;}catch(e){}
+var FIXO="https://servidor.mkaudiovisualoficial.com.br";
+function cfg168(){try{return JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}");}catch(e){return{};}}
+function migrar168(){try{var c=cfg168();if(!c.url||/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(String(c.url))){c.url=FIXO;localStorage.setItem("mk-casa-cfg-v1",JSON.stringify(c));}}catch(e){}}
+function temChave168(){return !!(window.MKCasa&&window.MKCasa.temChave?window.MKCasa.temChave():cfg168().chave);}
+function casaOk168(){return !!(window.MKCasa&&window.MKCasa.configurada&&window.MKCasa.configurada());}
+function status168(txt,erro){try{if(typeof mkSubirStatus==="function")mkSubirStatus(txt,erro);}catch(e){}}
+function hash168(data){try{if(typeof mkHashArte==="function")return mkHashArte(data);}catch(e){}if(!data)return"";var h=5381,p=Math.max(1,Math.floor(data.length/4096));for(var i=0;i<data.length;i+=p)h=((h<<5)+h+data.charCodeAt(i))>>>0;return h.toString(36)+"-"+data.length;}
+async function fetch168(url,op,ms){op=op||{};op.cache="no-store";if(typeof fetchTimeout==="function")return fetchTimeout(url,op,ms||15000);return fetch(url,op);}
+async function saude168(){try{var r=await fetch168(FIXO+"/api/saude",{},8000);return !!(r&&r.ok);}catch(e){return false;}}
+function blobParaData168(blob){return new Promise(function(res){var rd=new FileReader();rd.onload=function(){res(rd.result);};rd.onerror=function(){res("");};rd.readAsDataURL(blob);});}
+async function baixarArte168(url){
+  try{var sep=url.indexOf("?")>=0?"&":"?";var r=await fetch168(url+sep+"t="+Date.now(),{},20000);
+    if(!r||!r.ok)return "";var blob=await r.blob();
+    if(!blob||!blob.size)return "";if(blob.type&&blob.type.indexOf("image/")!==0)return "";
+    var data=await blobParaData168(blob);
+    return (data&&String(data).indexOf("data:image")===0)?data:"";
+  }catch(e){return "";}
+}
+function urlMolduraMK168(ev){return FIXO+"/midia/mk360-teste/"+encodeURIComponent(String(ev.id)+"__moldura.png");}
+async function aplicarArteNova168(ev,data,origem){
+  ev.framePngData=data;
+  ev.framePngNome=(ev.framePng&&ev.framePng.nome)||ev.framePngNome||"moldura.png";
+  ev.framePngBaixadoEm=(ev.framePng&&ev.framePng.atualizadoEm)||Date.now();
+  if(ev.cfg&&ev.cfg.framePngRemovidoEm&&!ev.cfg.framePngRemovidoExplicito164)delete ev.cfg.framePngRemovidoEm;
+  try{if(typeof idbPut==="function")await idbPut("events",ev);}catch(e){}
+  try{localStorage.setItem("mk360FrameOffline:"+ev.id,data);localStorage.setItem("mk360FrameOfflineName:"+ev.id,ev.framePngNome);
+    var tipo="";try{tipo=(typeof mkTipoDe==="function")?mkTipoDe(ev):"";}catch(e2){}
+    if(tipo==="totem"){localStorage.setItem("mk360TotemFrame:"+ev.id,data);localStorage.setItem("mk360TotemFrameName:"+ev.id,ev.framePngNome);}
+  }catch(e){}
+  var naTela=false;
+  try{naTela=(typeof currentEventId!=="undefined"&&currentEventId===ev.id)||(typeof editingEventId!=="undefined"&&editingEventId===ev.id);}catch(e){}
+  if(naTela&&typeof molduraAplicar162==="function")molduraAplicar162(ev,data);
+  status168("✅ Arte nova do "+origem+" na tela — guardada pra usar offline.");
+  return true;
+}
+var _conferindo168={};
+async function conferirArte168(ev){
+  if(!ev||!ev.id)return false;
+  if(_conferindo168[ev.id])return _conferindo168[ev.id];
+  var p=(async function(){
+    try{
+      if(ev.cfg&&ev.cfg.framePngRemovidoExplicito164&&!ev.framePngData)return false;
+      var hashLocal=ev.framePngData?hash168(ev.framePngData):"";
+      var meta=ev.framePng||null;
+      /* arte local nova ainda nao subida: nao volta pra velha, espelha */
+      var localPendente=!!(ev.framePngData&&(!meta||(meta.hash&&hashLocal!==meta.hash&&(ev.framePngBaixadoEm||0)>=(meta.atualizadoEm||0))));
+      /* 1) apoio tem arte nova (hash do meta difere da guardada) */
+      if(meta&&meta.url&&meta.hash&&hashLocal!==meta.hash&&!localPendente){
+        var dataApoio=await baixarArte168(String(meta.url));
+        if(dataApoio&&hash168(dataApoio)!==hashLocal){
+          await aplicarArteNova168(ev,dataApoio,"apoio");
+          await espelhar168(ev); /* so apoio tinha: sobe pro MK */
+          return true;
+        }
+      }
+      /* 2) Servidor MK tem arte diferente da guardada (a nova) */
+      try{var _h=await fetch168(urlMolduraMK168(ev)+"?t="+Date.now(),{method:"HEAD"},10000);
+        if(_h&&_h.ok){var _len=parseInt(_h.headers.get("content-length")||"0",10);
+          if(_len&&ev.framePngTamanhoMK168===_len&&hashLocal){status168("✅ No Servidor MK");return true;}
+          if(_len)ev.framePngTamanhoMK168=_len;
+          var _lm=Date.parse(_h.headers.get("last-modified")||"");if(_lm)ev.framePngMKModificado168=_lm;}
+      }catch(e){}
+      var dataMK=await baixarArte168(urlMolduraMK168(ev));
+      if(dataMK){
+        var hashMK=hash168(dataMK);
+        var mkMaisNovo=!meta||(meta.hash&&hashLocal===meta.hash)||((ev.framePngMKModificado168||0)>(ev.atualizadoEm||0));
+        if(hashMK!==hashLocal&&mkMaisNovo&&!(localPendente&&meta)){
+          if(meta&&meta.hash&&hashMK!==meta.hash&&(meta.atualizadoEm||0)>(ev.framePngBaixadoEm||0)&&hashLocal===meta.hash){
+            /* meta do apoio e a verdade mais nova e ja esta na tela */
+          }else{
+            await aplicarArteNova168(ev,dataMK,"Servidor MK");
+            return true;
+          }
+        }
+        if(hashMK===hashLocal&&hashLocal)status168("✅ No Servidor MK");
+        return hashMK===hashLocal;
+      }
+      return false;
+    }catch(e){return false;}
+  })();
+  _conferindo168[ev.id]=p;
+  try{return await p;}finally{delete _conferindo168[ev.id];}
+}
+async function espelhar168(ev){
+  if(!ev||!ev.id)return false;
+  migrar168();
+  if(casaOk168()&&window.__mkEspelharProjetoCasa){
+    try{if(await window.__mkEspelharProjetoCasa(ev)){status168("✅ No Servidor MK");return true;}}catch(e){}
+  }
+  /* sem chave neste aparelho: se a moldura ja esta no Servidor MK
+     (subida pelo outro aparelho), e ✅ de verdade, nao "so no apoio" */
+  try{
+    var r=await fetch168(urlMolduraMK168(ev)+"?t="+Date.now(),{method:"HEAD"},10000);
+    if(r&&r.ok){status168("✅ No Servidor MK");return true;}
+  }catch(e){}
+  if(!temChave168()){
+    status168("⚠️ Este aparelho ainda não tem a chave do Servidor MK. Ela passa sozinha: abra a Central logada neste aparelho uma vez, ou abra o 360 no aparelho que já tem a chave. Tentando de novo sozinho…",true);
+  }else{
+    status168("⚠️ Projeto ainda não chegou no Servidor MK. Tentando de novo sozinho…",true);
+  }
+  agendar168(30000);
+  return false;
+}
+var _rodando168=false,_timer168=null,_espelhado168={};
+async function rodada168(){
+  if(_rodando168)return;_rodando168=true;
+  try{
+    migrar168();
+    var dePe=await saude168();
+    if(!dePe){status168("⚠️ Servidor MK não respondeu agora. Tentando de novo sozinho…",true);agendar168(30000);return;}
+    if(typeof sincronizarGaleriaCompartilhada==="function"){
+      try{await sincronizarGaleriaCompartilhada({tempoReal:true});}catch(e){}
+    }
+    if(typeof idbAll!=="function")return;
+    var evs=await idbAll("events");
+    for(var i=0;i<evs.length;i++){
+      var ev=evs[i];
+      try{
+        var tinhaArte=await conferirArte168(ev);
+        if(!tinhaArte)await espelhar168(ev);
+        else if(casaOk168()&&!_espelhado168[ev.id]){_espelhado168[ev.id]=1;await espelhar168(ev);}
+      }catch(e){}
+    }
+    try{if(typeof loadEvents==="function")await loadEvents();}catch(e){}
+  }catch(e){agendar168(30000);}
+  finally{_rodando168=false;}
+}
+function agendar168(ms){if(_timer168)clearTimeout(_timer168);_timer168=setTimeout(function(){rodada168().catch(function(){});},ms||1500);}
+window.__mkRodada168=rodada168;
+window.__mkConferirArte168=conferirArte168;
+/* abrir projeto/editar: confere arte nova na hora, sem arte velha */
+try{
+  if(typeof openEvent==="function"&&!window.__mkOpen168){
+    window.__mkOpen168=true;var _open168=openEvent;
+    openEvent=async function(id){var r=await _open168(id);
+      setTimeout(async function(){try{var ev=(typeof idbGet==="function")?await idbGet("events",id):null;if(ev){await conferirArte168(ev);await espelhar168(ev);}}catch(e){}},200);
+      return r;};
+  }
+}catch(e){}
+setTimeout(function(){rodada168().catch(function(){});},1500);
+setInterval(function(){rodada168().catch(function(){});},60000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)agendar168(800);});
+window.addEventListener("online",function(){agendar168(800);});
+window.addEventListener("focus",function(){agendar168(800);});
+})();
+</script>
 </body>
 </html>
