@@ -344,7 +344,7 @@ body.totem .only-totem{display:block}
 .music-cats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}
 .music-cat{padding:12px 8px;border-radius:12px;border:2px solid var(--gold);background:#111;color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 .music-cat.on{background:var(--gold);color:#000}
-/* v155: cards das musicas principais — capa grande, toque facil, escolhida clara */
+/* v156: cards das musicas principais — capa grande, toque facil, escolhida clara */
 #itResults,#spResults{margin-top:12px}
 .music-results-head{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;margin:4px 2px 10px;text-align:left}
 .music-results-head b{font-size:19px;color:#fff;line-height:1.15}
@@ -3096,7 +3096,7 @@ async function spSearch(){
   spRenderResults(tracks);
 }
 
-/* v155: um modelo só de card bonito/fácil para TikTok/iTunes e Spotify.
+/* v156: um modelo só de card bonito/fácil para TikTok/iTunes e Spotify.
    Capa grande, posição, nome legível e ação escrita; tocar escolhe e ouve. */
 function musicCoverGrande155(url){
   return String(url||"").replace(/100x100bb/g,"300x300bb").replace(/\/100x100\//g,"/300x300/");
@@ -6797,7 +6797,7 @@ async function galSubirMoldurasLocais(){
       var blob = await (await fetch(ev.framePngData)).blob();
       var path = galMolduraPath(ev.id,mkTipoDe(ev));
       await sbUploadArquivo(path, blob);
-      ev.framePng = {nome: ev.framePngNome || "moldura.png", path: path, url: sbPublicUrl(path), atualizadoEm: ev.atualizadoEm || Date.now()};
+      ev.framePng = {nome: ev.framePngNome || "moldura.png", path: path, url: sbPublicUrl(path) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size};
       await idbPut("events", ev);
       if(typeof v135SalvarProjetoServidor==="function"){ try{ await v135SalvarProjetoServidor(ev); }catch(e){} } /* v140: projeto.json ja nasce apontando pra moldura */
     }catch(e){}
@@ -6827,7 +6827,7 @@ async function galBaixarMolduras(idx){
     if(!local) continue;
     /* v32: baixa tambem quando a arte do outro aparelho e mais nova
        (antes: quem ja tinha qualquer imagem nunca recebia a nova). */
-    if(local.framePngData && (local.framePngBaixadoEm || 0) >= (m.framePng.atualizadoEm || 0)) continue;
+    if(local.framePngData && Math.max(local.framePngBaixadoEm || 0, local.atualizadoEm || 0) >= (m.framePng.atualizadoEm || 0)) continue; /* v156: arte local nova nao volta pra velha */
     try{
       var r = await fetchTimeout(m.framePng.url + "?t=" + Date.now(), {}, 20000);
       if(!r.ok) continue;
@@ -6943,7 +6943,7 @@ async function mkSubirImagemProjeto(ev, campoData, campoMeta, caminho, nomePadra
   var blob = await (await fetch(data)).blob();
   await sbUploadArquivo(caminho, blob, null, "csmm", {timeoutMs: 60000});
   ev[campoMeta] = {nome: ev[campoMeta === "framePng" ? "framePngNome" : "totemExtraName"] || nomePadrao,
-    path: caminho, url: sbPublicUrl(caminho), atualizadoEm: ev.atualizadoEm || Date.now()};
+    path: caminho, url: sbPublicUrl(caminho) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size};
   return true;
 }
 async function mkSubirIndiceProjeto(ev){
@@ -9684,6 +9684,7 @@ function salvarConfigProjeto(){
           var fd = localStorage.getItem("mk360CustomFrame") || "";
           if(typeof customFrameImg !== "undefined" && customFrameImg && fd){
             ev.framePngData = fd; ev.framePngNome = customFrameName || "moldura.png";
+            ev.framePng = null; /* v156: meta velha nao trava upload da arte nova */
             ev.framePngBaixadoEm = Date.now();
           } else if(!customFrameImg){ ev.framePngData = ""; ev.framePng = null; }
         }catch(e){}
@@ -9691,7 +9692,8 @@ function salvarConfigProjeto(){
       if(JSON.stringify(ev.cfg) === antes && !frameMexeu) return false;
       ev.atualizadoEm = Date.now(); ev.grupo = galGrupo();
       await idbPut("events", ev);
-      if(typeof v135SalvarProjetoServidor==="function") v135SalvarProjetoServidor(ev).catch(function(){}); /* v135 */
+      if(frameMexeu && typeof mkSubirProjetoAgora==="function") mkSubirProjetoAgora(ev,{}); /* v156: arte nova sobe DIRETO pro principal, sem esperar sync */
+      else if(typeof v135SalvarProjetoServidor==="function") v135SalvarProjetoServidor(ev).catch(function(){}); /* v135 */
       agendarSyncGaleria(); /* sobe pro indice: Mikael ve igual */
       return true;
     }catch(e){ return false; }
@@ -16253,7 +16255,7 @@ async function subirMoldura140(ev){
   var blob=await (await fetch(ev.framePngData)).blob();
   var path=caminhoMoldura(ev);
   await sbUploadArquivo(path,blob,null,"csmm");
-  ev.framePng={nome:ev.framePngNome||"moldura.png",path:path,url:sbPublicUrl(path),atualizadoEm:Date.now()};
+  ev.atualizadoEm=Math.max(Date.now(),(ev.atualizadoEm||0)+1); ev.framePng={nome:ev.framePngNome||"moldura.png",path:path,url:sbPublicUrl(path)+"?v="+ev.atualizadoEm,atualizadoEm:ev.atualizadoEm,tamanho:blob.size};
   if(ev.cfg&&ev.cfg.framePngRemovidoEm)delete ev.cfg.framePngRemovidoEm;
   await idbPut("events",ev);
   if(typeof v135SalvarProjetoServidor==="function")await v135SalvarProjetoServidor(ev);
@@ -16296,7 +16298,7 @@ async function garantirMoldura140(id){
     }
   }catch(e){}
   if(ev.framePngData){ /* tem local: garante subida pro servidor */
-    if(!ev.framePng||!ev.framePng.path){ try{await subirMoldura140(ev);}catch(e){} }
+    if(!ev.framePng||!ev.framePng.path||(ev.framePng.atualizadoEm||0)<(ev.atualizadoEm||0)){ try{await subirMoldura140(ev);}catch(e){ if(typeof mkSubirStatus==="function")mkSubirStatus("⚠️ Arte nova ainda não subiu pro Servidor MK ("+((e&&e.message)||e)+"). Tentando de novo sozinho…",true); } }
   }else if(!(ev.cfg&&ev.cfg.framePngRemovidoEm)){
     await baixarMoldura140(ev); /* outro aparelho adicionou: baixa aqui */
   }
@@ -17040,8 +17042,8 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v155';document.body.appendChild(selo);
-  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v155')av.textContent='v155';}seloVersao();setInterval(seloVersao,1500);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v156';document.body.appendChild(selo);
+  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v156')av.textContent='v156';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
@@ -17112,7 +17114,7 @@ body{background:#0a0a0c!important}
     if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
-  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v155')<0)f.textContent='v155';}
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v156')<0)f.textContent='v156';}
   rodapeTeste();setInterval(rodapeTeste,1500);
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
@@ -18092,7 +18094,7 @@ var api={
   kvLista:async function(sistema){return (await chamar("/api/documentos?sistema="+encodeURIComponent(sistema)+"&limite=200")).json();},
   midiaLista:async function(){return (await chamar("/api/midia/"+SISTEMA)).json();},
   midiaEnviar:async function(file,publico){
-    var r=await chamar("/api/midia/"+SISTEMA+"?nome="+encodeURIComponent(file.name||"arquivo.mp4")+"&publico="+(publico?"1":"0"),
+    var r=await chamar("/api/midia/"+SISTEMA+"?nome="+encodeURIComponent(file.name||"arquivo.mp4")+"&publico="+(publico?"1":"0")+"&sufixo=nao" /* v156: sobrescreve arte velha no mesmo nome */,
       {method:"POST",headers:{"Content-Type":file.type||"application/octet-stream"},body:file});
     var j=await r.json();j.urlCompleta=base()+j.url;return j;
   }
@@ -20116,7 +20118,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v155";
+var VERSAO_PAGINA="mk-captura-360-v156";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -20287,7 +20289,7 @@ async function espelharProjeto(ev){
   var dados=leve(ev); dados.projeto=ev.name||ev.id; dados.origem="teste-design";
   dados.espelhadoEm=new Date().toISOString();
   await window.MKCasa.api.kvPut("mk360-teste","projeto-"+ev.id,dados);
-  try{ await midiaCasa(ev.id+"__moldura.png",ev.framePngData); }catch(e){}
+  await midiaCasa(ev.id+"__moldura.png",ev.framePngData); /* v156: arte falhou = erro visivel, sem ✅ falso */
   try{ await midiaCasa(ev.id+"__foto-casal.jpg",ev.totemExtraImgData); }catch(e){}
   try{
     var cas=(ev.cfg&&ev.cfg.casamento)||null;
