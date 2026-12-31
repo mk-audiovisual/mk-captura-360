@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v181";
+var VERSAO="mk-captura-360-v182";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -595,7 +595,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v181";
+window.MK360_VERSION = "v182";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -5468,7 +5468,7 @@ async function loadEvents(){
       b.addEventListener("click", function(){ openCreateEvent(b.getAttribute("data-edit")); });
     });
     list.querySelectorAll("[data-gallery]").forEach(function(b){
-      b.addEventListener("click", async function(){ await openEvent(b.getAttribute("data-gallery")); showScreen("screen-gallery"); });
+      b.addEventListener("click", function(){ var _id=b.getAttribute("data-gallery"); var _u=galeriaUrl(_id); if(!window.open(_u,"_blank")) location.href=_u; }); /* v182 direto */
     });
     list.querySelectorAll("[data-separar]").forEach(function(b){
       b.addEventListener("click", function(){ if(typeof v118CriarProjetoSeparado==="function") v118CriarProjetoSeparado(b.getAttribute("data-separar")); });
@@ -9096,7 +9096,7 @@ $("btnBackEvents").addEventListener("click", function(){ showScreen("screen-welc
 $("btnSwitchMode").addEventListener("click", function(){ if((rec && rec.state === "recording") || window._contando || window._photoBusy || (typeof totemBusy !== "undefined" && totemBusy)){ $("camStatus").textContent = "Gravando… espere terminar."; return; } showScreen("screen-events"); }); /* v118: trocar de modo e trocar de projeto (360 e Totem separados) */
 $("btnMusicSheetEdit").addEventListener("click", function(){ if(!currentEventId){ alert("Abra um evento primeiro — a música é do evento aberto."); return; } openCreateEvent(currentEventId); }); /* v94 */
 document.querySelectorAll("#bottomNav [data-nav]").forEach(function(b){ b.addEventListener("click", function(){ showScreen(b.getAttribute("data-nav")); }); });
-$("btnOpenGallery").addEventListener("click", function(){ showScreen("screen-gallery"); });
+$("btnOpenGallery").addEventListener("click", function(){ if(currentEventId){ var _u=galeriaUrl(currentEventId); if(!window.open(_u,"_blank")) location.href=_u; } else showScreen("screen-events"); }); /* v182 direto videos/fotos */
 $("btnSettingsTop").addEventListener("click", function(){ showScreen("screen-settings"); });
 /* Painel de configuração da cabine: abre com a engrenagem da câmera e
    fecha com "Pronto" ou tocando fora dele. */
@@ -9104,7 +9104,7 @@ $("btnOpenConfig").addEventListener("click", function(){ $("configSheet").classL
 function closeConfigSheet(){ var sh = $("configSheet"); if(sh) sh.classList.remove("open"); var bd = $("sheetBackdrop"); if(bd) bd.classList.remove("open"); }
 $("btnCloseConfig").addEventListener("click", closeConfigSheet);
 $("sheetBackdrop").addEventListener("click", closeConfigSheet);
-$("btnOpenGalleryCam").addEventListener("click", function(){ closeConfigSheet(); showScreen("screen-gallery"); });
+$("btnOpenGalleryCam").addEventListener("click", function(){ closeConfigSheet(); if(currentEventId){ var _u=galeriaUrl(currentEventId); if(!window.open(_u,"_blank")) location.href=_u; } else showScreen("screen-events"); }); /* v182 direto */
 $("btnChangeEvent").addEventListener("click", function(){ showScreen("screen-events"); });
 $("btnGoPreview").addEventListener("click", function(){
   closeConfigSheet();
@@ -17314,13 +17314,15 @@ async function entrar146(ev,cabine,btn){
     aviso146("Não consegui abrir este projeto agora. Toque de novo no cartão.");
   }
 }
-async function abrirGaleria146(ev,btn){
-  if(btn)btn.disabled=true;
-  try{ await openEvent(ev.id); }catch(e){ try{ currentEventId=ev.id; }catch(e2){} }
+function abrirGaleria146(ev,btn){
+  /* v182: galeria da frente vai DIRETO aos videos (360) / fotos (Totem)
+     na galeria.html do projeto, sem tela de configuracao/link/editar.
+     Abre na hora do toque (sincrono) pra o iPhone nao bloquear. */
+  var url=(typeof galeriaUrl==="function")?galeriaUrl(ev.id,tipo146(ev)):("galeria.html?evento="+encodeURIComponent(ev.id)+"&area="+tipo146(ev)+"&seguir=0");
+  var jan=window.open(url,"_blank");
+  if(!jan) location.href=url;
   try{ window.v118TipoAberto=tipo146(ev); }catch(e){}
-  showScreen("screen-gallery");
-  try{ if(typeof sincronizarGaleriaCompartilhada==="function") sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){}); }catch(e){}
-  if(btn)btn.disabled=false;
+  try{ openEvent(ev.id).then(function(){ if(typeof sincronizarGaleriaCompartilhada==="function") sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){}); }).catch(function(){}); }catch(e){}
 }
 function criar146(tipo){
   window.v118TipoCriacao=tipo;
@@ -17657,8 +17659,8 @@ body{background:#0a0a0c!important}
       await openEvent(id);
       if(tipo)window.v118TipoAberto=tipo;
       if(destino==='galeria'){
-        if(typeof renderVideos==='function')await renderVideos();
-        showScreen('screen-gallery');
+        var _ug=(typeof galeriaUrl==='function')?galeriaUrl(id,tipo):('galeria.html?evento='+encodeURIComponent(id)+'&seguir=0');
+        if(!window.open(_ug,'_blank'))location.href=_ug; /* v182 direto, sem configuracao */
       }else{
         if(tipo&&typeof setCaptureMode==='function')setCaptureMode(tipo);
         showScreen('screen-capture');
@@ -20752,7 +20754,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v181";
+var VERSAO_PAGINA="mk-captura-360-v182";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -20820,7 +20822,7 @@ async function conferir(){
     if(r&&r.ok){
       var txt=await r.text();
       var m=txt.match(/var CACHE\s*=\s*"([^"]+)"/);
-      if(m&&m[1]&&m[1]!==VERSAO_PAGINA&&(parseInt((m[1].match(/v(\d+)$/)||[])[1]||"0",10)>181)){ versaoNova=m[1]; mostrar(); } /* v181 so maior */
+      if(m&&m[1]&&m[1]!==VERSAO_PAGINA&&(parseInt((m[1].match(/v(\d+)$/)||[])[1]||"0",10)>182)){ versaoNova=m[1]; mostrar(); } /* v182 so maior */
       else window.__mkAvisoAtualizacao={mostrando:false,versaoPagina:VERSAO_PAGINA,em:Date.now()};
     }
   }catch(e){ /* sem internet: tenta na proxima rodada */ }
