@@ -1285,6 +1285,16 @@ window.MK360_VERSION = "v152";
 <h3>Adicionar arte / moldura — 360: 720×1280 • Totem: 1080×1920 ou tira 720×2160</h3>
 <label><input type="checkbox" id="chkFrame" checked style="width:auto"> Aplicar a moldura no vídeo final</label>
 <label><input type="checkbox" id="chkSparkles" style="width:auto"> Brilhos animados na moldura</label>
+<div id="marcaAguaCfg" style="border:1px solid #d4af37;border-radius:12px;padding:10px;margin:10px 0">
+<label><input type="checkbox" id="chkMarcaAgua" checked style="width:auto"> 💧 Marca d'água pequena "MK Audiovisual" em todos os vídeos e fotos</label>
+<label for="marcaAguaPos">Posição da marca d'água</label>
+<select id="marcaAguaPos"><option value="embaixo">Embaixo — canto inferior direito</option><option value="lateral">Lateral — lado direito, na vertical</option></select>
+<label for="marcaAguaTam">Tamanho da marca d'água</label>
+<input type="range" id="marcaAguaTam" min="60" max="160" step="5" value="100">
+<label for="marcaAguaOp">Transparência da marca d'água</label>
+<input type="range" id="marcaAguaOp" min="25" max="100" step="5" value="80">
+<p class="mut">A marca sai gravada no arquivo do vídeo/foto, pequenininha e discreta. Dentro do arquivo postado ela não vira link clicável — vídeo e foto não têm clique. Na página do QR/galeria, a marca é clicável e abre o Instagram @mk_audiovisual01.</p>
+</div>
 <label>Adicionar arte / moldura PNG pronta (360: 720×1280 • Totem normal: 1080×1920 • Totem tira: 720×2160)</label>
 <button class="btn sec" id="btnCustomFrameSet">🖼 Adicionar arte / moldura PNG</button>
 <input id="customFrameFileSet" type="file" accept="image/png,image/*" style="display:none">
@@ -1832,6 +1842,52 @@ function arteAjusteChave(){
   var a = arteAjusteNormalizar(arteAjuste);
   return a.escala.toFixed(3) + "," + a.x.toFixed(3) + "," + a.y.toFixed(3);
 }
+
+/* marca-agua1: marca pequena MK Audiovisual gravada em todo video/foto final.
+   Posicao configuravel pelo operador: embaixo (canto inferior direito) ou
+   lateral (lado direito, texto na vertical). Tamanho e opacidade ajustaveis.
+   Dentro do arquivo ela e desenho, nao link; clicavel so na pagina QR/galeria. */
+var MARCA_AGUA_PADRAO={on:true,pos:"embaixo",tam:100,op:80};
+function marcaAguaCfg(){
+  var c=null; try{ c=JSON.parse(localStorage.getItem("mk360MarcaAgua")||"null"); }catch(e){}
+  c=c||{}; var d=MARCA_AGUA_PADRAO;
+  return {on:(typeof c.on==="boolean"?c.on:d.on),
+    pos:(c.pos==="lateral"?"lateral":"embaixo"),
+    tam:Math.min(160,Math.max(60,parseInt(c.tam,10)||d.tam)),
+    op:Math.min(100,Math.max(25,parseInt(c.op,10)||d.op))};
+}
+function marcaAguaSalvar(c){ try{ localStorage.setItem("mk360MarcaAgua",JSON.stringify(c)); }catch(e){} }
+function drawMarcaAgua(ctx,W,H){
+  var c=marcaAguaCfg(); if(!c.on||!ctx||!W||!H) return;
+  var fs=Math.max(11,Math.round(W*0.028*(c.tam/100))); /* ~20px em 720 de largura */
+  var txt="MK Audiovisual";
+  ctx.save();
+  ctx.globalAlpha=c.op/100;
+  ctx.font="700 "+fs+"px sans-serif";
+  var tw=ctx.measureText(txt).width, pad=Math.round(fs*0.55), margem=Math.round(W*0.022);
+  var bw=tw+pad*2, bh=fs+pad*1.1;
+  ctx.translate(c.pos==="lateral"?(W-margem-bh/2):(W-margem-bw/2),
+                c.pos==="lateral"?(H/2):(H-margem-bh/2));
+  if(c.pos==="lateral") ctx.rotate(-Math.PI/2);
+  ctx.fillStyle="rgba(0,0,0,0.45)";
+  var r=bh/2,x=-bw/2,y=-bh/2;
+  ctx.beginPath();
+  ctx.moveTo(x+r,y); ctx.lineTo(x+bw-r,y); ctx.arc(x+bw-r,y+r,r,-Math.PI/2,Math.PI/2);
+  ctx.lineTo(x+r,y+bh); ctx.arc(x+r,y+r,r,Math.PI/2,Math.PI*1.5); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle="rgba(212,175,55,0.85)"; ctx.lineWidth=Math.max(1,fs*0.06); ctx.stroke();
+  ctx.fillStyle="#f5d67b"; ctx.textAlign="center"; ctx.textBaseline="middle";
+  ctx.fillText(txt,0,fs*0.04);
+  ctx.restore();
+}
+function marcaAguaLigarUI(){
+  var c=marcaAguaCfg(), chk=$("chkMarcaAgua"), pos=$("marcaAguaPos"), tam=$("marcaAguaTam"), op=$("marcaAguaOp");
+  if(!chk||chk._marcaLigada) return; chk._marcaLigada=true;
+  chk.checked=c.on; if(pos)pos.value=c.pos; if(tam)tam.value=c.tam; if(op)op.value=c.op;
+  function salvar(){ marcaAguaSalvar({on:!!chk.checked,pos:pos?pos.value:"embaixo",
+    tam:tam?parseInt(tam.value,10)||100:100,op:op?parseInt(op.value,10)||80:80});
+    try{ _frameStaticCache.key=""; }catch(e){} }
+  [chk,pos,tam,op].forEach(function(el){ if(el){ el.addEventListener("change",salvar); el.addEventListener("input",salvar); } });
+}
 function drawFrameStatic(ctx, W, H){
   if(typeof captureMode !== "undefined" && captureMode === "totem"){ drawFrameStaticBase(ctx, W, H); return; } /* v116: Totem sempre encaixe completo, sem ajuste da 360 */
   var a = arteAjusteNormalizar(arteAjuste);
@@ -1859,7 +1915,7 @@ function drawFrame(ctx, W, H, elapsed){
   /* v46: arte do projeto (customFrameImg) SEMPRE entra no video final,
      mesmo se o interruptor da moldura do tema estiver desligado — a
      previa mostrava a arte e o arquivo do cliente ia sem moldura. */
-  if(!$("chkFrame").checked && !molduraAtivaImg()){ drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280))); return; }
+  if(!$("chkFrame").checked && !molduraAtivaImg()){ drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280))); drawMarcaAgua(ctx, W, H); return; }
   var _at=molduraAtivaImg(); var key=W+"x"+H+"|"+((typeof captureMode!=="undefined")?captureMode:"360")+"|"+arteAjusteChave()+"|"+(_at?("png"+_at.naturalWidth+"x"+_at.naturalHeight+"|"+_at.src.length+"|"+_at.src.slice(-48)):"ouro")+"|"+"MK AUDIOVISUAL"+"|"+"PLATAFORMA 360";
   if(_frameStaticCache.key!==key || !_frameStaticCache.canvas){
     var c=document.createElement("canvas"); c.width=W; c.height=H;
@@ -1868,6 +1924,7 @@ function drawFrame(ctx, W, H, elapsed){
   }
   ctx.drawImage(_frameStaticCache.canvas, 0, 0);
   drawSparkles(ctx, W, H, elapsed || 0, Math.round(190*(H/1280)));
+  drawMarcaAgua(ctx, W, H); /* marca-agua1: por cima de tudo, discreta */
 }
 function sparklesOn(){
   var a = $("chkSparkles"), b = $("chkSparklesCap");
@@ -8298,6 +8355,7 @@ function composeTotemArt(shots, layout){
   } /* v119 girar */
   drawTotemMoldura(ctx, _td.w, _td.h); /* moldura inteira, encaixe correto */
   drawTotemTextoExtra(ctx, _td.w, _td.h); /* texto + foto do casal dentro da moldura */
+  drawMarcaAgua(ctx, _td.w, _td.h); /* marca-agua1: foto final do Totem */
   return c;
 }
 function canvasToJpegBlob(c){
@@ -11727,6 +11785,7 @@ function montarTira(){
     x.fillStyle="#ffffff"; x.font="600 28px sans-serif";
     x.fillText("Cabine de Fotos • "+nomeEvento,W/2,H-44,W-90);
   }
+  if(typeof drawMarcaAgua==="function")drawMarcaAgua(x,W,H); /* marca-agua1: tira da cabine */
   canvasFinal=c;
   return new Promise(function(res){
     var done=function(blob){
@@ -19796,7 +19855,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-teste-design-camera-qr1";
+var VERSAO_PAGINA="mk-captura-360-teste-design-marca-agua1";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -20428,5 +20487,8 @@ function soTikTok(){
 soTikTok(); setInterval(soTikTok,1500);
 })();
 </script>
+<script>/* marca-agua1 */(function(){function ligar(){try{marcaAguaLigarUI();}catch(e){}}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ligar);else ligar();
+setTimeout(ligar,1500);})();</script>
 </body>
 </html>
