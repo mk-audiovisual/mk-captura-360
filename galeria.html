@@ -68,8 +68,22 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
 #viewer .v-top{display:flex;align-items:center;gap:10px}
 #viewer .v-name{flex:1;min-width:0;font-weight:700;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #viewer .v-close{background:rgba(255,255,255,.12);border:1px solid var(--gold);color:#fff;border-radius:50%;width:42px;height:42px;font-size:18px;cursor:pointer;flex:0 0 42px}
-#viewer .v-actions{display:flex;gap:10px;margin-top:12px}
-#viewer .v-actions .btn{flex:1;margin:0}
+#viewer .v-actions{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+#viewer .v-actions .btn{flex:1 1 30%;margin:0}
+/* v185: compartilhar/AirDrop, QR e WhatsApp visiveis ao lado de cada
+   video/foto da galeria (operador e cliente; na TV nao aparece) */
+.mk185-acoes{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.mk185-acoes .btn{margin:0;padding:13px 6px;font-size:14px}
+.mk185-acoes .btn.larga{grid-column:1/-1}
+body.mk185-tv #viewerShare185,body.mk185-tv #viewerQr185{display:none}
+#mk185QrModal{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;padding:20px;text-align:center}
+#mk185QrModal.on{display:flex}
+#mk185QrModal .caixa{background:#fff;color:#111;border-radius:18px;padding:18px;max-width:340px;width:100%}
+#mk185QrModal .qrbox{width:min(72vw,280px);height:min(72vw,280px);margin:0 auto}
+#mk185QrModal .qrbox img,#mk185QrModal .qrbox canvas,#mk185QrModal .qrbox table{width:100%!important;height:100%!important}
+#mk185QrModal p{font-weight:800;margin:12px 0 4px;line-height:1.4}
+#mk185QrModal .link{font-size:11px;word-break:break-all;color:#444;font-weight:400}
+#mk185QrFechar{margin-top:12px;background:#111;color:#f5d67b;border:1px solid #d4af37;border-radius:12px;padding:13px 22px;font:inherit;font-weight:800;cursor:pointer}
 </style>
 
 <!-- 31/12/2026: seguir no Instagram antes de liberar video/foto (QR) -->
@@ -215,9 +229,20 @@ try{
   <video id="viewerVideo" playsinline webkit-playsinline preload="auto" controls style="display:none"></video>
   <img id="viewerImg" alt="" style="display:none">
   <div class="v-actions">
-    <a class="btn" id="viewerWhats" target="_blank" rel="noopener">💬 WhatsApp</a>
+    <button class="btn" id="viewerShare185" type="button">📤 Compartilhar / AirDrop</button>
+    <button class="btn sec" id="viewerQr185" type="button">🔳 QR Code</button>
+    <a class="btn sec" id="viewerWhats" target="_blank" rel="noopener">💬 WhatsApp</a>
     <a class="btn sec" id="viewerDl" download>⬇ Baixar</a>
     <button class="btn sec" id="viewerCopy" type="button">🔗 Copiar link</button>
+  </div>
+</div>
+<!-- v185: QR individual do video/foto (seguir Instagram e baixar) -->
+<div id="mk185QrModal" role="dialog" aria-modal="true" aria-label="QR Code do vídeo">
+  <div class="caixa">
+    <div class="qrbox" id="mk185QrBox"></div>
+    <p id="mk185QrNota">📱 Aponte a câmera e baixe este vídeo</p>
+    <p class="link" id="mk185QrLink"></p>
+    <button id="mk185QrFechar" type="button">Fechar</button>
   </div>
 </div>
 <!-- Desenvolvido por Claudinho Maceió -->
@@ -270,6 +295,94 @@ function erro(msg){
 }
 var todos = [];
 var visiveis = []; /* última lista mostrada na tela (com o filtro da busca) */
+/* ===== v185: botoes ao lado de cada video/foto =====
+   Compartilhar/AirDrop manda o ARQUIVO (folha de compartilhamento do
+   aparelho; no iPhone e onde fica o AirDrop). QR e WhatsApp mandam o
+   link INDIVIDUAL da pagina MK (seguir no Instagram, voltar e baixar),
+   padrao seguir=1; se o operador desligou o seguir deste projeto neste
+   aparelho, vai seguir=0. Link total da galeria continua sem seguir.
+   Na TV (tv=1) os botoes por item nao aparecem: e apresentacao. */
+if(params.get("tv") === "1"){ try{ document.body.classList.add("mk185-tv"); }catch(e){} }
+function seguir185(){
+  try{
+    var m = JSON.parse(localStorage.getItem("mk360SeguirInstagramPorEvento") || "{}") || {};
+    return m[evento] === false ? "0" : "1";
+  }catch(e){ return "1"; }
+}
+function linkIndividual185(v){
+  if(!v || !v.caminho) return v ? (v.download || v.link || "") : "";
+  var area185 = v.caminho.indexOf("totem/") === 0 ? "totem"
+              : v.caminho.indexOf("plataforma-360/") === 0 ? "360" : (area || "360");
+  var fonte185 = (_vencedor && _vencedor.fonte && _vencedor.fonte.nome === "csmm") ||
+                 SB_URL.indexOf("nghaaqjnaqtnullqrcxl") >= 0 ? "&fonte=csmm" : "";
+  var base185 = location.origin + location.pathname.replace(/[^/]*$/, "");
+  return base185 + "?clienteVideo=" + encodeURIComponent(v.caminho) +
+    "&nome=" + encodeURIComponent(v.nome || "video-360-mk.mp4") +
+    "&area=" + area185 + fonte185 +
+    "&evento=" + encodeURIComponent(evento || "") +
+    "&seguir=" + seguir185();
+}
+function compartilhar185(v, botao){
+  if(!v) return;
+  var foto = ehFoto(v);
+  var titulo = (foto ? "Sua foto do Totem" : "Seu vídeo da Plataforma 360") + " — MK Audiovisual";
+  var textoOriginal = botao ? botao.textContent : "";
+  function restaurar(){ if(botao) botao.textContent = textoOriginal; }
+  function compartilharLink(){
+    var link = linkIndividual185(v);
+    if(navigator.share){
+      navigator.share({title:titulo, text:titulo, url:link}).then(restaurar, restaurar);
+    } else { copiarLink(link, botao); }
+  }
+  if(!navigator.share){ compartilharLink(); return; }
+  if(botao) botao.textContent = "⏳ Preparando arquivo…";
+  /* Arquivo de verdade na folha de compartilhamento = AirDrop no iPhone.
+     Se baixar o arquivo falhar, compartilha o link individual. */
+  fetch(v.link).then(function(r){ if(!r.ok) throw new Error("http"); return r.blob(); })
+  .then(function(bl){
+    var tipo = foto ? (/\.png$/i.test(v.nome || "") ? "image/png" : "image/jpeg")
+                    : (bl.type && bl.type.indexOf("video/") === 0 ? bl.type : "video/mp4");
+    var nomeArq = v.nome || (foto ? "foto-totem-mk.jpg" : "video-360-mk.mp4");
+    var arq = null;
+    try{ arq = new File([bl], nomeArq, {type:tipo}); }catch(e){}
+    if(arq && navigator.canShare && navigator.canShare({files:[arq]})){
+      return navigator.share({files:[arq], title:titulo, text:titulo}).then(restaurar, restaurar);
+    }
+    restaurar(); compartilharLink();
+  }).catch(function(){ restaurar(); compartilharLink(); });
+}
+var _qr185Carregando = false;
+function carregarQR185(cb){
+  if(window.QRCode){ cb(true); return; }
+  if(_qr185Carregando){ setTimeout(function(){ carregarQR185(cb); }, 250); return; }
+  _qr185Carregando = true;
+  var s = document.createElement("script"); s.src = "qrcode.min.js";
+  s.onload = function(){ _qr185Carregando = false; cb(!!window.QRCode); };
+  s.onerror = function(){
+    var s2 = document.createElement("script");
+    s2.src = "https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js";
+    s2.onload = function(){ _qr185Carregando = false; cb(!!window.QRCode); };
+    s2.onerror = function(){ _qr185Carregando = false; cb(false); };
+    document.head.appendChild(s2);
+  };
+  document.head.appendChild(s);
+}
+function mostrarQR185(v){
+  if(!v) return;
+  var link = linkIndividual185(v);
+  var foto = ehFoto(v);
+  $("mk185QrNota").textContent = seguir185() === "1"
+    ? "📱 QR individual — siga a MK no Instagram, volte e baixe " + (foto ? "esta foto" : "este vídeo")
+    : "📱 QR individual — aponte a câmera e baixe " + (foto ? "esta foto" : "este vídeo");
+  $("mk185QrLink").textContent = link;
+  $("mk185QrBox").innerHTML = "";
+  $("mk185QrModal").classList.add("on");
+  carregarQR185(function(ok){
+    var box = $("mk185QrBox"); if(!box) return;
+    if(ok && window.QRCode){ box.innerHTML = ""; new QRCode(box, {text:link, width:480, height:480, correctLevel:QRCode.CorrectLevel.M}); }
+    else box.innerHTML = "<p>QR indisponível sem internet.<br>Use o link abaixo.</p>";
+  });
+}
 function render(filtro){
   var list = $("list");
   var f = (filtro || "").trim().toLowerCase();
@@ -311,9 +424,17 @@ function render(filtro){
       '<p class="nm">' + esc(v.nome) + '</p>' +
       '<p class="meta">' + esc(fmtData(v.criadoEm)) + (v.tamanho ? ' • ' + esc(fmtMB(v.tamanho)) : "") + (v.leve ? ' • versão leve' : "") + '</p>' +
       '<p style="margin:0 0 4px">' + tagDias + (v.convidado ? '<span class="tag">👤 ' + esc(v.convidado) + '</span>' : "") + '</p>' +
-      '<a class="btn" href="' + esc(v.download) + '">⬇ Baixar ' + (isFoto ? "foto" : "vídeo") + '</a>' +
-      '<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent((isFoto ? "Sua foto do Totem" : "Seu vídeo da Plataforma 360") + " — MK Audiovisual: " + v.download) /* v139 */ + '">💬 WhatsApp</a>' +
-      '<button class="btn sec" type="button" data-copy="' + vis.indexOf(v) + '">🔗 Copiar link</button>' +
+      (params.get("tv") === "1"
+        ? '<a class="btn" href="' + esc(v.download) + '">⬇ Baixar ' + (isFoto ? "foto" : "vídeo") + '</a>' +
+          '<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent((isFoto ? "Sua foto do Totem" : "Seu vídeo da Plataforma 360") + " — MK Audiovisual: " + v.download) + '">💬 WhatsApp</a>' +
+          '<button class="btn sec" type="button" data-copy="' + vis.indexOf(v) + '">🔗 Copiar link</button>'
+        : '<div class="mk185-acoes">' +
+          '<a class="btn larga" href="' + esc(v.download) + '">⬇ Baixar ' + (isFoto ? "foto" : "vídeo") + '</a>' +
+          '<button class="btn sec" type="button" data-share185="' + vis.indexOf(v) + '">📤 Compartilhar / AirDrop</button>' +
+          '<button class="btn sec" type="button" data-qr185="' + vis.indexOf(v) + '">🔳 QR Code</button>' +
+          '<a class="btn sec" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent((isFoto ? "Sua foto do Totem" : "Seu vídeo da Plataforma 360") + " — MK Audiovisual: " + linkIndividual185(v)) + '">💬 WhatsApp</a>' +
+          '<button class="btn sec" type="button" data-copy="' + vis.indexOf(v) + '">🔗 Copiar link</button>' +
+          '</div>') + /* v185 botoes ao lado de cada video/foto */
       '</div>';
   });
   html += '</div>';
@@ -689,7 +810,7 @@ function abrirViewer(v){
     /* v150 iPhone: Safari bloqueia som sem toque — reserva muda */
     try{ var _pr = vv.play(); if(_pr && _pr.catch) _pr.catch(function(){ try{ vv.muted = true; var _p2 = vv.play(); if(_p2 && _p2.catch) _p2.catch(function(){}); }catch(e){} }); }catch(e){}
   }
-  var waTxt = (foto ? "Sua foto do Totem" : "Seu vídeo da Plataforma 360") + " — MK Audiovisual: " + v.download; /* v139 */
+  var waTxt = (foto ? "Sua foto do Totem" : "Seu vídeo da Plataforma 360") + " — MK Audiovisual: " + linkIndividual185(v); /* v185 individual com seguir */
   $("viewerWhats").href = "https://wa.me/?text=" + encodeURIComponent(waTxt);
   var dl = $("viewerDl"); dl.href = v.download; dl.setAttribute("download", v.nome || "");
   $("viewer").classList.add("open");
@@ -786,6 +907,28 @@ $("list").addEventListener("click", function(e){
 $("viewerCopy").addEventListener("click", function(){
   if(viewerAtual) copiarLink(viewerAtual.download, $("viewerCopy"));
 });
+/* v185: compartilhar/AirDrop e QR tambem no visualizador */
+$("viewerShare185").addEventListener("click", function(){
+  if(viewerAtual) compartilhar185(viewerAtual, $("viewerShare185"));
+});
+$("viewerQr185").addEventListener("click", function(){
+  if(viewerAtual) mostrarQR185(viewerAtual);
+});
+$("mk185QrFechar").addEventListener("click", function(){
+  $("mk185QrModal").classList.remove("on");
+});
+$("mk185QrModal").addEventListener("click", function(e){
+  if(e.target === $("mk185QrModal")) $("mk185QrModal").classList.remove("on");
+});
+$("list").addEventListener("click", function(e){
+  var bs = e.target.closest("[data-share185]");
+  var bq = e.target.closest("[data-qr185]");
+  if(!bs && !bq) return;
+  var lista = visiveis.length ? visiveis : todos;
+  var idx = parseInt((bs || bq).getAttribute(bs ? "data-share185" : "data-qr185"), 10);
+  if(isNaN(idx) || !lista[idx]) return;
+  if(bs) compartilhar185(lista[idx], bs); else mostrarQR185(lista[idx]);
+});
 $("viewerClose").addEventListener("click", fecharViewer);
 $("viewerVideo").addEventListener("ended", function(){ if(slideshowOn) slideMostrar(slideIdx + 1); });
 $("viewerVideo").addEventListener("error", function(){ if(slideshowOn) setTimeout(function(){ if(slideshowOn) slideMostrar(slideIdx + 1); }, 800); }, true); /* v94 */
@@ -797,7 +940,7 @@ document.addEventListener("keydown", function(e){ if(e.key === "Escape" && $("vi
 /* Clique num vídeo/foto da grade abre o visualizador; clique nos botões
    (Baixar / WhatsApp) continua fazendo só a ação do botão. */
 $("list").addEventListener("click", function(e){
-  if(e.target.closest("a.btn")) return;
+  if(e.target.closest("a.btn,button.btn")) return; /* v185 botoes nao abrem o visualizador */
   var midia = e.target.closest("video,img");
   if(!midia) return;
   var card = midia.closest(".card");
