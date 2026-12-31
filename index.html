@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v182";
+var VERSAO="mk-captura-360-v183";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -595,7 +595,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v182";
+window.MK360_VERSION = "v183";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -4709,7 +4709,7 @@ if($("btnNovoPrev")) $("btnNovoPrev").addEventListener("click", function(){ clos
 $("btnPreviewGallery").addEventListener("click", function(){
   if(!currentEventId) return;
   silenciarPrevia(); /* v39: parou de visualizar, musica silencia */
-  window.open(galeriaUrl(currentEventId), "_blank");
+  window.open(galeriaUrl(currentEventId)+"&operador=1", "_blank"); /* v183 voltar */
 });
 /* A caixa 9:16 da prévia acompanha a tela ao girar/redimensionar. */
 window.addEventListener("resize", function(){ syncPreviewFrameBox(); });
@@ -5468,7 +5468,7 @@ async function loadEvents(){
       b.addEventListener("click", function(){ openCreateEvent(b.getAttribute("data-edit")); });
     });
     list.querySelectorAll("[data-gallery]").forEach(function(b){
-      b.addEventListener("click", function(){ var _id=b.getAttribute("data-gallery"); var _u=galeriaUrl(_id); if(!window.open(_u,"_blank")) location.href=_u; }); /* v182 direto */
+      b.addEventListener("click", function(){ var _id=b.getAttribute("data-gallery"); var _u=galeriaUrl(_id)+"&operador=1"; /* v183 voltar */ if(!window.open(_u,"_blank")) location.href=_u; }); /* v182 direto */
     });
     list.querySelectorAll("[data-separar]").forEach(function(b){
       b.addEventListener("click", function(){ if(typeof v118CriarProjetoSeparado==="function") v118CriarProjetoSeparado(b.getAttribute("data-separar")); });
@@ -9096,7 +9096,7 @@ $("btnBackEvents").addEventListener("click", function(){ showScreen("screen-welc
 $("btnSwitchMode").addEventListener("click", function(){ if((rec && rec.state === "recording") || window._contando || window._photoBusy || (typeof totemBusy !== "undefined" && totemBusy)){ $("camStatus").textContent = "Gravando… espere terminar."; return; } showScreen("screen-events"); }); /* v118: trocar de modo e trocar de projeto (360 e Totem separados) */
 $("btnMusicSheetEdit").addEventListener("click", function(){ if(!currentEventId){ alert("Abra um evento primeiro — a música é do evento aberto."); return; } openCreateEvent(currentEventId); }); /* v94 */
 document.querySelectorAll("#bottomNav [data-nav]").forEach(function(b){ b.addEventListener("click", function(){ showScreen(b.getAttribute("data-nav")); }); });
-$("btnOpenGallery").addEventListener("click", function(){ if(currentEventId){ var _u=galeriaUrl(currentEventId); if(!window.open(_u,"_blank")) location.href=_u; } else showScreen("screen-events"); }); /* v182 direto videos/fotos */
+$("btnOpenGallery").addEventListener("click", function(){ if(currentEventId){ var _u=galeriaUrl(currentEventId)+"&operador=1"; if(!window.open(_u,"_blank")) location.href=_u; } else showScreen("screen-events"); }); /* v183 direto + voltar */
 $("btnSettingsTop").addEventListener("click", function(){ showScreen("screen-settings"); });
 /* Painel de configuração da cabine: abre com a engrenagem da câmera e
    fecha com "Pronto" ou tocando fora dele. */
@@ -9104,7 +9104,7 @@ $("btnOpenConfig").addEventListener("click", function(){ $("configSheet").classL
 function closeConfigSheet(){ var sh = $("configSheet"); if(sh) sh.classList.remove("open"); var bd = $("sheetBackdrop"); if(bd) bd.classList.remove("open"); }
 $("btnCloseConfig").addEventListener("click", closeConfigSheet);
 $("sheetBackdrop").addEventListener("click", closeConfigSheet);
-$("btnOpenGalleryCam").addEventListener("click", function(){ closeConfigSheet(); if(currentEventId){ var _u=galeriaUrl(currentEventId); if(!window.open(_u,"_blank")) location.href=_u; } else showScreen("screen-events"); }); /* v182 direto */
+$("btnOpenGalleryCam").addEventListener("click", function(){ closeConfigSheet(); if(currentEventId){ var _u=galeriaUrl(currentEventId)+"&operador=1"; if(!window.open(_u,"_blank")) location.href=_u; } else showScreen("screen-events"); }); /* v183 direto + voltar */
 $("btnChangeEvent").addEventListener("click", function(){ showScreen("screen-events"); });
 $("btnGoPreview").addEventListener("click", function(){
   closeConfigSheet();
@@ -11847,7 +11847,7 @@ body.totem #screen-capture #btnRec{display:none!important}
         await Promise.race([musicBlobPending, new Promise(function(r){ setTimeout(r, 8000); })]);
       }
     }catch(e){}
-    if(typeof musicBlob !== "undefined" && musicBlob && musicBlob.size > 100000 /* v166: previa inteira, nao pedaco */)
+    if(typeof musicBlob !== "undefined" && musicBlob && musicBlob.size > 20000 /* v183: previa valida nao descartada por tamanho */)
       return await musicBlob.arrayBuffer();
     var urls = [];
     try{ if(typeof chosenTrack !== "undefined" && chosenTrack && chosenTrack.preview_url) urls.push(chosenTrack.preview_url); }catch(e){}
@@ -11858,7 +11858,7 @@ body.totem #screen-capture #btnRec{display:none!important}
           var r = await fetch(urls[u]);
           if(!r.ok) continue;
           var b = await r.blob();
-          if(b && b.size > 100000){ try{ musicBlob = b; }catch(e){} return await b.arrayBuffer(); }
+          if(b && b.size > 20000) /* v183 */{ try{ musicBlob = b; }catch(e){} return await b.arrayBuffer(); }
         }catch(e){}
       }
     }
@@ -11868,7 +11868,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     if(!window.AudioEncoder || typeof OfflineAudioContext === "undefined") return null;
     var bytes = null;
     try{ bytes = await bytesMusica165(); }catch(e){ return null; }
-    if(!bytes || bytes.byteLength < 100000) return null;
+    if(!bytes || bytes.byteLength < 20000) return null; /* v183 */
     var sampleRate = 44100; /* v98: AAC-LC 44.1kHz estereo, padrao WhatsApp */
     var decCtx = new OfflineAudioContext(2, sampleRate, sampleRate);
     var buffer;
@@ -11876,7 +11876,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     /* v166: previa parcial (download cortado) decodifica so ~2s e
        passava — musica resumida. Previa de verdade tem ~30s; curta
        assim e rejeitada, limpa o cache e busca de novo uma vez. */
-    if(!buffer || !(buffer.duration >= 8)){
+    if(!buffer || !(buffer.duration >= 4)){ /* v183: previa curta repete inteira no loop */
       try{ musicBlob = null; }catch(e){}
       if(!codificarMusica89._tentou166){
         codificarMusica89._tentou166 = true;
@@ -12011,15 +12011,31 @@ body.totem #screen-capture #btnRec{display:none!important}
     var durSegRes = order.length / fpsOrigem;
     var bitsRes = (typeof aparelhoFraco === "function" && aparelhoFraco()) ? 5000000 : 8000000; /* v166 */ /* qualidade-top reserva */ /* v111: reserva tambem master total */
     var streamRes = cs, actxRes = null;
+    /* v183: reserva tambem leva a MUSICA escolhida (antes era oscilador
+       mudo: qualquer queda pra reserva = video final sem musica). */
+    window._mk183ReservaMusica = false;
     try{
-      var ACRes = window.AudioContext || window.webkitAudioContext;
-      if(ACRes){
-        actxRes = new ACRes();
-        var destRes = actxRes.createMediaStreamDestination();
-        var oscRes = actxRes.createOscillator();
-        var gainRes = actxRes.createGain(); gainRes.gain.value = 0;
-        oscRes.connect(gainRes); gainRes.connect(destRes); oscRes.start();
-        streamRes = new MediaStream(cs.getVideoTracks().concat(destRes.stream.getAudioTracks()));
+      var _tracks183 = [];
+      if(typeof chosenTrack !== "undefined" && chosenTrack && typeof ensureMusicPlaying === "function"){
+        try{ await ensureMusicPlaying(); }catch(e183){}
+        if(typeof spMusicTracks === "function") _tracks183 = spMusicTracks() || [];
+        if(_tracks183.length && typeof musicEl !== "undefined" && musicEl){
+          try{ musicEl.loop = false; musicEl.volume = 1; musicEl.currentTime = (typeof musicStartSec!=="undefined"?musicStartSec:0)||0; var _pm183=musicEl.play(); if(_pm183&&_pm183.catch)_pm183.catch(function(){}); }catch(e183){}
+          window._mk183ReservaMusica = true;
+        }
+      }
+      if(_tracks183.length){
+        streamRes = new MediaStream(cs.getVideoTracks().concat(_tracks183));
+      } else {
+        var ACRes = window.AudioContext || window.webkitAudioContext;
+        if(ACRes){
+          actxRes = new ACRes();
+          var destRes = actxRes.createMediaStreamDestination();
+          var oscRes = actxRes.createOscillator();
+          var gainRes = actxRes.createGain(); gainRes.gain.value = 0;
+          oscRes.connect(gainRes); gainRes.connect(destRes); oscRes.start();
+          streamRes = new MediaStream(cs.getVideoTracks().concat(destRes.stream.getAudioTracks()));
+        }
       }
     }catch(e){ streamRes = cs; }
     var mr = new MediaRecorder(streamRes, {mimeType:mime, videoBitsPerSecond:bitsRes, audioBitsPerSecond:192000}); /* qualidade-top reserva audio 192k */
@@ -12040,6 +12056,7 @@ body.totem #screen-capture #btnRec{display:none!important}
           try{ mr.stop(); }catch(e){}
           res(); return;
         }
+        try{ if(window._mk183ReservaMusica && typeof musicEl!=="undefined" && musicEl && musicEl.ended){ musicEl.currentTime=0; var _rp183=musicEl.play(); if(_rp183&&_rp183.catch)_rp183.catch(function(){}); } }catch(e183){}
         var im = order[Math.floor(idx / 2)];
         ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 720, 1280);
         if(im) ctx.drawImage(im, 0, 0, 720, 1280);
@@ -12078,9 +12095,18 @@ body.totem #screen-capture #btnRec{display:none!important}
     try{
       var video = await codificarVideo89(order, fps);
       var audio = null;
+      /* v183: musica escolhida (inclusive outro aparelho) entra no final:
+         se chosenTrack nao esta carregado, restaura do projeto aberto. */
+      try{
+        if((typeof chosenTrack==="undefined"||!chosenTrack) && typeof currentEventId!=="undefined" && currentEventId && typeof idbGet==="function"){
+          var _ev183=await idbGet("events",currentEventId);
+          if(_ev183 && typeof spRestoreFromEvent==="function"){ spRestoreFromEvent(_ev183); await new Promise(function(r){setTimeout(r,350);}); }
+        }
+      }catch(e183){}
       try{ audio = await codificarMusica89(esperadoSeg); }catch(e){ audio = null; }
       if(!audio){ try{ audio = await codificarMusica89(esperadoSeg); }catch(e){ audio = null; } } /* v165: musica escolhida nao vira silencio na primeira falha */
       if(audio && !audio.silencio && audio.duracaoAudioSec && audio.duracaoAudioSec < esperadoSeg * 0.97) audio = null; /* v165: trilha curta nao entra */
+      if(!audio && typeof chosenTrack!=="undefined" && chosenTrack) throw new Error("musica-aac-falhou"); /* v183: cai na reserva COM musica, nunca silencio com musica escolhida */
       if(!audio){ try{ audio = await codificarSilencio89(esperadoSeg); }catch(e){ audio = null; } }
       audio134 = audio; /* v134: mesmo AAC vai na copia WhatsApp */
       musicOkForRender = !!(audio && !audio.silencio);
@@ -12095,7 +12121,8 @@ body.totem #screen-capture #btnRec{display:none!important}
     }catch(e){
       ultimoErro = e;
       blob = await reservaMediaRecorder89(order, fps); /* lanca se esparso */
-      musicOkForRender = false;
+      musicOkForRender = !!window._mk183ReservaMusica; /* v183 */
+      try{ if(typeof musicEl!=="undefined" && musicEl) musicEl.pause(); }catch(e183){}
     }
     /* v134: copia WhatsApp nasce aqui, dos mesmos quadros e do mesmo
        audio do master, em segundo plano (previa/QR/AirDrop nao esperam).
@@ -12170,7 +12197,7 @@ body.totem #screen-capture #btnRec{display:none!important}
       var self = this, args = arguments;
       /* v123: previa aparece NA HORA (antes ficava tela vazia esperando a
          conferencia e parecia que o video nao existia) */
-      try{ var _fv=document.getElementById("finalVideo"); if(_fv){ _fv.src=URL.createObjectURL(blob); _fv.style.display="block"; _fv.loop=true; _fv.muted=true; _fv.playsInline=true; _fv.play().catch(function(){}); } }catch(e){}
+      try{ var _fv=document.getElementById("finalVideo"); if(_fv){ _fv.src=URL.createObjectURL(blob); _fv.style.display="block"; _fv.loop=true; _fv.muted=false; _fv.volume=1; _fv.playsInline=true; var _p183=_fv.play(); if(_p183&&_p183.catch)_p183.catch(function(){try{_fv.muted=true;_fv.play().catch(function(){});}catch(e){}}); /* v183 previa com musica; toque nos controles liga som se navegador bloquear */ } }catch(e){}
       finalBlob = blob; /* v123: botoes vivos; conferencia so avisa */
       /* v128: previa/WhatsApp/Novo na hora, sem esperar conferencia/salvar/subir */
       try{ if(typeof setPreviewBubbles==="function") setPreviewBubbles(true);
@@ -17318,7 +17345,7 @@ function abrirGaleria146(ev,btn){
   /* v182: galeria da frente vai DIRETO aos videos (360) / fotos (Totem)
      na galeria.html do projeto, sem tela de configuracao/link/editar.
      Abre na hora do toque (sincrono) pra o iPhone nao bloquear. */
-  var url=(typeof galeriaUrl==="function")?galeriaUrl(ev.id,tipo146(ev)):("galeria.html?evento="+encodeURIComponent(ev.id)+"&area="+tipo146(ev)+"&seguir=0");
+  var url=((typeof galeriaUrl==="function")?galeriaUrl(ev.id,tipo146(ev)):("galeria.html?evento="+encodeURIComponent(ev.id)+"&area="+tipo146(ev)+"&seguir=0"))+"&operador=1"; /* v183 voltar */
   var jan=window.open(url,"_blank");
   if(!jan) location.href=url;
   try{ window.v118TipoAberto=tipo146(ev); }catch(e){}
@@ -17659,7 +17686,7 @@ body{background:#0a0a0c!important}
       await openEvent(id);
       if(tipo)window.v118TipoAberto=tipo;
       if(destino==='galeria'){
-        var _ug=(typeof galeriaUrl==='function')?galeriaUrl(id,tipo):('galeria.html?evento='+encodeURIComponent(id)+'&seguir=0');
+        var _ug=((typeof galeriaUrl==='function')?galeriaUrl(id,tipo):('galeria.html?evento='+encodeURIComponent(id)+'&seguir=0'))+'&operador=1'; /* v183 voltar */
         if(!window.open(_ug,'_blank'))location.href=_ug; /* v182 direto, sem configuracao */
       }else{
         if(tipo&&typeof setCaptureMode==='function')setCaptureMode(tipo);
@@ -20754,7 +20781,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v182";
+var VERSAO_PAGINA="mk-captura-360-v183";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -20822,7 +20849,7 @@ async function conferir(){
     if(r&&r.ok){
       var txt=await r.text();
       var m=txt.match(/var CACHE\s*=\s*"([^"]+)"/);
-      if(m&&m[1]&&m[1]!==VERSAO_PAGINA&&(parseInt((m[1].match(/v(\d+)$/)||[])[1]||"0",10)>182)){ versaoNova=m[1]; mostrar(); } /* v182 so maior */
+      if(m&&m[1]&&m[1]!==VERSAO_PAGINA&&(parseInt((m[1].match(/v(\d+)$/)||[])[1]||"0",10)>183)){ versaoNova=m[1]; mostrar(); } /* v182 so maior */
       else window.__mkAvisoAtualizacao={mostrando:false,versaoPagina:VERSAO_PAGINA,em:Date.now()};
     }
   }catch(e){ /* sem internet: tenta na proxima rodada */ }
@@ -21985,6 +22012,28 @@ window.addEventListener("focus",function(){agendar171(400);});
 q.addEventListener("input",function(){clearTimeout(t);var v=(q.value||"").trim();if(v.length<3)return;t=setTimeout(function(){if(typeof itSearch==="function")itSearch(v);},700);});
 q.addEventListener("search",function(){if(typeof itSearch==="function")itSearch();});}
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",ligar);else ligar();setTimeout(ligar,1500);})();
+</script>
+<script>/* v183: voltar da galeria direto pro projeto (fazer outro video/foto) */
+(function(){
+try{
+  var q=new URLSearchParams(location.search);
+  var id=q.get("voltarProjeto"); if(!id) return;
+  var area=q.get("area")==="totem"?"totem":"360";
+  try{ history.replaceState(null,"",location.pathname); }catch(e){}
+  var tent=0;
+  var iv=setInterval(async function(){
+    tent++;
+    if(typeof openEvent!=="function"||typeof showScreen!=="function"){ if(tent>40)clearInterval(iv); return; }
+    clearInterval(iv);
+    try{
+      await openEvent(id);
+      window.v118TipoAberto=area;
+      if(typeof setCaptureMode==="function") setCaptureMode(area);
+      showScreen("screen-capture");
+    }catch(e){ try{ showScreen("screen-events"); }catch(e2){} }
+  },250);
+}catch(e){}
+})();
 </script>
 </body>
 </html>

@@ -45,6 +45,9 @@ main{max-width:720px;margin:0 auto;padding:10px 14px 40px}
 .spin{width:34px;height:34px;border:3px solid #333;border-top-color:var(--gold);border-radius:50%;margin:14px auto;animation:sp 1s linear infinite}
 @keyframes sp{to{transform:rotate(360deg)}}
 footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
+/* v183: voltar pro projeto (so operador) — fixo no topo, bem visivel */
+#btnVoltar183{position:sticky;top:calc(8px + env(safe-area-inset-top));z-index:40;display:none;width:calc(100% - 24px);max-width:696px;margin:10px auto 0;padding:16px 12px;border:0;border-radius:14px;background:linear-gradient(135deg,#ffe9a8,var(--gold2) 55%,#b97e06);color:#171200;font:inherit;font-size:18px;font-weight:900;cursor:pointer;box-shadow:0 8px 28px rgba(240,180,41,.4)}
+#btnVoltar183.on{display:block}
 /* v130: chegada bonita MK — logo, mensagem e contagem do carregamento */
 #mkSplash{position:fixed;inset:0;z-index:60;background:radial-gradient(120% 90% at 50% 0%,#241a02 0%,#000 60%);display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:28px 22px}
 #mkSplash.on{display:flex}
@@ -172,6 +175,24 @@ document.getElementById("mkSemInstaBtn").addEventListener("click",function(){
   <div class="mkbar"><div class="mkfill" id="mkSplashFill"></div></div>
   <div class="mkpct" id="mkSplashPct">Preparando…</div>
 </div>
+<button id="btnVoltar183" type="button">⬅ Voltar — fazer outro vídeo</button>
+<script>/* v183: botao voltar so quando operador abriu (operador=1);
+   link do cliente nao mostra caminho pro aplicativo. */
+(function(){
+try{
+  var p=new URLSearchParams(location.search);
+  if(p.get("operador")!=="1"||p.get("tv")==="1")return;
+  var b=document.getElementById("btnVoltar183"); if(!b)return;
+  var totem=p.get("area")==="totem";
+  b.textContent=totem?"⬅ Voltar — fazer outra foto":"⬅ Voltar — fazer outro vídeo";
+  b.classList.add("on");
+  b.addEventListener("click",function(){
+    var ev=p.get("evento")||"";
+    location.href="./?voltarProjeto="+encodeURIComponent(ev)+"&area="+(totem?"totem":"360");
+  });
+}catch(e){}
+})();
+</script>
 <header>
   <div class="logo">MK AUDIOVISUAL</div>
   <h1 id="tituloGaleria">Baixe aqui seus vídeos</h1>
