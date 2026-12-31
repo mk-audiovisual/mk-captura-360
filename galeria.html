@@ -67,8 +67,76 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
 #viewer .v-actions{display:flex;gap:10px;margin-top:12px}
 #viewer .v-actions .btn{flex:1;margin:0}
 </style>
+
+<!-- 31/12/2026: seguir no Instagram antes de liberar video/foto (QR) -->
+<style id="mkSeguirStyle">
+#mkSeguirGate{position:fixed;inset:0;z-index:100000;background:radial-gradient(120% 90% at 50% 0%,#241a02 0%,#000 62%);display:flex;align-items:center;justify-content:center;padding:22px;text-align:center}
+#mkSeguirGate.off{display:none}
+#mkSeguirGate .box{max-width:440px;width:100%;border:1px solid var(--gold);border-radius:22px;background:rgba(20,20,20,.96);padding:30px 24px;box-shadow:0 0 44px rgba(212,175,55,.28)}
+#mkSeguirGate .mklogo{width:92px;height:92px;margin:0 auto;border-radius:50%;border:3px solid var(--gold);display:flex;align-items:center;justify-content:center;font-size:38px;font-weight:900;letter-spacing:2px;color:var(--gold2);background:radial-gradient(circle at 50% 35%,#2a2005,#000 75%)}
+#mkSeguirGate .brand{margin-top:14px;color:var(--gold);letter-spacing:4px;font-weight:800;font-size:13px}
+#mkSeguirGate h2{margin:14px 0 8px;font-size:27px;line-height:1.2;color:#fff}
+#mkSeguirGate .arroba{color:var(--gold2);font-size:20px;font-weight:900;margin:0 0 10px}
+#mkSeguirGate p{color:var(--mut);font-size:16px;line-height:1.55;margin:0 0 18px}
+#mkSeguirGate .btn{font-size:17px;padding:16px 12px;border-radius:14px}
+#mkSeguirGate .btn.insta{background:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);color:#fff}
+#mkSeguirGate button.btn{width:100%;font-family:inherit}
+#mkSeguirGate button.btn:disabled{opacity:.38;cursor:not-allowed}
+#mkSeguirGate .dica{font-size:13px;margin:12px 0 0}
+body.mkSeguirTravado{overflow:hidden}
+</style>
 </head>
 <body>
+<div id="mkSeguirGate" role="dialog" aria-modal="true" aria-labelledby="mkSeguirTitulo">
+  <div class="box">
+    <div class="mklogo">MK</div>
+    <div class="brand">MK AUDIOVISUAL</div>
+    <h2 id="mkSeguirTitulo">Siga a MK Audiovisual no Instagram</h2>
+    <p class="arroba">@mk_audiovisual01</p>
+    <p id="mkSeguirTexto">Para liberar seu vídeo, siga a gente lá. Depois volte aqui e toque em <b>Já segui</b>.</p>
+    <a class="btn insta" id="mkSeguirBtn" href="https://www.instagram.com/mk_audiovisual01" target="_blank" rel="noopener">📷 Seguir no Instagram</a>
+    <button class="btn sec" id="mkJaSeguiBtn" type="button" disabled>✅ Já segui, liberar</button>
+    <p class="dica" id="mkSeguirDica">Toque primeiro em Seguir no Instagram.</p>
+  </div>
+</div>
+<script>
+/* 31/12/2026: trava do QR — seguir libera no clique (sem verificar
+   seguidor; o Instagram nao entrega essa confirmacao pra pagina).
+   Modo TV (tv=1) nunca trava: e a segunda tela do evento.
+   Ja liberou neste aparelho/evento nao pede de novo. */
+(function(){
+"use strict";
+var gate=document.getElementById("mkSeguirGate");
+if(!gate)return;
+var params=new URLSearchParams(location.search);
+var evento=params.get("evento")||"geral";
+var chave="mk_galeria_seguiu_instagram_"+evento;
+function liberar(salvar){
+  if(salvar){try{localStorage.setItem(chave,"1");}catch(e){}}
+  gate.classList.add("off");
+  document.body.classList.remove("mkSeguirTravado");
+}
+if(params.get("tv")==="1"||params.get("seguir")==="0"){liberar(false);return;}
+try{if(localStorage.getItem(chave)==="1"){liberar(false);return;}}catch(e){}
+var foto=params.get("area")==="totem";
+var midia=foto?"sua foto":"seu vídeo";
+document.getElementById("mkSeguirTexto").innerHTML=
+  "Para liberar "+midia+", siga a gente lá. Depois volte aqui e toque em <b>Já segui</b>.";
+document.getElementById("mkJaSeguiBtn").textContent="✅ Já segui, liberar "+midia;
+document.body.classList.add("mkSeguirTravado");
+document.getElementById("mkSeguirBtn").addEventListener("click",function(){
+  var b=document.getElementById("mkJaSeguiBtn");
+  b.disabled=false;
+  document.getElementById("mkSeguirDica").textContent=
+    "Seguiu lá? Agora volte aqui e toque em Já segui para liberar "+midia+".";
+});
+document.getElementById("mkJaSeguiBtn").addEventListener("click",function(){
+  if(this.disabled)return;
+  liberar(true);
+});
+})();
+</script>
+
 <div id="mkSplash" role="status" aria-label="Carregando sua mídia MK Audiovisual">
   <div class="mklogo">MK</div>
   <div class="mkbrand">MK AUDIOVISUAL</div>
