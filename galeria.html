@@ -83,6 +83,7 @@ footer{text-align:center;padding:14px 10px 22px;font-size:12px;opacity:.75}
 #mkSeguirGate button.btn{width:100%;font-family:inherit}
 #mkSeguirGate button.btn:disabled{opacity:.38;cursor:not-allowed}
 #mkSeguirGate .dica{font-size:13px;margin:12px 0 0}
+#mkSeguirGate .semInsta{display:block;width:100%;margin:14px 0 0;padding:8px;background:none;border:0;color:var(--mut);font:inherit;font-size:14px;text-decoration:underline;cursor:pointer}
 body.mkSeguirTravado{overflow:hidden}
 </style>
 </head>
@@ -97,6 +98,7 @@ body.mkSeguirTravado{overflow:hidden}
     <a class="btn insta" id="mkSeguirBtn" href="https://www.instagram.com/mk_audiovisual01" target="_blank" rel="noopener">📷 Seguir no Instagram</a>
     <button class="btn sec" id="mkJaSeguiBtn" type="button" disabled>✅ Já segui, liberar</button>
     <p class="dica" id="mkSeguirDica">Toque primeiro em Seguir no Instagram.</p>
+    <button class="semInsta" id="mkSemInstaBtn" type="button">Não tenho Instagram, liberar meu vídeo</button>
   </div>
 </div>
 <script>
@@ -123,6 +125,7 @@ var midia=foto?"sua foto":"seu vídeo";
 document.getElementById("mkSeguirTexto").innerHTML=
   "Para liberar "+midia+", siga a gente lá. Depois volte aqui e toque em <b>Já segui</b>.";
 document.getElementById("mkJaSeguiBtn").textContent="✅ Já segui, liberar "+midia;
+document.getElementById("mkSemInstaBtn").textContent="Não tenho Instagram, liberar "+midia;
 document.body.classList.add("mkSeguirTravado");
 document.getElementById("mkSeguirBtn").addEventListener("click",function(){
   var b=document.getElementById("mkJaSeguiBtn");
@@ -132,6 +135,9 @@ document.getElementById("mkSeguirBtn").addEventListener("click",function(){
 });
 document.getElementById("mkJaSeguiBtn").addEventListener("click",function(){
   if(this.disabled)return;
+  liberar(true);
+});
+document.getElementById("mkSemInstaBtn").addEventListener("click",function(){
   liberar(true);
 });
 })();
