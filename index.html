@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v158";
+var VERSAO="mk-captura-360-v159";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v158";
+window.MK360_VERSION = "v159";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -5310,6 +5310,7 @@ async function openEvent(id){
   applyEventConfig(ev);
   if(ev.pastaPendente){ sbCriarPastaEvento(ev).catch(function(){}); }
   try{ if(typeof mkAutoConsertoGaleria === "function") mkAutoConsertoGaleria(id).catch(function(){}); }catch(e){} /* 30/12: indice da galeria se conserta ao abrir, sem travar */
+  try{ if(typeof sincronizarGaleriaCompartilhada==="function") sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){}); }catch(e){} /* v159: abrir projeto puxa moldura nova do outro aparelho na hora */
   updateEventGalleryBox();
   await renderVideos(); await loadEvents();
 }
@@ -5440,6 +5441,7 @@ async function sbCriarPastaEvento(ev){
 }
 async function openCreateEvent(editId){
   editingEventId = editId || null;
+  if(editId){ try{ if(typeof sincronizarGaleriaCompartilhada==="function") sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){}); }catch(e){} } /* v159: editar puxa moldura nova antes de mostrar */
   if(typeof v118PrepararCriacao==="function") v118PrepararCriacao(editId); /* v118 */
   emCriacaoEvento = true;
   chosenTrackAntes = chosenTrack;
@@ -6580,6 +6582,12 @@ function galMetaVideo(v){
     reativadoEm: v.reativadoEm || 0}; /* v53 */
 }
 function galIndiceVazio(){ return {grupo: galGrupo(), atualizadoEm: 0, eventos: {}, videos: {}, excluidos: {}}; }
+function mkHashArte(data){ /* v159: identidade da moldura pelo conteudo, nao pelo relogio */
+  if(!data) return "";
+  var h=5381, passo=Math.max(1,Math.floor(data.length/4096));
+  for(var i=0;i<data.length;i+=passo){ h=((h<<5)+h+data.charCodeAt(i))>>>0; }
+  return data.length+"-"+h.toString(36);
+}
 function galMesclarRegistro(atual, novo){
   if(!atual) return novo;
   if(!novo) return atual;
@@ -6592,6 +6600,9 @@ function galMesclarRegistro(atual, novo){
   if(_vencedor140){
     var _perdedor140=_vencedor140===novo?atual:novo;
     if(!_vencedor140.framePng && _perdedor140.framePng && !(_vencedor140.cfg&&_vencedor140.cfg.framePngRemovidoEm)) _vencedor140.framePng=_perdedor140.framePng;
+    /* v159: moldura mais nova vence mesmo se o projeto do outro aparelho
+       tiver relogio/atualizadoEm maior — era a arte nova perdendo pra velha */
+    if(_vencedor140.framePng && _perdedor140.framePng && (_perdedor140.framePng.atualizadoEm||0)>(_vencedor140.framePng.atualizadoEm||0) && !(_vencedor140.cfg&&_vencedor140.cfg.framePngRemovidoEm && _vencedor140.cfg.framePngRemovidoEm>=(_perdedor140.framePng.atualizadoEm||0))){ _vencedor140.framePng=_perdedor140.framePng; if(_perdedor140.framePngNome) _vencedor140.framePngNome=_perdedor140.framePngNome; }
     if(!_vencedor140.totemExtra && _perdedor140.totemExtra) _vencedor140.totemExtra=_perdedor140.totemExtra;
     if(_perdedor140.cfg&&_perdedor140.cfg.totemEditor&&!(_vencedor140.cfg&&_vencedor140.cfg.totemEditor)){ _vencedor140.cfg=Object.assign({},_vencedor140.cfg||{},{totemEditor:_perdedor140.cfg.totemEditor}); }
     return _vencedor140;
@@ -6780,9 +6791,9 @@ async function galAplicarIndice(idx){
         framePng: m.framePng || null, framePngNome: m.framePngNome || "",
         totemExtra: m.totemExtra || null, totemExtraName: m.totemExtraName || "", remoto: true});
       mudou = true;
-    } else if(m.name && ((m.atualizadoEm || 0) > (local.atualizadoEm || local.createdAt || 0) || (m.cfg && m.cfg.totemEditor && !(local.cfg && local.cfg.totemEditor)) || (m.framePng && !local.framePng && !(local.cfg&&local.cfg.framePngRemovidoEm)))){ /* v135+v140 moldura do servidor entra mesmo com copia local vazia mais nova */
+    } else if(m.name && ((m.atualizadoEm || 0) > (local.atualizadoEm || local.createdAt || 0) || (m.cfg && m.cfg.totemEditor && !(local.cfg && local.cfg.totemEditor)) || (m.framePng && !(local.cfg&&local.cfg.framePngRemovidoEm) && (!local.framePng || (m.framePng.atualizadoEm||0)>(local.framePng.atualizadoEm||0) || (m.framePng.hash && local.framePng.hash && m.framePng.hash!==local.framePng.hash))))){ /* v135+v140+v159 moldura nova do servidor entra sempre */
       var _atualEv = await idbGet("events", m.id); /* v62: edicao local durante o sync nao e sobrescrita */
-      if(_atualEv && (_atualEv.atualizadoEm || 0) > (m.atualizadoEm || 0) && !(m.framePng && !_atualEv.framePng)) continue; /* v140 */
+      if(_atualEv && (_atualEv.atualizadoEm || 0) > (m.atualizadoEm || 0) && !(m.framePng && (!_atualEv.framePng || (m.framePng.atualizadoEm||0)>((_atualEv.framePng||{}).atualizadoEm||0)))) continue; /* v140+v159 */
       local.name = m.name; local.client = m.client; local.date = m.date;
       if(m.tipoProjeto) local.tipoProjeto = m.tipoProjeto; else if(m.cfg && m.cfg.tipoProjeto) local.tipoProjeto = m.cfg.tipoProjeto;
       if(m.frame) local.frame = m.frame;
@@ -6843,12 +6854,12 @@ async function galSubirMoldurasLocais(){
     var ev = evs[i];
     if((ev.grupo || "mk") !== galGrupo()) continue;
     if(!ev.framePngData) continue;
-    if(ev.framePng && ev.framePng.path && (ev.framePng.atualizadoEm || 0) >= (ev.atualizadoEm || 0)) continue; /* v32: arte trocada sobe de novo */
+    if(ev.framePng && ev.framePng.path && ev.framePng.hash && ev.framePng.hash === mkHashArte(ev.framePngData)) continue; /* v159: so pula se for a MESMA arte */
     try{
       var blob = await (await fetch(ev.framePngData)).blob();
       var path = galMolduraPath(ev.id,mkTipoDe(ev));
       await sbUploadArquivo(path, blob);
-      ev.framePng = {nome: ev.framePngNome || "moldura.png", path: path, url: sbPublicUrl(path) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size};
+      ev.framePng = {nome: ev.framePngNome || "moldura.png", path: path, url: sbPublicUrl(path) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size, hash: mkHashArte(ev.framePngData)}; /* v159 */
       await idbPut("events", ev);
       if(typeof v135SalvarProjetoServidor==="function"){ try{ await v135SalvarProjetoServidor(ev); }catch(e){} } /* v140: projeto.json ja nasce apontando pra moldura */
     }catch(e){}
@@ -6878,14 +6889,27 @@ async function galBaixarMolduras(idx){
     if(!local) continue;
     /* v32: baixa tambem quando a arte do outro aparelho e mais nova
        (antes: quem ja tinha qualquer imagem nunca recebia a nova). */
-    if(local.framePngData && Math.max(local.framePngBaixadoEm || 0, local.atualizadoEm || 0) >= (m.framePng.atualizadoEm || 0)) continue; /* v156: arte local nova nao volta pra velha */
+    /* v159: baixa se nao tem, se a do servidor e mais nova, ou se o
+       conteudo difere (hash). NUNCA usa atualizadoEm do projeto local:
+       abrir/salvar no outro aparelho bloqueava a arte nova (defeito
+       relatado 31/12). Arte local ainda nao subida (hash difere e
+       baixadoEm mais novo que a do servidor) nao volta pra velha. */
+    var _hashLocal159 = local.framePngData ? mkHashArte(local.framePngData) : "";
+    if(local.framePngData && m.framePng.hash && _hashLocal159 === m.framePng.hash) continue;
+    if(local.framePngData && (local.framePngBaixadoEm || 0) >= (m.framePng.atualizadoEm || 0) && !m.framePng.hash) continue;
     try{
       var r = await fetchTimeout(m.framePng.url + "?t=" + Date.now(), {}, 20000);
       if(!r.ok) continue;
       var blob = await r.blob();
       var data = await new Promise(function(res){ var rd = new FileReader(); rd.onload = function(){ res(rd.result); }; rd.onerror = function(){ res(""); }; rd.readAsDataURL(blob); });
       if(data){ local.framePngData = data; local.framePngNome = m.framePng.nome || "moldura.png"; local.framePngBaixadoEm = m.framePng.atualizadoEm || Date.now(); local.framePng=m.framePng; await idbPut("events", local);
-        try{ if(mkTipoDe(local)==="totem"){ localStorage.setItem("mk360TotemFrame:"+local.id,data); localStorage.setItem("mk360TotemFrameName:"+local.id,local.framePngNome); } }catch(e){} /* v140 */ }
+        /* v159: guarda OFFLINE neste aparelho (360 e Totem), pra usar
+           sem internet e sem depender do outro telefone */
+        try{ localStorage.setItem("mk360FrameOffline:"+local.id,data); localStorage.setItem("mk360FrameOfflineName:"+local.id,local.framePngNome);
+          if(mkTipoDe(local)==="totem"){ localStorage.setItem("mk360TotemFrame:"+local.id,data); localStorage.setItem("mk360TotemFrameName:"+local.id,local.framePngNome); } }catch(e){}
+        /* v159: projeto aberto/editando mostra a moldura nova na hora */
+        try{ if(typeof currentEventId!=="undefined" && currentEventId===local.id){ if(mkTipoDe(local)==="totem"){ if(typeof aplicarMolduraTotem==="function") aplicarMolduraTotem(data,local.framePngNome,false); } else if(typeof aplicarArteNormalizada==="function"){ aplicarArteNormalizada(data,local.framePngNome,false); } if(typeof updateCustomFrameUI==="function") updateCustomFrameUI(); } }catch(e){}
+        try{ mkSubirStatus("✅ Moldura sincronizada neste aparelho — guardada pra usar offline."); }catch(e){} }
     }catch(e){}
   }
 }
@@ -6990,11 +7014,12 @@ async function mkSubirImagemProjeto(ev, campoData, campoMeta, caminho, nomePadra
   var data = ev[campoData];
   if(!data) return true;
   var meta = ev[campoMeta];
-  if(meta && meta.path === caminho && (meta.atualizadoEm || 0) >= (ev.atualizadoEm || 0)) return true;
+  var _hash159 = mkHashArte(data); /* v159 */
+  if(meta && meta.path === caminho && meta.hash && meta.hash === _hash159) return true; /* v159: mesma arte nao re-sobe; arte trocada sobe sempre */
   var blob = await (await fetch(data)).blob();
   await sbUploadArquivo(caminho, blob, null, "csmm", {timeoutMs: 60000});
   ev[campoMeta] = {nome: ev[campoMeta === "framePng" ? "framePngNome" : "totemExtraName"] || nomePadrao,
-    path: caminho, url: sbPublicUrl(caminho) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size};
+    path: caminho, url: sbPublicUrl(caminho) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size, hash: _hash159}; /* v159 */
   return true;
 }
 async function mkSubirIndiceProjeto(ev){
@@ -17100,8 +17125,8 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v158';document.body.appendChild(selo);
-  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v158')av.textContent='v158';}seloVersao();setInterval(seloVersao,1500);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v159';document.body.appendChild(selo);
+  function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v159')av.textContent='v159';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
   ids.forEach(function(id){var e=document.getElementById(id);if(e)e.classList.add('mk-teste-escondido');});
@@ -17172,7 +17197,7 @@ body{background:#0a0a0c!important}
     if(window.__mk2Abrir){window.__mk2Abrir(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}else{abrirDireto(b.getAttribute(gal?'data-gallery':'data-open'),tipoDoCartao(b),gal?'galeria':'captura',b);}
   },true);
   /* Rodape sem confundir com oficial */
-  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v158')<0)f.textContent='v158';}
+  function rodapeTeste(){var f=document.getElementById('appVersionFoot');if(f&&f.textContent.indexOf('v159')<0)f.textContent='v159';}
   rodapeTeste();setInterval(rodapeTeste,1500);
   window.__mkTesteDesign={escondidos:document.querySelectorAll('.mk-teste-escondido').length,abrirDireto:abrirDireto};
 })();
@@ -20203,7 +20228,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v158";
+var VERSAO_PAGINA="mk-captura-360-v159";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
