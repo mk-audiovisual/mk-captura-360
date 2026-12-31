@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v170";
+var VERSAO="mk-captura-360-v171";
 window.__mkVersaoPagina=VERSAO;
 function recarregarNova(versaoNova){
   try{
@@ -580,7 +580,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v170";
+window.MK360_VERSION = "v171";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -17503,7 +17503,7 @@ body{background:#0a0a0c!important}
 <script id="mk-teste-design-js">
 (function(){
   try{var _qCli=new URLSearchParams(location.search);if(_qCli.get("clienteVideo")||_qCli.get("clienteDrive")||_qCli.get("clienteDrivePasta"))return;}catch(e){} /* cliente limpo 30/12: operador nao aparece na tela do cliente */
-  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v170';document.body.appendChild(selo);
+  var selo=document.createElement('div');selo.id='mkTesteSelo';selo.textContent='v171';document.body.appendChild(selo);
   function seloVersao(){var av=document.getElementById('appVersionTop');if(av&&av.textContent!=='v166')av.textContent='v166';}seloVersao();setInterval(seloVersao,1500);
   /* Excesso escondido (código intacto) — lista do plano, ele decide item a item */
   var ids=['btnEmail','grupoAtualInfo','grupoCodigo','ipLocal','btnDriveQrTotal'];
@@ -20607,7 +20607,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v170";
+var VERSAO_PAGINA="mk-captura-360-v171";
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -21625,6 +21625,188 @@ setTimeout(function(){window.__mkChave170();},800);
 setInterval(function(){window.__mkChave170();},5000);
 document.addEventListener("visibilitychange",function(){if(!document.hidden)setTimeout(function(){window.__mkChave170();},400);});
 window.addEventListener("online",function(){setTimeout(function(){window.__mkChave170();},400);});
+})();
+</script>
+
+<script>
+/* ===== v171: arte sincroniza no iPhone/Safari ao abrir (31/12 11:20) =====
+   Defeito dele: entrou pelo iPhone do Mikael e a arte 360 nao tinha
+   sincronizado, nao estava no celular dele.
+   Causas provaveis no caminho antigo: (1) a rodada v168 esperava a
+   sincronizacao COMPLETA do grupo (sequencial: subir molduras, baixar
+   indice fragmento a fragmento, descoberta de pastas) ANTES de conferir
+   a arte — na primeira abertura do iPhone isso demora ou pendura, e o
+   fetchTimeout so limita o cabecalho, nao o corpo (blob/json sem prazo);
+   (2) baixarArte168 recusava arquivo cujo tipo nao viesse "image/*"
+   (servidor/apoio pode mandar application/octet-stream) e o FileReader
+   nao tinha prazo; (3) a copia offline dependia de localStorage (cota
+   pequena no Safari, arte PNG grande nao cabe) e do projeto inteiro no
+   IndexedDB, que o Safari pode limpar (PWA e Safari tem gavetas
+   separadas) — sem copia, cada abertura dependia de tudo dar certo.
+   Correcao: ARTE PRIMEIRO, sem esperar o grupo. Ao abrir, ao voltar pra
+   aba (visibility/pageshow/focus/online) e de 20 em 20s ate sincronizar:
+   restaura na hora a copia offline propria (IndexedDB mk360-arte171,
+   pede armazenamento persistente), baixa direto do Servidor MK e do
+   apoio em paralelo com prazo TOTAL, aceita octet-stream validando a
+   assinatura da imagem (PNG/JPEG/WebP) e corrigindo o tipo, compara o
+   hash, substitui a antiga na tela/previa/camera e guarda offline.
+   Sem HEAD (Safari/Cloudflare pode recusar): GET direto no-store.
+   Arte local nova ainda nao subida nunca volta pra velha. Aviso em
+   portugues. v170 entra direto, v168/v167/v166/v164 mantidos. */
+(function(){
+"use strict";
+try{var _q=new URLSearchParams(location.search);if(_q.get("clienteVideo")||_q.get("clienteDrive")||_q.get("clienteDrivePasta"))return;}catch(e){}
+var FIXO="https://servidor.mkaudiovisualoficial.com.br";
+function status171(txt,erro){try{if(typeof mkSubirStatus==="function")mkSubirStatus(txt,erro);}catch(e){}}
+function hash171(data){try{if(typeof mkHashArte==="function")return mkHashArte(data);}catch(e){}if(!data)return"";var h=5381,p=Math.max(1,Math.floor(data.length/4096));for(var i=0;i<data.length;i+=p)h=((h<<5)+h+data.charCodeAt(i))>>>0;return data.length+"-"+h.toString(36);}
+/* prazo TOTAL: cabecalho + corpo, nao so o comeco da resposta */
+function comPrazo171(promessa,ms){return Promise.race([promessa,new Promise(function(_,rej){setTimeout(function(){rej(new Error("prazo"));},ms);})]);}
+function tipoPorAssinatura171(bytes){
+  if(bytes.length>8&&bytes[0]===0x89&&bytes[1]===0x50&&bytes[2]===0x4E&&bytes[3]===0x47)return"image/png";
+  if(bytes.length>3&&bytes[0]===0xFF&&bytes[1]===0xD8&&bytes[2]===0xFF)return"image/jpeg";
+  if(bytes.length>12&&bytes[0]===0x52&&bytes[1]===0x49&&bytes[2]===0x46&&bytes[3]===0x46&&bytes[8]===0x57&&bytes[9]===0x45&&bytes[10]===0x42&&bytes[11]===0x50)return"image/webp";
+  if(bytes.length>6&&bytes[0]===0x47&&bytes[1]===0x49&&bytes[2]===0x46)return"image/gif";
+  return"";
+}
+async function baixar171(url){
+  var sep=url.indexOf("?")>=0?"&":"?";
+  var tentativas=[url+sep+"t="+Date.now(),url];
+  for(var i=0;i<tentativas.length;i++){
+    try{
+      var ctrl=(typeof AbortController!=="undefined")?new AbortController():null;
+      var timer=ctrl?setTimeout(function(){try{ctrl.abort();}catch(e){}},20000):null;
+      var op={cache:"no-store"};if(ctrl)op.signal=ctrl.signal;
+      var r=await comPrazo171(fetch(tentativas[i],op),22000);
+      if(timer)clearTimeout(timer);
+      if(!r||!r.ok)continue;
+      var buf=await comPrazo171(r.arrayBuffer(),22000);
+      if(!buf||buf.byteLength<100)continue;
+      var bytes=new Uint8Array(buf);
+      var tipo=tipoPorAssinatura171(bytes);
+      if(!tipo)continue; /* nao e imagem de verdade (erro/HTML disfarcado) */
+      var blob=new Blob([buf],{type:tipo});
+      var data=await comPrazo171(new Promise(function(res){var rd=new FileReader();rd.onload=function(){res(rd.result);};rd.onerror=function(){res("");};rd.readAsDataURL(blob);}),15000);
+      if(data&&String(data).indexOf("data:image")===0)return String(data);
+    }catch(e){/* tenta sem a marca de tempo / proxima fonte */}
+  }
+  return"";
+}
+/* copia offline PROPRIA, fora do localStorage que estoura no Safari */
+function idb171(){return new Promise(function(res,rej){var r=indexedDB.open("mk360-arte171",1);r.onupgradeneeded=function(){r.result.createObjectStore("artes");};r.onsuccess=function(){res(r.result);};r.onerror=function(){rej(r.error);};});}
+async function guardarOffline171(ev,data){
+  try{var db=await idb171();await new Promise(function(res){var tx=db.transaction("artes","readwrite");tx.objectStore("artes").put({data:data,hash:hash171(data),nome:ev.framePngNome||"moldura.png",em:Date.now()},ev.id);tx.oncomplete=res;tx.onerror=res;});}catch(e){}
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){}
+  try{localStorage.setItem("mk360FrameOffline:"+ev.id,data);localStorage.setItem("mk360FrameOfflineName:"+ev.id,ev.framePngNome||"moldura.png");}catch(e){/* cota do Safari: a copia do IndexedDB acima e a que vale */}
+}
+async function lerOffline171(id){
+  try{var db=await idb171();return await new Promise(function(res){var rq=db.transaction("artes").objectStore("artes").get(id);rq.onsuccess=function(){res(rq.result||null);};rq.onerror=function(){res(null);};});}catch(e){return null;}
+}
+function fontes171(ev){
+  var urls=[];
+  urls.push(FIXO+"/midia/mk360-teste/"+encodeURIComponent(String(ev.id)+"__moldura.png"));
+  try{if(ev.framePng&&ev.framePng.url)urls.push(String(ev.framePng.url));}catch(e){}
+  try{if(ev.framePng&&ev.framePng.path&&typeof sbPublicUrl==="function")urls.push(sbPublicUrl(ev.framePng.path));}catch(e){}
+  try{if(typeof galMolduraPath==="function"&&typeof sbPublicUrl==="function")urls.push(sbPublicUrl(galMolduraPath(ev.id)));}catch(e){}
+  return urls.filter(function(v,i){return v&&urls.indexOf(v)===i;});
+}
+function naTela171(ev){try{return (typeof currentEventId!=="undefined"&&currentEventId===ev.id)||(typeof editingEventId!=="undefined"&&editingEventId===ev.id);}catch(e){return false;}}
+async function aplicar171(ev,data,origem){
+  ev.framePngData=data;
+  ev.framePngNome=(ev.framePng&&ev.framePng.nome)||ev.framePngNome||"moldura.png";
+  ev.framePngBaixadoEm=(ev.framePng&&ev.framePng.atualizadoEm)||Date.now();
+  if(ev.cfg&&ev.cfg.framePngRemovidoEm&&!ev.cfg.framePngRemovidoExplicito164)delete ev.cfg.framePngRemovidoEm;
+  try{if(typeof idbPut==="function")await idbPut("events",ev);}catch(e){}
+  await guardarOffline171(ev,data);
+  if(naTela171(ev)&&typeof molduraAplicar162==="function")molduraAplicar162(ev,data);
+  try{if(typeof loadEvents==="function")loadEvents();}catch(e){}
+  status171("✅ Arte nova sincronizada neste aparelho ("+origem+") — na tela e guardada pra usar offline.");
+  return true;
+}
+var _rodando171=false,_sincronizado171={},_timer171=null;
+async function conferirProjeto171(ev){
+  if(!ev||!ev.id)return false;
+  if(ev.cfg&&ev.cfg.framePngRemovidoExplicito164&&!ev.framePngData)return true; /* removida de proposito nao volta */
+  var meta=ev.framePng||null;
+  var hashLocal=ev.framePngData?hash171(ev.framePngData):"";
+  /* arte local nova ainda nao subida: nunca volta pra velha */
+  var localPendente=!!(ev.framePngData&&meta&&meta.hash&&hashLocal!==meta.hash&&(ev.framePngBaixadoEm||0)>=(meta.atualizadoEm||0));
+  if(localPendente)return true;
+  /* 1) copia offline propria aparece na hora, sem esperar rede */
+  if(!ev.framePngData){
+    var off=await lerOffline171(ev.id);
+    if(off&&off.data&&String(off.data).indexOf("data:image")===0){
+      ev.framePngData=off.data;ev.framePngNome=off.nome||ev.framePngNome||"moldura.png";hashLocal=hash171(off.data);
+      try{if(typeof idbPut==="function")await idbPut("events",ev);}catch(e){}
+      if(naTela171(ev)&&typeof molduraAplicar162==="function")molduraAplicar162(ev,off.data);
+    }
+  }
+  /* 2) rede: Servidor MK e apoio em paralelo, vale a arte mais nova */
+  var urls=fontes171(ev);
+  var baixadas=await Promise.all(urls.map(function(u){return baixar171(u).catch(function(){return"";});}));
+  var melhor="",melhorOrigem="";
+  for(var i=0;i<baixadas.length;i++){
+    var d=baixadas[i];if(!d)continue;
+    var hd=hash171(d);
+    if(hd===hashLocal){_sincronizado171[ev.id]=1;return true;} /* ja e a mesma: sincronizado */
+    if(meta&&meta.hash&&hd===meta.hash){melhor=d;melhorOrigem=i===0?"Servidor MK":"apoio";break;} /* hash do indice = verdade */
+    if(!melhor){melhor=d;melhorOrigem=i===0?"Servidor MK":"apoio";}
+  }
+  if(melhor){
+    /* so substitui se for a do indice, se nao tinha arte, se a local
+       era a do indice antigo (MK trouxe nova) ou se a local e velha */
+    var pode=!hashLocal||(meta&&meta.hash&&hash171(melhor)===meta.hash)||(meta&&meta.hash&&hashLocal===meta.hash)||!meta||(ev.framePngBaixadoEm||0)<((meta&&meta.atualizadoEm)||0);
+    if(pode){await aplicar171(ev,melhor,melhorOrigem);_sincronizado171[ev.id]=1;return true;}
+    return true;
+  }
+  return !!hashLocal;
+}
+async function rodada171(){
+  if(_rodando171)return;_rodando171=true;
+  try{
+    if(typeof idbAll!=="function")return;
+    var evs=await idbAll("events");
+    var faltou=false;
+    if(!evs.length){
+      /* aparelho novo sem projeto ainda: grupo traz o projeto, com prazo,
+         e a arte confere logo em seguida (nao fica esperando pra sempre) */
+      status171("🔄 Baixando os projetos e a arte neste aparelho…");
+      try{if(typeof sincronizarGaleriaCompartilhada==="function")await comPrazo171(sincronizarGaleriaCompartilhada({tempoReal:true}),30000);}catch(e){}
+      evs=await idbAll("events");
+    }
+    for(var i=0;i<evs.length;i++){
+      try{if(!await conferirProjeto171(evs[i]))faltou=true;}catch(e){faltou=true;}
+    }
+    if(faltou){
+      status171("⚠️ Arte ainda não chegou neste aparelho. Tentando de novo sozinho…",true);
+      agendar171(10000);
+    }
+  }catch(e){agendar171(10000);}
+  finally{_rodando171=false;}
+}
+function agendar171(ms){if(_timer171)clearTimeout(_timer171);_timer171=setTimeout(function(){rodada171().catch(function(){});},ms||800);}
+window.__mkRodada171=rodada171;
+/* abrir projeto: arte guardada entra na tela na hora e confere a nova */
+try{
+  if(typeof openEvent==="function"&&!window.__mkOpen171){
+    window.__mkOpen171=true;var _open171=openEvent;
+    openEvent=async function(id){var r=await _open171(id);
+      setTimeout(async function(){try{
+        var ev=(typeof idbGet==="function")?await idbGet("events",id):null;
+        if(ev){
+          if(!ev.framePngData){var off=await lerOffline171(id);if(off&&off.data){ev.framePngData=off.data;ev.framePngNome=off.nome||ev.framePngNome;}}
+          if(ev.framePngData&&typeof molduraAplicar162==="function")molduraAplicar162(ev,ev.framePngData);
+          await conferirProjeto171(ev);
+        }
+      }catch(e){}},150);
+      return r;};
+  }
+}catch(e){}
+setTimeout(function(){rodada171().catch(function(){});},600);
+setInterval(function(){rodada171().catch(function(){});},20000);
+document.addEventListener("visibilitychange",function(){if(!document.hidden)agendar171(400);});
+window.addEventListener("pageshow",function(){agendar171(400);});
+window.addEventListener("online",function(){agendar171(400);});
+window.addEventListener("focus",function(){agendar171(400);});
 })();
 </script>
 </body>
