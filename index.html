@@ -3227,7 +3227,7 @@ function setMusicTrack(track, opts){
   try{ if(musicEl){ musicEl.pause(); } }catch(e){}
   musicEl = new Audio();
   musicEl.crossOrigin = "anonymous";
-  musicEl.preload = "auto";
+  musicEl.preload = "metadata"; /* v161: nao baixa a previa inteira em dobro no toque (travava o celular) */
   musicEl.loop = false; /* v154: repete voltando ao ponto escolhido (onended abaixo), nao ao zero */
   musicEl.src = chosenTrack.preview_url; /* toca na hora para ouvir a prévia; o blob (abaixo) só troca a fonte no render */
   musicEl.onended = function(){ musicaRepetir154(this); };
@@ -3236,15 +3236,33 @@ function setMusicTrack(track, opts){
      iTunes e Spotify hoje devolvem Access-Control-Allow-Origin: *, então o
      fetch passa — mas se um dia o servidor bloquear, o vídeo não sai mudo
      em silêncio: musicFetchFailed avisa em português na tela. */
-  musicBlobPending = musicFetchTrackBlob(chosenTrack.preview_url, ++musicFetchSeq);
+  /* v161: o download do blob espera a previa comecar a tocar (ou 2s).
+     Antes: audio tocando + fetch da mesma previa + salvar projeto +
+     sincronizacao completa, tudo no toque, com a camera ligada = travava. */
+  musicBlobPending = musicFetchTrackBlobAdiado161(chosenTrack.preview_url, ++musicFetchSeq, musicEl);
   spUpdateChosenUI();
   try{ musicStartUI(); }catch(e){} /* v42 */
   musicUnlockAudio(); /* gesto (toque na música): cria/retoma o AudioContext aqui, não só no render */
-  if(!opts.skipSave) spSaveTrackToEvent();
+  if(!opts.skipSave) spSaveTrackAgendado161(); /* v161: salvar fora do toque */
 }
 /* Baixa a prévia e devolve o ObjectURL (ou null quando falhar). O seq
    evita que o download de uma música antiga sobrescreva a música atual,
    quando o usuário troca de música rápido. */
+var _musicFetchStart161 = null;
+function musicFetchTrackBlobAdiado161(url, seq, el){
+  return new Promise(function(resolve){
+    var comecou = false;
+    function comecar(){
+      if(comecou) return; comecou = true;
+      try{ if(el) el.removeEventListener("playing", comecar); }catch(e){}
+      if(seq !== musicFetchSeq){ resolve(null); return; }
+      resolve(musicFetchTrackBlob(url, seq));
+    }
+    _musicFetchStart161 = comecar;
+    try{ if(el) el.addEventListener("playing", comecar); }catch(e){}
+    setTimeout(comecar, 2000);
+  });
+}
 async function musicFetchTrackBlob(url, seq){
   try{
     var r = await fetch(url);
@@ -3307,6 +3325,7 @@ function musicWarmupInGesture(){
    (Antes eram 4 s: o blob já baixa desde que a música foi escolhida, então
    esperar 4 s aqui era tempo parado — a URL direta também grava.) */
 async function musicSwapToBlob(){
+  if(!musicBlobURL && _musicFetchStart161){ try{ _musicFetchStart161(); }catch(e){} } /* v161: render nao espera o adiamento */
   if(!musicBlobURL && musicBlobPending){
     try{ await Promise.race([musicBlobPending, new Promise(function(r){ setTimeout(r, 2000); })]); }catch(e){}
   }
@@ -3374,7 +3393,7 @@ function spTogglePreview(){
   try{
     if(musicEl.paused){
       setMusicAudivel(true); /* ouvir a previa da musica e escolha da pessoa */
-      musicEl.currentTime = musicStartSec || 0; /* v42: ouve do ponto escolhido */
+      if((musicStartSec||0) > 0 && musicEl.readyState >= 1){ try{ musicEl.currentTime = musicStartSec; }catch(e){} } /* v161: sem seek no zero/sem metadado (engasgava no toque); v42 ponto escolhido mantido */
       var p = musicEl.play();
       if(p && p.catch) p.catch(function(){});
       if(btn) btn.textContent = "⏸ Parar prévia";
@@ -3398,7 +3417,19 @@ function clearMusicTrack(skipSave){
   }
   var c = $("spChosen"); if(c) c.innerHTML = "";
   if(hadTrack){ musicStartSec = 0; try{ musicStartUI(); }catch(e){} } /* v42 */
-  if(!skipSave) spSaveTrackToEvent();
+  if(!skipSave) spSaveTrackAgendado161(); /* v161 */
+}
+var _spSaveTimer161 = null;
+function spSaveTrackAgendado161(){
+  /* v161: junta toques seguidos e salva 1,5s depois, fora do toque.
+     Salvar le/grava o projeto inteiro no banco do aparelho (com a
+     moldura dentro) — no toque, com camera ligada, travava o celular. */
+  if(_spSaveTimer161) clearTimeout(_spSaveTimer161);
+  _spSaveTimer161 = setTimeout(function(){
+    _spSaveTimer161 = null;
+    var salvar = function(){ try{ spSaveTrackToEvent(); }catch(e){} };
+    if(window.requestIdleCallback) requestIdleCallback(salvar, {timeout:3000}); else salvar();
+  }, 1500);
 }
 async function spSaveTrackToEvent(){
   try{
@@ -3414,7 +3445,7 @@ async function spSaveTrackToEvent(){
     ev.cfg = Object.assign({}, ev.cfg || {}, {musicStart: musicStartSec || 0}); /* v42 */
     ev.atualizadoEm = Date.now();
     await idbPut("events", ev);
-    try{ agendarSyncGaleria(); }catch(e){} /* v42 */ try{ if(typeof v135SalvarProjetoServidor==="function")v135SalvarProjetoServidor(ev).catch(function(){}); }catch(e){} /* v142: musica escolhida no projeto.json */
+    /* v161: SEM sincronizacao completa da galeria ao escolher musica (ela le todos os projetos/molduras e travava o celular); o projeto.json leve abaixo leva a musica pro outro aparelho. */ try{ if(typeof v135SalvarProjetoServidor==="function")v135SalvarProjetoServidor(ev).catch(function(){}); }catch(e){} /* v142: musica escolhida no projeto.json */
   }catch(e){}
 }
 function spRestoreFromEvent(ev){
