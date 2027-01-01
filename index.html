@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v207";
+var VERSAO="mk-captura-360-v208";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -56,6 +56,40 @@ try{
     if(!m||!m[1]||m[1]===VERSAO) return;
     var versaoNova=m[1];
     if(_numV181(versaoNova)<=_numV181(VERSAO)) return; /* antiga/alternando: nunca pra tras */
+    /* v208 TRAVA DE EVENTO: atualizacao NUNCA instala sozinha com
+       projeto/evento ativo ou fila de envio pendente (31/12: v204-v207
+       cairam no celular do Mikael no meio do evento, cada recarga
+       matou copia/fila em memoria e QR/WhatsApp/foto pararam).
+       So avisa o operador; instala quando ele mandar ou fora do evento. */
+    var _ativo208=false;
+    try{
+      var _ts208=parseInt(localStorage.getItem("mk360_evento_ativo208")||"0",10);
+      var _fila208=JSON.parse(localStorage.getItem("mk360_sb_fila")||"[]");
+      _ativo208=(_ts208 && Date.now()-_ts208<12*3600*1000) || (Array.isArray(_fila208)&&_fila208.length>0);
+    }catch(e){}
+    if(_ativo208){
+      try{ localStorage.setItem("mk360_atualizacao_pendente208",versaoNova); }catch(e){}
+      var _avisa208=function(){
+        try{
+          if(document.body&&document.body.classList.contains("totem")&&!document.documentElement.classList.contains("mk-op")) return; /* cliente Totem nao ve */
+          if(document.getElementById("mk208Atualizar")) return;
+          var b=document.createElement("button"); b.id="mk208Atualizar"; b.type="button";
+          b.textContent="⬆ Atualização pronta ("+versaoNova.replace("mk-captura-360-","")+") — tocar só fora do evento";
+          b.style.cssText="position:fixed;left:12px;right:12px;bottom:12px;z-index:99999;background:#f5c542;color:#111;border:0;border-radius:14px;padding:15px;font:800 16px system-ui;box-shadow:0 6px 24px rgba(0,0,0,.5)";
+          b.onclick=function(){
+            if(!confirm("Atualizar agora? Faça isso fora do evento, sem cliente esperando QR.")) return;
+            try{ localStorage.removeItem("mk360_evento_ativo208"); localStorage.removeItem("mk360_atualizacao_pendente208"); }catch(e){}
+            if("serviceWorker" in navigator){ navigator.serviceWorker.getRegistration().then(function(reg){
+              if(reg&&reg.update) return reg.update().then(function(){ if(reg.waiting) reg.waiting.postMessage({type:"SKIP_WAITING"}); });
+            }).catch(function(){}); }
+            setTimeout(function(){ recarregarNova(versaoNova); },1200);
+          };
+          document.body.appendChild(b);
+        }catch(e){}
+      };
+      if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",_avisa208); else _avisa208();
+      return; /* fica na versao do evento, sem recarregar */
+    }
     var chave="mk360_auto_"+versaoNova, agora=Date.now();
     try{
       var ultima=parseInt(localStorage.getItem(chave)||"0",10);
@@ -5560,6 +5594,7 @@ async function openEvent(id){
   if(!ev) return;
   mkRegistrarTipoProjeto(ev);
   currentEventId = id;
+  try{ localStorage.setItem("mk360_evento_ativo208",String(Date.now())); }catch(e){} /* v208 trava atualizacao no evento */
   $("eventOpen").style.display = "block";
   $("evOpenTitle").textContent = "📁 " + ev.name;
   $("evOpenMeta").textContent = (ev.client ? "Cliente: " + ev.client + " • " : "") + (ev.date ? "Data: " + ev.date.split("-").reverse().join("/") : "");
@@ -5927,6 +5962,15 @@ async function saveFinalVideo(snap){
     var name = snap ? snap.name : ((_blob128.type === "image/gif" ? "gif-360-" : (_blob128.type && _blob128.type.indexOf("image/") === 0 ? "foto-mk-" : "video-360-")) + String(count).padStart(2,"0") + (guest ? "-" + guest : "") + ext); /* v53/v128 nome do QR instantaneo */
     var rec = {id: snap ? snap.id : uid(), grupo: galGrupo(), tipoProjeto: snap ? snap.tipo : mkTipoDe(ev), areaPasta: mkAreaPasta(snap ? snap.tipo : ev), atualizadoEm: Date.now(), eventId: evId, name: name, blob: _blob128, fxLabel: fxLabel, guest: ((snap ? snap.guest : "") || "").trim(), consent: snap ? !!snap.consent : !!($("chkConsent") && $("chkConsent").checked), createdAt: Date.now(), hostedLink: ((snap ? snap.hosted : $("hostedLink").value) || "").trim(), sbPath: "", sbLink: "", sbUploadedAt: 0, sbCreatedAt: ""};
     await idbPut("videos", rec);
+    try{ localStorage.setItem("mk360_evento_ativo208",String(Date.now())); }catch(e){} /* v208 */
+    try{ /* v208: copia WhatsApp/QR guardada NO APARELHO (IndexedDB), nao so na memoria — recarga/atualizacao nao mata a copia */
+      if(window._mk134WhatsPromise && _blob128 && _blob128.type==="video/mp4"){
+        window._mk134WhatsPromise.then(async function(copia208){
+          if(!copia208) return;
+          try{ var r208=await idbGet("videos",rec.id); if(r208 && !r208.copiaWhats208){ r208.copiaWhats208=copia208; await idbPut("videos",r208); if(lastSavedVideo&&lastSavedVideo.id===rec.id) lastSavedVideo=r208; } }catch(e){}
+        }).catch(function(){});
+      }
+    }catch(e){}
     if(!snap || window._mk128AtualId === snap.id) $("finalInfo").textContent += " Salvo no aparelho, na pasta do evento \"" + ev.name + "\".";
     await renderVideos();
     return rec;
@@ -6116,6 +6160,7 @@ $("btnBackCreateEvent").addEventListener("click", function(){
   showScreen("screen-events");
 });
 $("btnCloseEvent").addEventListener("click", function(){
+  try{ localStorage.removeItem("mk360_evento_ativo208"); }catch(e){} /* v208 fora do evento: atualizacao liberada */
   currentEventId = null; window.v118TipoAberto = null; $("eventOpen").style.display = "none"; loadEvents(); showScreen("screen-events"); /* v94: nao fica na galeria de evento fechado com botoes mortos */
 });
 $("btnDownloadAll").addEventListener("click", async function(){
@@ -6444,6 +6489,7 @@ async function sbBlobParaEnvioCru(v){
      Cobre a corrida entre o fim do render e o fim do saveFinalVideo. */
   if(v.blob === finalBlob && finalBlobLight) return {blob: finalBlobLight, leve: true};
   if(lightBlobs[v.id]) return {blob: lightBlobs[v.id], leve: true};
+  if(v.copiaWhats208) return {blob: v.copiaWhats208, leve: true, copiaPronta204: true}; /* v208 copia guardada no aparelho */
   /* v204 QR RAPIDO: a copia 478x850 1,6Mbps que nasce no render
      (~7MB em 36s, mesmo AAC/moldura) e o arquivo do QR. Antes ela era
      ignorada aqui: master de 36s passava de 18MB, caia no
@@ -6527,6 +6573,14 @@ async function sbProcessarFila(){
   await sbEnfileirarPendentes();
   var fila = sbFilaGet();
   if(!fila.length) return 0;
+  /* v208: foto do Totem (leve) passa na frente dos videos da fila —
+     foto nao espera video de 12MB subir pra QR liberar */
+  try{
+    var _ord208=[];
+    for(var _i208=0;_i208<fila.length;_i208++){ var _v208=await idbGet("videos",fila[_i208].id); _ord208.push({item:fila[_i208],foto:!!(_v208&&_v208.blob&&isPhotoBlob(_v208.blob))}); }
+    _ord208.sort(function(a,b){ return (b.foto?1:0)-(a.foto?1:0); });
+    fila=_ord208.map(function(x){ return x.item; });
+  }catch(e){}
   sbFilaProcessando = true;
   var enviados = 0;
   try{
@@ -12282,7 +12336,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     try{ enc.close(); }catch(e){}
     if(erro) throw erro;
     /* ordem de saida = ordem de decodificacao; NAO ordenar por pts */
-    if(!avcC || samples.length < total * (opt134 ? 0.80 : 0.98)) /* v206: copia realtime no Android descarta quadro; exigir 98% matava a copia (QR subia master 12,5MB, WhatsApp nao carregava). Mux usa pts real de cada quadro, duracao exata. Master segue 98% */
+    if(!avcC || samples.length < total * (opt134 ? 0.70 : 0.98)) /* v206: copia realtime no Android descarta quadro; exigir 98% matava a copia (QR subia master 12,5MB, WhatsApp nao carregava). Mux usa pts real de cada quadro, duracao exata. Master segue 98% */
       throw new Error("amostras-insuficientes:" + samples.length + "/" + total);
     return {width:W, height:H, fps:fps, avcC:avcC, samples:samples, esperado:total};
   }
@@ -15912,7 +15966,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       await enc.flush();
       try{enc.close();}catch(e){}
       if(erro)throw erro;
-      if(!avcC||samples.length<total*0.85)throw new Error("copia-esparsa:"+samples.length+"/"+total);
+      if(!avcC||samples.length<total*0.70)throw new Error("copia-esparsa:"+samples.length+"/"+total);
       var audio=null;
       try{audio=await codificarAudio124(blob,dur);}catch(e){audio=null;}
       var bytes=window.mkMuxMp4({video:{width:W,height:H,fps:FPS,avcC:avcC,samples:samples},audio:audio});
@@ -16925,6 +16979,7 @@ async function enviarWhats134(blob,name){
   /* copia pronta: compartilha no mesmo toque, sem perder o gesto */
   var copia=null;
   try{if(window._mk206WhatsPronto&&window._mk206WhatsPronto.master===blob)copia=window._mk206WhatsPronto.copia;}catch(e){} /* v206 2o toque compartilha na hora */
+  try{if(!copia&&typeof lastSavedVideo!=="undefined"&&lastSavedVideo&&lastSavedVideo.copiaWhats208&&(lastSavedVideo.blob===blob||(lastSavedVideo.blob&&blob&&lastSavedVideo.blob.size===blob.size)))copia=lastSavedVideo.copiaWhats208;}catch(e){} /* v208 */
   try{if(!copia&&window._mk134Whats&&window._mk134Whats.copia&&(window._mk134Whats.master===blob||blob===(typeof finalBlob!=="undefined"?finalBlob:null)||(window._mk134Whats.master&&window._mk134Whats.master.size===blob.size)))copia=window._mk134Whats.copia;}catch(e){}
   if(!copia&&window._mk134WhatsPromise){
     if(typeof toast==="function")toast("Preparando o vídeo pro WhatsApp…");
@@ -16934,8 +16989,11 @@ async function enviarWhats134(blob,name){
     try{ copia=await Promise.race([gerarCopia134(blob),new Promise(function(r){setTimeout(function(){r(null);},20000);})]); }catch(e){ copia=null; } /* v206 */
   }
   if(!copia){
-    window._mk206WhatsPronto={master:blob,copia:blob}; /* v206 master pronto: proximo toque envia sem esperar */
-    if(typeof toast==="function")toast("Vídeo pronto ✅ Toque de novo no WhatsApp — agora envia na hora.");
+    /* v208: NUNCA mandar o master pro WhatsApp (720x1280 pesado, o
+       WhatsApp recusa processar — era o erro voltando). A copia
+       continua gerando em segundo plano e fica pronta pro proximo toque. */
+    try{ gerarCopia134(blob).then(function(c208){ if(c208) window._mk206WhatsPronto={master:blob,copia:c208}; }).catch(function(){}); }catch(e){}
+    if(typeof toast==="function")toast("Ainda preparando a cópia pro WhatsApp… toque de novo em alguns segundos.");
     return;
   }
   var file=new File([copia],nome,{type:"video/mp4"});
