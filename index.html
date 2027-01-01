@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v204";
+var VERSAO="mk-captura-360-v205";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -597,7 +597,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v204";
+window.MK360_VERSION = "v205";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -12219,8 +12219,8 @@ body.totem #screen-capture #btnRec{display:none!important}
     for(var c = 0; c < codecs.length && !cfg; c++){
       for(var bm = 0; bm < 2 && !cfg; bm++){
         var cand = {codec:codecs[c], width:W, height:H, bitrate:bitsEnc, framerate:fps,
-                    avc:{format:"avc"}, latencyMode:"quality"}; /* v195: compartilhar/copia de volta ao jeito v190 */
-        if(bm === 0) cand.bitrateMode = "variable"; /* v195: como v190 */
+                    avc:{format:"avc"}, latencyMode: opt134 ? "realtime" : "quality"}; /* v205: copia WhatsApp SEM B-frames (mux da copia nao escreve ctts; B-frame = WhatsApp nao processa). Master segue quality como v195 */
+        if(bm === 0) cand.bitrateMode = opt134 ? "constant" : "variable"; /* v205: copia CBR do modelo; master VBR como v190 */
         try{
           if(window.VideoEncoder.isConfigSupported){
             var sup = await VideoEncoder.isConfigSupported(cand);
@@ -12258,7 +12258,7 @@ body.totem #screen-capture #btnRec{display:none!important}
            processar mesmo com 8,7MB (erro real 26/12). */
         colorSpace: {primaries:"bt709", transfer:"bt709", matrix:"bt709", fullRange:false}
       });
-      enc.encode(frame, {keyFrame: i % (fps * 2) === 0}); /* v195: como v190 */
+      enc.encode(frame, {keyFrame: i % (opt134 ? fps : fps * 2) === 0}); /* v205: copia keyframe 1s (modelo); master 2s como v190 */
       frame.close();
       if(!opt134 && i % 24 === 23 && typeof setProg === "function")
         setProg(15 + Math.round(i / total * 80), "Gerando vídeo final... " + Math.round(i / total * 100) + "%");
@@ -12499,7 +12499,7 @@ body.totem #screen-capture #btnRec{display:none!important}
       window._mk134WhatsPromise = (async function(){
         await new Promise(function(r){ setTimeout(r, 1200); }); /* v204: copia QR/WhatsApp nasce logo (era 8s); cliente nao fica no 0% esperando ela */
         try{
-          var v134 = await codificarVideo89(_order134, _fps134, {w:478, h:850, bits:1600000,
+          var v134 = await codificarVideo89(_order134, _fps134, {w:478, h:850, bits:1180000, /* v205: padrao do modelo aceito */
             codecs:["avc1.64001F","avc1.640028","avc1.4D401F","avc1.42E01F"]});
           var a134 = _audio134;
           if(!a134){ try{ a134 = await codificarSilencio89(_order134.length / _fps134); }catch(e){} }
@@ -16679,9 +16679,13 @@ function muxWhatsMp4(cfg){
   function desc(tag,payload){return u8c([new Uint8Array([tag,0x80,0x80,0x80,payload.length]),payload]);}
 
   function buildMoov(offV,offA){
+    var avcC205=v.avcC;
+    try{ if(window.mkCorrigirAvcC) avcC205=window.mkCorrigirAvcC(v.avcC); }catch(e205){} /* v205: SPS faixa limitada BT.709 (Android ignora fullRange:false e o WhatsApp recusa yuvj420p; master ja corrigia, copia nao) */
     var avc1=box("avc1",u8c([new Uint8Array(6),u16(1),u16(0),u16(0),u32(0),u32(0),u32(0),
       u16(v.width),u16(v.height),u32(0x480000),u32(0x480000),u32(0),u16(1),
-new Uint8Array(32),u16(0x18),new Uint8Array([255,255]),box("avcC",v.avcC)]));
+new Uint8Array(32),u16(0x18),new Uint8Array([255,255]),box("avcC",avcC205),
+      box("pasp",u8c([u32(1),u32(1)])),
+      box("colr",u8c([sB("nclc"),u16(1),u16(1),u16(1)]))])); /* v205: pasp/colr do modelo */
     var chaves=[];v.samples.forEach(function(s,i){if(s.key)chaves.push(i+1);});
     if(!chaves.length)chaves.push(1);
     var stssP=[u32(chaves.length)];chaves.forEach(function(k){stssP.push(u32(k));});
@@ -16696,7 +16700,7 @@ new Uint8Array(32),u16(0x18),new Uint8Array([255,255]),box("avcC",v.avcC)]));
       var maior=0;a.samples.forEach(function(s){if(s.data.length>maior)maior=s.data.length;});
       var bufferDB=Math.max(1024,Math.min(0xffffff,maior*4));
       var decCfg=desc(0x04,u8c([new Uint8Array([0x40,0x15,(bufferDB>>16)&255,(bufferDB>>8)&255,bufferDB&255]),
-        u32(160000),u32(128000),desc(0x05,asc)]));
+        u32(Math.round((a.bitrate||128000)*1.25)),u32(a.bitrate||128000),desc(0x05,asc)])); /* v205: esds declara o AAC real (192k), nao 128k */
       var esds=fullBox("esds",0,desc(0x03,u8c([new Uint8Array([0,2,0]),decCfg,desc(0x06,new Uint8Array([0x02]))])));
       var mp4a=box("mp4a",u8c([new Uint8Array(6),u16(1),new Uint8Array(8),
         u16(a.channels),u16(16),u16(0),u16(0),u32(a.sampleRate*65536),esds]));
@@ -16795,7 +16799,7 @@ async function gerarCopia134(blob){
       var codecs=["avc1.64001F","avc1.640028","avc1.4D401F","avc1.42E01F"],cfg=null;
       for(var c=0;c<codecs.length&&!cfg;c++){
         var cand={codec:codecs[c],width:W,height:H,bitrate:VBITS,framerate:FPS,
-          avc:{format:"avc"},latencyMode:"quality" /* v166 */,bitrateMode:"constant"};
+          avc:{format:"avc"},latencyMode:"realtime" /* v205: sem B-frames na copia */,bitrateMode:"constant"};
         try{
           if(window.VideoEncoder.isConfigSupported){
             var sup=await VideoEncoder.isConfigSupported(cand);
