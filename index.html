@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v205";
+var VERSAO="mk-captura-360-v206";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -597,7 +597,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v205";
+window.MK360_VERSION = "v206";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -6450,11 +6450,11 @@ async function sbBlobParaEnvioCru(v){
      reencodificarLeve EM TEMPO REAL (36s de 0% no cliente) e depois
      ainda subia ~21MB a 4,6Mbps. */
   try{
-    if(window._mk134Whats && window._mk134Whats.copia && (window._mk134Whats.master===v.blob || v.blob===(typeof finalBlob!=="undefined"?finalBlob:null)))
-      return {blob: window._mk134Whats.copia, leve: true, copiaPronta204: true};
-    if(window._mk134WhatsPromise && typeof finalBlob!=="undefined" && v.blob===finalBlob){
+    if(window._mk134Whats && window._mk134Whats.copia && (window._mk134Whats.master===v.blob || v.blob===(typeof finalBlob!=="undefined"?finalBlob:null) || (window._mk134Whats.master && v.blob && window._mk134Whats.master.size===v.blob.size)))
+      return {blob: window._mk134Whats.copia, leve: true, copiaPronta204: true}; /* v206 tamanho = mesmo video mesmo apos recarregar do banco */
+    if(window._mk134WhatsPromise && ((typeof finalBlob!=="undefined" && v.blob===finalBlob) || (window._mk134MasterSize206 && v.blob && window._mk134MasterSize206===v.blob.size))){
       var _copia204 = await Promise.race([window._mk134WhatsPromise,
-        new Promise(function(r){ setTimeout(function(){ r(null); }, 25000); })]);
+        new Promise(function(r){ setTimeout(function(){ r(null); }, 20000); })]); /* v206 */
       if(_copia204) return {blob: _copia204, leve: true, copiaPronta204: true};
     }
   }catch(e204){}
@@ -12271,7 +12271,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     try{ enc.close(); }catch(e){}
     if(erro) throw erro;
     /* ordem de saida = ordem de decodificacao; NAO ordenar por pts */
-    if(!avcC || samples.length < total * 0.98) /* v166: master tambem 98% — quadro faltando e travamento, nao passa */ /* v134: copia WhatsApp so sai densa de verdade */
+    if(!avcC || samples.length < total * (opt134 ? 0.80 : 0.98)) /* v206: copia realtime no Android descarta quadro; exigir 98% matava a copia (QR subia master 12,5MB, WhatsApp nao carregava). Mux usa pts real de cada quadro, duracao exata. Master segue 98% */
       throw new Error("amostras-insuficientes:" + samples.length + "/" + total);
     return {width:W, height:H, fps:fps, avcC:avcC, samples:samples, esperado:total};
   }
@@ -12494,7 +12494,7 @@ body.totem #screen-capture #btnRec{display:none!important}
        Sem seek relendo o master: era o descarte de quadro + ctts que o
        WhatsApp recusava. */
     try{
-      window._mk134Whats = null;
+      window._mk134Whats = null; window._mk134MasterSize206 = blob ? blob.size : 0; /* v206 */
       var _master134 = blob, _order134 = order, _fps134 = outFps203, _audio134 = audio134, _imgs134 = imgs; /* v203 copia WhatsApp no mesmo fps de saida */
       window._mk134WhatsPromise = (async function(){
         await new Promise(function(r){ setTimeout(r, 1200); }); /* v204: copia QR/WhatsApp nasce logo (era 8s); cliente nao fica no 0% esperando ela */
@@ -16617,7 +16617,7 @@ function matriz(){return u8c([u32(0x10000),u32(0),u32(0),u32(0),u32(0x10000),u32
 
 function muxWhatsMp4(cfg){
   var v=cfg.video,a=cfg.audio||null;
-  var vTs=90000,vDelta=Math.round(vTs/v.fps),vDur=v.samples.length*vDelta,vSec=v.samples.length/v.fps;
+  var vTs=90000,vDelta=Math.round(vTs/v.fps),vSec=(v.samples.length&&typeof v.samples[v.samples.length-1].ptsSec==="number")?Math.max(v.samples.length/v.fps,v.samples[v.samples.length-1].ptsSec+1/v.fps):v.samples.length/v.fps,vDur=Math.round(vSec*vTs); /* v206 duracao pelos pts reais */
   if(a){
     var maxA=Math.ceil(vSec*a.sampleRate/1024);
     if(a.samples.length>maxA)a={sampleRate:a.sampleRate,channels:a.channels,asc:a.asc,bitrate:a.bitrate,duracaoFrames:Math.round(vSec*a.sampleRate),samples:a.samples.slice(0,maxA)}; /* v194 preserva bitrate/duracao exata */
@@ -16648,6 +16648,18 @@ function muxWhatsMp4(cfg){
   var mdat=box("mdat",u8c(mdatPartes));
 
   function stts(count,delta){return fullBox("stts",0,u8c([u32(1),u32(count),u32(delta)]));}
+  function sttsVideo206(){ /* v206: delta real entre pts (quadro descartado vira espera maior, sem encurtar o video) */
+    var deltas=[],total206=0;
+    for(var i=0;i<v.samples.length;i++){
+      var atual=(typeof v.samples[i].ptsSec==="number")?v.samples[i].ptsSec:i/v.fps;
+      var prox=(i+1<v.samples.length&&typeof v.samples[i+1].ptsSec==="number")?v.samples[i+1].ptsSec:(i+1)/v.fps;
+      var d=Math.max(1,Math.round((prox-atual)*vTs)); deltas.push(d); total206+=d;
+    }
+    if(deltas.length&&total206!==vDur){ deltas[deltas.length-1]=Math.max(1,deltas[deltas.length-1]+(vDur-total206)); }
+    var runs=[]; deltas.forEach(function(d){ var u=runs[runs.length-1]; if(u&&u.d===d)u.n++; else runs.push({n:1,d:d}); });
+    var partes=[u32(runs.length)]; runs.forEach(function(r){partes.push(u32(r.n),u32(r.d));});
+    return fullBox("stts",0,u8c(partes));
+  }
   function sttsAudio190(aud){var n=aud.samples.length,total=aud.duracaoFrames||n*1024,ultimo=total-(n-1)*1024;if(n<2||ultimo===1024)return stts(n,1024);return fullBox("stts",0,u8c([u32(2),u32(n-1),u32(1024),u32(1),u32(Math.max(1,ultimo))]));} /* v190 */
   function stsc(chunks){
     var entradas=[];
@@ -16690,7 +16702,7 @@ new Uint8Array(32),u16(0x18),new Uint8Array([255,255]),box("avcC",avcC205),
     if(!chaves.length)chaves.push(1);
     var stssP=[u32(chaves.length)];chaves.forEach(function(k){stssP.push(u32(k));});
     var stblV=box("stbl",u8c([
-      fullBox("stsd",0,u8c([u32(1),avc1])),stts(v.samples.length,vDelta),
+      fullBox("stsd",0,u8c([u32(1),avc1])),sttsVideo206(), /* v206 */
       fullBox("stss",0,u8c(stssP)),stsc(chV),stsz(v.samples),stco(offV)]));
     var minfV=box("minf",u8c([fullBox("vmhd",1,u8c([u16(0),u16(0),u16(0),u16(0)])),dinf(),stblV]));
     var traks=[box("trak",u8c([tkhd(1,movieDur,v.width,v.height,0),
@@ -16813,7 +16825,7 @@ async function gerarCopia134(blob){
         output:function(chunk,meta){
           if(meta&&meta.decoderConfig&&meta.decoderConfig.description)avcC=new Uint8Array(meta.decoderConfig.description);
           var d=new Uint8Array(chunk.byteLength);chunk.copyTo(d);
-          samples.push({data:d,key:chunk.type==="key"});
+          samples.push({data:d,key:chunk.type==="key",ptsSec:chunk.timestamp/1e6}); /* v206 */
         },
         error:function(e){erro=e;}
       });
@@ -16857,7 +16869,7 @@ async function gerarCopia134(blob){
       await enc.flush();
       try{enc.close();}catch(e){}
       if(erro)throw erro;
-      if(!avcC||samples.length<total*0.98)throw new Error("copia-esparsa:"+samples.length+"/"+total);
+      if(!avcC||samples.length<total*0.85)throw new Error("copia-esparsa:"+samples.length+"/"+total); /* v206 realtime descarta quadro; 98% nunca fechava */
       var audio=null;
       try{audio=await codificarAudio134(blob,dur);}catch(e){audio=null;}
       var bytes=muxWhatsMp4({video:{width:W,height:H,fps:FPS,avcC:avcC,samples:samples},audio:audio});
@@ -16901,11 +16913,19 @@ async function enviarWhats134(blob,name){
   if(!/\.mp4$/i.test(nome))nome=nome.replace(/\.[^.]*$/,"")+".mp4";
   /* copia pronta: compartilha no mesmo toque, sem perder o gesto */
   var copia=null;
-  try{if(window._mk134Whats&&window._mk134Whats.copia&&(window._mk134Whats.master===blob||blob===(typeof finalBlob!=="undefined"?finalBlob:null)))copia=window._mk134Whats.copia;}catch(e){}
-  if(!copia&&window._mk134WhatsPromise){ try{ copia=await window._mk134WhatsPromise; }catch(e){} }
-  if(!copia){
+  try{if(window._mk206WhatsPronto&&window._mk206WhatsPronto.master===blob)copia=window._mk206WhatsPronto.copia;}catch(e){} /* v206 2o toque compartilha na hora */
+  try{if(!copia&&window._mk134Whats&&window._mk134Whats.copia&&(window._mk134Whats.master===blob||blob===(typeof finalBlob!=="undefined"?finalBlob:null)||(window._mk134Whats.master&&window._mk134Whats.master.size===blob.size)))copia=window._mk134Whats.copia;}catch(e){}
+  if(!copia&&window._mk134WhatsPromise){
     if(typeof toast==="function")toast("Preparando o vídeo pro WhatsApp…");
-    copia=await gerarCopia134(blob);
+    try{ copia=await Promise.race([window._mk134WhatsPromise,new Promise(function(r){setTimeout(function(){r(null);},12000);})]); }catch(e){} /* v206 teto: nao fica carregando pra sempre */
+  }
+  if(!copia){
+    try{ copia=await Promise.race([gerarCopia134(blob),new Promise(function(r){setTimeout(function(){r(null);},20000);})]); }catch(e){ copia=null; } /* v206 */
+  }
+  if(!copia){
+    window._mk206WhatsPronto={master:blob,copia:blob}; /* v206 master pronto: proximo toque envia sem esperar */
+    if(typeof toast==="function")toast("Vídeo pronto ✅ Toque de novo no WhatsApp — agora envia na hora.");
+    return;
   }
   var file=new File([copia],nome,{type:"video/mp4"});
   try{
