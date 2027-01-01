@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v212";
+var VERSAO="mk-captura-360-v213";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -1295,7 +1295,7 @@ window.MK360_VERSION = "v210";
 <button type="button" id="btnFinalSend" disabled>Enviar</button>
 </div>
 <h3 style="margin:18px 0 0">💬 WhatsApp — arquivo anexo</h3>
-<p class="mut">AirDrop/Compartilhar manda o arquivo em <b>qualidade total</b>. O botão WhatsApp manda uma cópia no padrão que o WhatsApp aceita (478×850), no limite que o WhatsApp aceita sem espremer a qualidade. Sem esperar subir.</p>
+<p class="mut">AirDrop/Compartilhar manda o arquivo em <b>qualidade total</b>. O botão WhatsApp manda uma cópia 720×1280 no padrão que o WhatsApp aceita, no limite que o WhatsApp aceita sem espremer a qualidade. Sem esperar subir.</p>
 <div class="share-bubbles">
 <button class="bubble bubble-wa" id="btnWhats" disabled><span class="b-ico">💬</span><span class="b-txt">WhatsApp</span></button>
 <button class="bubble bubble-share" id="btnShare" disabled><span class="b-ico">📤</span><span class="b-txt">AirDrop / Compartilhar</span></button>
@@ -1497,7 +1497,7 @@ window.MK360_VERSION = "v210";
 <option value="leve">Leve — economiza espaço (recomendado)</option>
 <option value="maxima">Máxima — mesma do aparelho</option>
 </select>
-<p class="mut" id="sbQualInfo">Duas qualidades: o vídeo guardado neste aparelho é qualidade total (10 Mbps, 720×1280, ~40 MB em 31 s) e é ele que vai no AirDrop, no Google Drive e no download. Para o servidor vai uma cópia boa 720×1280 e para o WhatsApp uma cópia 478×850, no padrão do vídeo que o WhatsApp aceitou.</p>
+<p class="mut" id="sbQualInfo">Duas qualidades: o vídeo guardado neste aparelho é qualidade total (720×1280, alvo 9 Mbps) e é ele que vai no AirDrop, no Google Drive e no download. Para o servidor vai uma cópia boa 720×1280 e para o WhatsApp/QR uma cópia 720×1280, no padrão do vídeo que o WhatsApp aceitou.</p>
 <button class="btn sec" id="btnSbCleanup">🧹 Verificar e apagar expirados agora</button>
 <button class="btn sec" id="btnSbExcluirTodos" style="border-color:#b3232a;color:#ff8a8a">🗑 Excluir todos os vídeos deste evento</button>
 <p class="mut" id="sbCleanupStatus"></p>
@@ -2493,15 +2493,15 @@ function motionTick(){
    (H.264, que o WhatsApp reproduz) quando o navegador suportar; se não
    suportar, cai para WebM VP9. O tipo do arquivo final segue o formato
    gravado (extForBlob), nunca fixo em ".webm". */
-var REC_BITS = aparelhoFraco() ? 5000000 : 6500000; /* v166: gravacao crua nao afoga o aparelho */ /* qualidade-top master 10Mbps aparelho/AirDrop; upload na copia leve */ /* v111: arquivo TOTAL (AirDrop/Drive/download/galeria) 8Mbps 720x1280, ~32MB em 31,7s; aparelho fraco 6Mbps ~25MB. WhatsApp recebe copia propria (gerarCopiaWhatsApp), nao este arquivo. */ /* v55: qualidade maxima 720x1280, arquivo unico ja com moldura */ /* v35: final mais leve (era 5 Mbps): previa decodifica lisa e upload ~28% mais rapido no 4G, qualidade visivel igual em 720x1280 */ /* v31 fluido */ /* v29 fluido */ /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
+var REC_BITS = aparelhoFraco() ? 6500000 : 9000000; /* v213: master 720x1280 alvo 9Mbps VBR quality (fraco 6,5) */ /* v166: gravacao crua nao afoga o aparelho */ /* qualidade-top master 10Mbps aparelho/AirDrop; upload na copia leve */ /* v111: arquivo TOTAL (AirDrop/Drive/download/galeria) 8Mbps 720x1280, ~32MB em 31,7s; aparelho fraco 6Mbps ~25MB. WhatsApp recebe copia propria (gerarCopiaWhatsApp), nao este arquivo. */ /* v55: qualidade maxima 720x1280, arquivo unico ja com moldura */ /* v35: final mais leve (era 5 Mbps): previa decodifica lisa e upload ~28% mais rapido no 4G, qualidade visivel igual em 720x1280 */ /* v31 fluido */ /* v29 fluido */ /* 12 Mbps — vídeo FINAL, guardado no aparelho (na galeria).
    O vídeo CRU (gravação original) NÃO fica guardado: depois de renderizar o
    vídeo final ele é excluído da memória (discardRawVideo) — ver showFinal. */
-var REC_BITS_LIGHT = 4600000; /* qualidade-top copia servidor/QR 4,6Mbps ~19MB/31s */ /* v111: copia boa (servidor/WhatsApp) 3,8Mbps 720x1280 */
+var REC_BITS_LIGHT = 2400000; /* v213: copia QR/WhatsApp 720x1280 2,4Mbps */ /* qualidade-top copia servidor/QR 4,6Mbps ~19MB/31s */ /* v111: copia boa (servidor/WhatsApp) 3,8Mbps 720x1280 */
 var WHATS_ALVO_BYTES = 15 * 1024 * 1024; /* v111: copia WhatsApp abaixo do limite ~16MB */
 function bitsWhatsApp(durSeg){ /* v119: padrao do video-modelo que o WhatsApp aceitou: 478x850, High, tv/BT.709, ~1,45Mbps video + AAC 128k */
-  return 1450000;
+  return 2400000; /* v213 */
 }
-var WHATS_W = 478, WHATS_H = 850; /* v119 */ /* v72: reserva do servidor em alta qualidade */ /* v21: exibição/servidor leve e fluida (720x1280, 3 Mbps);
+var WHATS_W = 720, WHATS_H = 1280; /* v213: WhatsApp aceita 720 com esds/B-frames corrigidos */ /* v119 */ /* v72: reserva do servidor em alta qualidade */ /* v21: exibição/servidor leve e fluida (720x1280, 3 Mbps);
    o arquivo do cliente/download/compartilhar continua o final de 12 Mbps. */
 function aparelhoFraco(){ try{ return (navigator.hardwareConcurrency||8)<=4 || (navigator.deviceMemory||8)<=4; }catch(e){ return false; } }
 var previewURL = null; /* URL só de exibição (leve); download usa finalURL (total) */ /* 6 Mbps — versão leve que vai para o servidor (720x1280).
@@ -8337,7 +8337,7 @@ $("btnEvSendGallery").addEventListener("click", async function(){
     var info = $("sbQualInfo");
     if(info) info.textContent = sel.value === "maxima"
       ? "Versão máxima: o vídeo que vai para o servidor é o mesmo do aparelho (3,6 Mbps, 720×1280). Um vídeo de 30 s fica com ~14 MB — no plano gratuito do servidor (1 GB) cabem uns 70 vídeos de 30 s por vez."
-      : "Duas qualidades: o vídeo guardado neste aparelho é qualidade total (8 Mbps, 720×1280, ~32 MB em 31 s) e é ele que vai no AirDrop, no Google Drive e no download. Para o servidor vai uma cópia boa 720×1280 e para o WhatsApp uma cópia 478×850, no padrão do vídeo que o WhatsApp aceitou.";
+      : "Duas qualidades: o vídeo guardado neste aparelho é qualidade total (720×1280, alvo 9 Mbps) e é ele que vai no AirDrop, no Google Drive e no download. Para o servidor vai uma cópia boa 720×1280 e para o WhatsApp/QR uma cópia 720×1280, no padrão do vídeo que o WhatsApp aceitou.";
   });
 })();
 $("btnSbCleanup").addEventListener("click", async function(){
@@ -12268,8 +12268,8 @@ body.totem #screen-capture #btnRec{display:none!important}
     if(!window.AudioEncoder || typeof AudioData === "undefined") return null;
     var sampleRate = 44100;
     var totalFrames = Math.round(durSeg * sampleRate); /* v190 exato */
-    var audio = await encodeAAC165(null, null, totalFrames, sampleRate, 128000, 4096);
-    if(!audio) audio = await encodeAAC165(null, null, totalFrames, sampleRate, 128000, 1024);
+    var audio = await encodeAAC165(null, null, totalFrames, sampleRate, 192000, 4096) /* v213: master AAC 192k */;
+    if(!audio) audio = await encodeAAC165(null, null, totalFrames, sampleRate, 192000, 1024);
     if(audio) audio.silencio = true;
     return audio;
   }
@@ -12286,7 +12286,7 @@ body.totem #screen-capture #btnRec{display:none!important}
        processar). 720x1280 a ~3,7Mbps mantem qualidade visivel e o
        WhatsApp recomprime de qualquer jeito. */
     var durSegEnc = (order.length * mult202) / fps;
-    var bitsEnc = (opt134&&opt134.bits) || ((typeof aparelhoFraco === "function" && aparelhoFraco()) ? 5000000 : 6500000); /* v166: 8Mbps VBR em 720x1280/24fps = qualidade boa sem engasgar encoder/playback (10Mbps constante travava) */ /* qualidade-top master 10Mbps; v111: master qualidade total; copia WhatsApp e gerada ao compartilhar */
+    var bitsEnc = (opt134&&opt134.bits) || ((typeof aparelhoFraco === "function" && aparelhoFraco()) ? 6500000 : 9000000); /* v213: master alvo 9Mbps VBR; v166: 8Mbps VBR em 720x1280/24fps = qualidade boa sem engasgar encoder/playback (10Mbps constante travava) */ /* qualidade-top master 10Mbps; v111: master qualidade total; copia WhatsApp e gerada ao compartilhar */
     var codecs = (opt134&&opt134.codecs) || ["avc1.640028", "avc1.64001F", "avc1.4D4028", "avc1.4D401F", "avc1.42E028", "avc1.42E01F"]; /* v105: High primeiro */
     var cfg = null;
     for(var c = 0; c < codecs.length && !cfg; c++){
@@ -12363,7 +12363,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     /* v98: mesmo teto de tamanho da via WebCodecs + trilha AAC de
        silencio (video sem audio e recusado pelo WhatsApp). */
     var durSegRes = order.length / fpsOrigem;
-    var bitsRes = (typeof aparelhoFraco === "function" && aparelhoFraco()) ? 5000000 : 6500000; /* v166 */ /* qualidade-top reserva */ /* v111: reserva tambem master total */
+    var bitsRes = (typeof aparelhoFraco === "function" && aparelhoFraco()) ? 6500000 : 9000000; /* v213 */ /* v166 */ /* qualidade-top reserva */ /* v111: reserva tambem master total */
     var streamRes = cs, actxRes = null, pararMusica185 = null;
     /* v183: reserva tambem leva a MUSICA escolhida (antes era oscilador
        mudo: qualquer queda pra reserva = video final sem musica).
@@ -12572,7 +12572,7 @@ body.totem #screen-capture #btnRec{display:none!important}
       window._mk134WhatsPromise = (async function(){
         await new Promise(function(r){ setTimeout(r, 250); }); /* v210 copia nasce 950ms antes; v204: copia QR/WhatsApp nasce logo (era 8s); cliente nao fica no 0% esperando ela */
         try{
-          var v134 = await codificarVideo89(_order134, _fps134, {w:540, h:960, bits:1600000, /* v210: copia QR/Whats 540x960 1,6Mbps H264 sem B-frames (era 478x850 1,18) */
+          var v134 = await codificarVideo89(_order134, _fps134, {w:720, h:1280, bits:2400000, /* v213 */ /* v210: copia QR/Whats 540x960 1,6Mbps H264 sem B-frames (era 478x850 1,18) */
             codecs:["avc1.640020","avc1.640028","avc1.4D4020","avc1.42E01F"]});
           var a134 = _audio134;
         if((!a134||a134.silencio) && ((typeof chosenTrack!=="undefined"&&chosenTrack)||(typeof musicBlob!=="undefined"&&musicBlob))){
@@ -15860,7 +15860,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
    MediaRecorder (fragmentado/esparso) nessa copia. */
 (function(){
   "use strict";
-  var W=540,H=960,FPS=24,VBITS=1600000; /* v210 */
+  var W=720,H=1280,FPS=24,VBITS=2400000; /* v213: copia top 720 SSIM 0,9902 */
   var cache=(typeof WeakMap!=="undefined")?new WeakMap():null;
 
   function desenharCover(ctx,src){
@@ -15895,7 +15895,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       },
       error:function(e){erro=e;}
     });
-    var cfg={codec:"mp4a.40.2",sampleRate:sampleRate,numberOfChannels:2,bitrate:128000};
+    var cfg={codec:"mp4a.40.2",sampleRate:sampleRate,numberOfChannels:2,bitrate:160000}; /* v213: copia AAC 160k */
     try{
       if(window.AudioEncoder.isConfigSupported){
         var sup=await AudioEncoder.isConfigSupported(cfg);
@@ -16684,7 +16684,7 @@ window.__mk129={sync:sync,acao:acao,ehFotoFinal:ehFotoFinal};
       manda master gigante nem MediaRecorder fragmentado. */
 (function(){
 "use strict";
-var W=540,H=960,FPS=24,VBITS=1600000; /* v210 */
+var W=720,H=1280,FPS=24,VBITS=2400000; /* v213: copia top 720 SSIM 0,9902 */
 var cache=(typeof WeakMap!=="undefined")?new WeakMap():null;
 
 /* ---------- mux MP4 no formato do modelo aceito ---------- */
@@ -16849,7 +16849,7 @@ async function codificarAudio134(blob,durSeg){
     },
     error:function(e){erro=e;}
   });
-  var cfg={codec:"mp4a.40.2",sampleRate:sampleRate,numberOfChannels:2,bitrate:128000};
+  var cfg={codec:"mp4a.40.2",sampleRate:sampleRate,numberOfChannels:2,bitrate:160000}; /* v213: copia AAC 160k */
   try{
     if(window.AudioEncoder.isConfigSupported){
       var sup=await AudioEncoder.isConfigSupported(cfg);
@@ -21309,7 +21309,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v212"; /* v211: resgate do servidor, trava do evento intacta */
+var VERSAO_PAGINA="mk-captura-360-v213"; /* v213: qualidade top 720; trava do evento intacta */
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -22640,8 +22640,8 @@ function travado209(v){
   if(foto209(v)||v.blob.type!=="video/mp4") return false;
   if(!v.copiaWhats208) return true;               /* sem copia guardada */
   if(!v.sbLink) return true;                      /* nunca subiu: QR 0% */
-  if(v.sbTamanho&&v.sbTamanho>9*1048576) return true; /* QR com master pesado */
-  if(v.sbLink&&v.sbLeve===false&&v.blob.size>9*1048576) return true;
+  if(v.sbTamanho&&v.sbTamanho>16*1048576 /* v213: copia 720 valida ~11-13MB */) return true; /* QR com master pesado */
+  if(v.sbLink&&v.sbLeve===false&&v.blob.size>16*1048576 /* v213: copia 720 valida ~11-13MB */) return true;
   return false;
 }
 window.__mk209Travado=travado209;
@@ -22674,7 +22674,7 @@ async function gerarCopia209(v){
   try{ if(window.mk134GerarCopia) copia=await window.mk134GerarCopia(v.blob); }catch(e){ copia=null; }
   if(!copia||copia===v.blob||copia.size<100000){
     /* reserva: re-encoda do master local 478x850 (tempo real) */
-    copia=await reencodificarLeve(v.blob,1800000,{w:540,h:960}) /* v210 */;
+    copia=await reencodificarLeve(v.blob,2400000,{w:720,h:1280}) /* v213 */ /* v210 */;
     try{ if(window.mkCorrigirMp4WhatsApp) copia=await window.mkCorrigirMp4WhatsApp(copia); }catch(e){}
   }
   if(!copia||copia.size<100000||copia.size>=v.blob.size) throw new Error("copia-invalida");
@@ -23010,9 +23010,9 @@ function ehVideo211(v){ return v && /\.mp4$/i.test(v.name||"") && !v.semNuvem &&
 function tamanhoConhecido211(v){ return Number(v.sbTamanho||0)||0; }
 function candidato211(v){
   if(!ehVideo211(v) || !v.sbLink || !v.sbPath) return false;
-  if(v.resgate211Em && v.sbLeve===true && tamanhoConhecido211(v)<=9*1048576) return false;
+  if(v.resgate211Em && v.sbLeve===true && tamanhoConhecido211(v)<=16*1048576 /* v213: copia 720 valida ~11-13MB */) return false;
   if(v.sbLeve===false) return true;
-  if(tamanhoConhecido211(v)>9*1048576) return true;
+  if(tamanhoConhecido211(v)>16*1048576 /* v213: copia 720 valida ~11-13MB */) return true;
   if(!v.blob && !v.copiaWhats208) return true; /* outro celular: confere tamanho no servidor */
   return false;
 }
@@ -23048,8 +23048,13 @@ async function gerarCopia211(master){
   var copia=null;
   try{ if(window.mk134GerarCopia) copia=await window.mk134GerarCopia(master); }catch(e){ copia=null; }
   if(!copia || copia===master || copia.size<100000){
-    copia=await reencodificarLeve(master,1600000,{w:540,h:960});
+    copia=await reencodificarLeve(master,2400000,{w:720,h:1280}) /* v213 */;
     try{ if(window.mkCorrigirMp4WhatsApp) copia=await window.mkCorrigirMp4WhatsApp(copia); }catch(e){}
+  }
+  if(copia && copia.size>=master.size){ /* v213: master VBR pode vir menor que a copia CBR; refaz 720 mais leve */
+    try{ var leve213=await reencodificarLeve(master,1800000,{w:720,h:1280});
+      if(window.mkCorrigirMp4WhatsApp) leve213=await window.mkCorrigirMp4WhatsApp(leve213);
+      if(leve213 && leve213.size>100000 && leve213.size<master.size) copia=leve213; }catch(e213){}
   }
   if(!copia || copia.size<100000 || copia.size>=master.size) throw new Error("copia-invalida");
   return new Blob([copia],{type:"video/mp4"});
@@ -23117,7 +23122,7 @@ async function resgatarServidor211(manual){
     }
     if(!tamanhoConhecido211(v) && v.sbLeve!==false){
       var tam=await tamanhoRemoto211(v);
-      if(tam>0 && tam<=9*1048576){
+      if(tam>0 && tam<=16*1048576 /* v213: copia 720 valida ~11-13MB */){
         v.sbTamanho=tam; v.sbLeve=true; v.resgate211Em=v.resgate211Em||Date.now();
         try{ await idbPut("videos",v); sbPublicarProgresso(v,100,"pronto"); }catch(e){}
         continue;
