@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v211";
+var VERSAO="mk-captura-360-v212";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -11926,7 +11926,15 @@ body.totem #screen-capture #btnRec{display:none!important}
       trakPartes.push(mdiaV);
       var traks = [box("trak", u8concat(trakPartes))];
       if(a){
-        var asc = (a.asc && a.asc.length >= 2) ? a.asc : new Uint8Array([0x12, 0x10]); /* AAC-LC 44.1kHz estereo */
+        /* v212: decoderConfig.description de alguns aparelhos (iPhone) vem
+           como descritor esds inteiro, nao como AudioSpecificConfig de
+           2 bytes. Gravar isso dentro do esds quebrava o AAC (objeto 0,
+           0 canais, 22050Hz) e o WhatsApp recusava. ASC sempre derivado
+           de sampleRate/canais: AAC-LC (objeto 2). */
+        var freqIdx212={96000:0,88200:1,64000:2,48000:3,44100:4,32000:5,24000:6,22050:7,16000:8,12000:9,11025:10,8000:11}[a.sampleRate];
+        if(freqIdx212===undefined)freqIdx212=4;
+        var canais212=Math.max(1,Math.min(7,a.channels||2));
+        var asc=new Uint8Array([(2<<3)|(freqIdx212>>1),((freqIdx212&1)<<7)|(canais212<<3)]);
         var maiorAmostra = 0;
         a.samples.forEach(function(s){ if(s.data.length > maiorAmostra) maiorAmostra = s.data.length; });
         var bufferDB = Math.max(1024, Math.min(0xffffff, maiorAmostra * 4));
@@ -11939,7 +11947,7 @@ body.totem #screen-capture #btnRec{display:none!important}
         ]));
         var mp4a = box("mp4a", u8concat([
           new Uint8Array(6), u16(1), new Uint8Array(8),
-          u16(a.channels), u16(16), u16(0), u16(0), u32(a.sampleRate * 65536),
+          u16(canais212), u16(16), u16(0), u16(0), u32(a.sampleRate * 65536),
           esds
         ]));
         var stsdA = fullBox("stsd", 0, 0, u8concat([u32(1), mp4a]));
@@ -16781,14 +16789,19 @@ new Uint8Array(32),u16(0x18),new Uint8Array([255,255]),box("avcC",avcC205),
     var traks=[box("trak",u8c([tkhd(1,movieDur,v.width,v.height,0),
       box("mdia",u8c([mdhd(vTs,vDur),hdlr("vide"),minfV]))]))];
     if(a){
-      var asc=(a.asc&&a.asc.length>=2)?a.asc:new Uint8Array([0x11,0x90]);
+      /* v212: mesmo conserto do mux master — ASC derivado, nunca o
+         descritor inteiro que alguns aparelhos entregam. */
+      var freqIdx212={96000:0,88200:1,64000:2,48000:3,44100:4,32000:5,24000:6,22050:7,16000:8,12000:9,11025:10,8000:11}[a.sampleRate];
+      if(freqIdx212===undefined)freqIdx212=3;
+      var canais212=Math.max(1,Math.min(7,a.channels||2));
+      var asc=new Uint8Array([(2<<3)|(freqIdx212>>1),((freqIdx212&1)<<7)|(canais212<<3)]);
       var maior=0;a.samples.forEach(function(s){if(s.data.length>maior)maior=s.data.length;});
       var bufferDB=Math.max(1024,Math.min(0xffffff,maior*4));
       var decCfg=desc(0x04,u8c([new Uint8Array([0x40,0x15,(bufferDB>>16)&255,(bufferDB>>8)&255,bufferDB&255]),
         u32(Math.round((a.bitrate||128000)*1.25)),u32(a.bitrate||128000),desc(0x05,asc)])); /* v205: esds declara o AAC real (192k), nao 128k */
       var esds=fullBox("esds",0,desc(0x03,u8c([new Uint8Array([0,2,0]),decCfg,desc(0x06,new Uint8Array([0x02]))])));
       var mp4a=box("mp4a",u8c([new Uint8Array(6),u16(1),new Uint8Array(8),
-        u16(a.channels),u16(16),u16(0),u16(0),u32(a.sampleRate*65536),esds]));
+        u16(canais212),u16(16),u16(0),u16(0),u32(a.sampleRate*65536),esds]));
       var stblA=box("stbl",u8c([fullBox("stsd",0,u8c([u32(1),mp4a])),
         sttsAudio190(a),stsc(chA),stsz(a.samples),stco(offA)]));
       var minfA=box("minf",u8c([fullBox("smhd",0,u8c([u16(0),u16(0)])),dinf(),stblA]));
@@ -21296,7 +21309,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v211"; /* v211: resgate do servidor, trava do evento intacta */
+var VERSAO_PAGINA="mk-captura-360-v212"; /* v211: resgate do servidor, trava do evento intacta */
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
