@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v206";
+var VERSAO="mk-captura-360-v207";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -597,7 +597,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v206";
+window.MK360_VERSION = "v207";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -6289,7 +6289,7 @@ function sbPublicarProgresso(v, pct, estado){
   (async function(id){
     while(sbProgressoCadeia[id] && sbProgressoCadeia[id].blob){
       var job = sbProgressoCadeia[id]; sbProgressoCadeia[id] = {_rodando:true};
-      try{ await sbUploadArquivo(job.path, job.blob, null, null, {timeoutMs:8000}); }catch(e){}
+      try{ await sbUploadArquivo(job.path, job.blob, null, "csmm", {timeoutMs:8000}); }catch(e){} /* v207 progresso sempre CSMM */
     }
     delete sbProgressoCadeia[id];
   })(v.id);
@@ -6298,7 +6298,7 @@ function sbLimparProgresso(v, atrasoMs){
   if(!v || !v.id || !v.eventId) return;
   var id = v.id, path = sbProgressoPath(v);
   setTimeout(function(){
-    delete sbProgressoCadeia[id]; sbApagarArquivo(path).catch(function(){}); /* v204 */
+    delete sbProgressoCadeia[id]; sbApagarArquivo(path,"csmm").catch(function(){}); /* v207 */
   }, atrasoMs || 0);
 }
 function sbExpiraEm(v){ var base = v.sbCreatedAt ? Date.parse(v.sbCreatedAt) : (v.sbUploadedAt || v.createdAt || 0); return base + SB360_MS; }
@@ -6517,6 +6517,11 @@ function sbTextoContagem(c){
 }
 async function sbProcessarFila(){
   if(sbFilaProcessando) return 0;
+  /* v207: upload pendurado (sem progresso ha 60s) nao bloqueia a fila
+     pra sempre deixando cliente no 0%: limpa o carimbo e reenfileira */
+  Object.keys(sbEnviandoIds).forEach(function(id){
+    if(Date.now()-sbEnviandoIds[id] > 60000){ delete sbEnviandoIds[id]; sbFilaAdd(id); }
+  });
   if(Object.keys(sbEnviandoIds).length) return 0; /* v35: um upload por vez, sem competir com a previa */
   if(typeof navigator !== "undefined" && navigator.onLine === false){ await sbEnfileirarPendentes(); atualizarIndicadorUpload(); return 0; }
   await sbEnfileirarPendentes();
@@ -6685,7 +6690,9 @@ async function mkAutoConsertoGaleria(evId){
       if(existe === false){
         if(v.blob){
           try{
-            var envio = await sbBlobParaEnvio(v);
+            var envio = await Promise.race([sbBlobParaEnvio(v),
+              new Promise(function(r){ setTimeout(function(){ r(null); }, 35000); })]); /* v207 */
+            if(!envio && v.blob) envio = {blob: v.blob, leve: false}; /* v207 */
             var blobEnvio = (envio && envio.blob) ? envio.blob : v.blob;
             await sbUploadArquivo(v.sbPath, blobEnvio, null, v.sbFonte);
             v.sbTamanho = blobEnvio.size; v.sbLeve = !!(envio && envio.leve);
@@ -8019,7 +8026,8 @@ async function sbEnviarVideo(v, btn, opts){
     try{ var _tb = galTombstonesLocais(); if(_tb[v.id]){ delete _tb[v.id]; localStorage.setItem(GAL_TOMB_KEY, JSON.stringify(_tb)); } }catch(e){}
     try{ await idbPut("videos", v); }catch(e){} } /* v53: envio manual = quer de volta na nuvem, e o sync nao apaga de novo */
   if(!v || !v.blob){ if(!auto) alert("Não encontrei o vídeo neste aparelho."); return false; }
-  if(sbEnviandoIds[v.id]) return false; /* já está enviando: não envia duas vezes */
+  if(sbEnviandoIds[v.id] && Date.now()-sbEnviandoIds[v.id] < 60000) return false; /* ja enviando */
+  if(sbEnviandoIds[v.id]) delete sbEnviandoIds[v.id]; /* v207: parado ha 60s sem progresso = destrava e tenta de novo (QR nao fica 0%) */
   if(typeof navigator !== "undefined" && navigator.onLine === false){
     sbFilaAdd(v.id);
     sbSetStatus("📶 Sem internet — o vídeo entrou na fila e envia sozinho quando a internet voltar.");
@@ -8030,7 +8038,7 @@ async function sbEnviarVideo(v, btn, opts){
   var path = sbPathFor(v);
   var oldLabel = btn ? btn.textContent : "";
   if(btn){ btn.disabled = true; btn.textContent = "☁ Enviando... 0%"; }
-  sbEnviandoIds[v.id] = true;
+  sbEnviandoIds[v.id] = Date.now(); /* v207 carimbo do ultimo progresso */
   sbPublicarProgresso(v, 0, "preparando"); /* v69: cliente do QR ja ve 0% */
   try{ sbAtualizarGaleriaJson(v.eventId); }catch(e){} /* v76: nome do evento na galeria desde o inicio da subida */
   sbSetStatus("Enviando para o servidor…");
@@ -8039,12 +8047,15 @@ async function sbEnviarVideo(v, btn, opts){
   try{
     /* Versão leve (6 Mbps) para o banco, quando a configuração é "leve".
        Foto do Totem (JPEG) e GIF vão como estão — já são leves. */
-    var envio = await sbBlobParaEnvio(v);
+    var envio = await Promise.race([sbBlobParaEnvio(v),
+      new Promise(function(r){ setTimeout(function(){ r(null); }, 35000); })]); /* v207 preparar nao pendura o 0% */
+    if(!envio && v.blob) envio = {blob: v.blob, leve: false}; /* v207 master direto */
     if(!envio) throw new Error("Não consegui preparar o arquivo para enviar.");
     var blobEnvio = envio.blob;
     var _ultPct = -1; v._ultPctEnvio = 0;
     v.tipoProjeto=mkTipoDe(v); v.areaPasta=mkAreaPasta(v.tipoProjeto); var _fonteEscolhida = sbFonteAtual(v); var _fonteUso = _fonteEscolhida==="casa" ? "casa" : sbAlvo(_fonteEscolhida==="servidor"?"servidor":"csmm",path).fonte; v.sbFonte = _fonteUso; /* v120 hibrido da area + casa 30/12 */
     var _prog = function(p){
+      sbEnviandoIds[v.id] = Date.now(); /* v207 progresso = vivo */
       if(p === _ultPct) return; _ultPct = p; v._ultPctEnvio = p; sbPublicarProgresso(v, p, "subindo");
       if(btn) btn.textContent = "☁ Enviando... " + p + "%";
       sbSetStatus("Enviando para o servidor… " + p + "%");
@@ -22198,7 +22209,15 @@ async function pedir169(){
       var par=await par169();
       var pubDono=await crypto.subtle.importKey("jwk",resp.pub,{name:"ECDH",namedCurve:"P-256"},false,[]);
       var aes=await crypto.subtle.deriveKey({name:"ECDH",public:pubDono},par.privada,{name:"AES-GCM",length:256},false,["decrypt"]);
-      var pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(resp.iv)},aes,unb64(resp.ct));
+      var pt=null;
+      try{pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unb64(resp.iv)},aes,unb64(resp.ct));}
+      catch(eDec){ /* v207: resposta cifrada pra chave publica antiga nao
+         abre nunca; apaga e republica pedido novo na hora, sem loop */ 
+        await apagar169("resposta-"+id+".json");
+        try{localStorage.removeItem("mk360_chave170_pedido_em");}catch(e){}
+        resp=null;
+      }
+      if(resp){
       var dados=JSON.parse(new TextDecoder().decode(pt));
       if(dados&&dados.chave){
         var c=cfg();c.url=FIXO;c.chave=String(dados.chave);c.auto=true;
@@ -22207,6 +22226,7 @@ async function pedir169(){
         status169("✅ No Servidor MK — acesso direto liberado sozinho. Abre e funciona direto.");
         if(window.__mkRodada168)setTimeout(function(){window.__mkRodada168().catch(function(){});},600);
         return;
+      }
       }
     }
     /* publica/atualiza o pedido (um por aparelho, expira 30 min) */
@@ -22221,6 +22241,13 @@ async function pedir169(){
   }catch(e){status169("🔑 Entrando no Servidor MK sozinho… tentando de novo automaticamente.");}
   finally{_pedindo169=false;}
 }
+/* v207: decisoes169/marcarDecisao169 sumiram na v170 quando o cartao
+   manual foi removido — as chamadas ficaram, verPedidos169 morria com
+   ReferenceError (engolido pelo catch) ANTES de liberar qualquer
+   aparelho: chave automatica nunca chegava, aparelho ficava sem
+   endereco/chave pedindo QR. Restauradas do v169. */
+function decisoes169(){try{return JSON.parse(localStorage.getItem("mk360_chave169_decisoes")||"{}");}catch(e){return{};}}
+function marcarDecisao169(id,valor){try{var d=decisoes169();d[id]=valor;localStorage.setItem("mk360_chave169_decisoes",JSON.stringify(d));}catch(e){}}
 /* ---------- aparelho que JA TEM a chave: libera sozinho, sem toque ---------- */
 async function liberarAutomatico170(pedido){
   var parResp=await crypto.subtle.generateKey({name:"ECDH",namedCurve:"P-256"},true,["deriveKey"]);
