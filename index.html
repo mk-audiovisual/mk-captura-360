@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v203";
+var VERSAO="mk-captura-360-v204";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -597,7 +597,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v203";
+window.MK360_VERSION = "v204";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -6275,22 +6275,30 @@ function sbPublicarProgresso(v, pct, estado){
   pct = Math.max(0, Math.min(100, Math.round(pct || 0)));
   estado = estado || (pct >= 100 ? "pronto" : "subindo");
   var agora = Date.now(), ult = sbProgressoUltimo[v.id];
-  if(ult && ult.estado === estado && pct < 100 && pct - ult.pct < 5 && agora - ult.em < 2500) return;
+  if(ult && ult.estado === estado && pct < 100 && pct - ult.pct < 2 && agora - ult.em < 800) return; /* v204: progresso anda na tela do cliente */
   if(ult && ult.estado === estado && ult.pct === pct) return;
   sbProgressoUltimo[v.id] = {pct:pct, estado:estado, em:agora};
   var blob = new Blob([JSON.stringify({pct:pct, estado:estado, atualizadoEm:agora, nome:v.name || ""})], {type:"application/json"});
   var path = sbProgressoPath(v);
-  sbProgressoCadeia[v.id] = (sbProgressoCadeia[v.id] || Promise.resolve()).then(function(){
-    return sbUploadArquivo(path, blob);
-  }).catch(function(){ /* progresso e aviso: se falhar, o video continua subindo */ });
+  /* v204: so o progresso mais novo importa; JSON lento nao enfileira
+     atras de JSON velho deixando o cliente preso no 0% */
+  var _rodando204 = !!(sbProgressoCadeia[v.id] && sbProgressoCadeia[v.id]._rodando);
+  sbProgressoCadeia[v.id] = {blob:blob,path:path,_rodando:_rodando204};
+  if(_rodando204) return;
+  sbProgressoCadeia[v.id]._rodando = true;
+  (async function(id){
+    while(sbProgressoCadeia[id] && sbProgressoCadeia[id].blob){
+      var job = sbProgressoCadeia[id]; sbProgressoCadeia[id] = {_rodando:true};
+      try{ await sbUploadArquivo(job.path, job.blob, null, null, {timeoutMs:8000}); }catch(e){}
+    }
+    delete sbProgressoCadeia[id];
+  })(v.id);
 }
 function sbLimparProgresso(v, atrasoMs){
   if(!v || !v.id || !v.eventId) return;
   var id = v.id, path = sbProgressoPath(v);
   setTimeout(function(){
-    sbProgressoCadeia[id] = (sbProgressoCadeia[id] || Promise.resolve()).then(function(){
-      return sbApagarArquivo(path);
-    }).catch(function(){});
+    delete sbProgressoCadeia[id]; sbApagarArquivo(path).catch(function(){}); /* v204 */
   }, atrasoMs || 0);
 }
 function sbExpiraEm(v){ var base = v.sbCreatedAt ? Date.parse(v.sbCreatedAt) : (v.sbUploadedAt || v.createdAt || 0); return base + SB360_MS; }
@@ -6415,6 +6423,7 @@ function reencodificarLeve(blob, bitsOpt, dimOpt){ /* v119 dimOpt {w,h} p/ copia
    (12 Mbps, mesma do aparelho) quando a configuração é "máxima". ---- */
 async function sbBlobParaEnvio(v){
   var _r = await sbBlobParaEnvioCru(v); /* v107: upload sempre faixa limitada */
+  if(_r && _r.copiaPronta204) return _r; /* v204: mesmo AAC do master (v195), sem reler 36MB p/ conferir */
   if(_r && _r.blob && window.mkCorrigirMp4WhatsApp) _r.blob = await window.mkCorrigirMp4WhatsApp(_r.blob);
   try{ /* v192: copia servidor/QR muda nao sobe; master com AAC vai no lugar */
     if(_r&&_r.blob&&v&&v.blob&&_r.blob!==v.blob&&window.mkParseMp4Info&&v.blob.type==="video/mp4"){
@@ -6435,16 +6444,29 @@ async function sbBlobParaEnvioCru(v){
      Cobre a corrida entre o fim do render e o fim do saveFinalVideo. */
   if(v.blob === finalBlob && finalBlobLight) return {blob: finalBlobLight, leve: true};
   if(lightBlobs[v.id]) return {blob: lightBlobs[v.id], leve: true};
+  /* v204 QR RAPIDO: a copia 478x850 1,6Mbps que nasce no render
+     (~7MB em 36s, mesmo AAC/moldura) e o arquivo do QR. Antes ela era
+     ignorada aqui: master de 36s passava de 18MB, caia no
+     reencodificarLeve EM TEMPO REAL (36s de 0% no cliente) e depois
+     ainda subia ~21MB a 4,6Mbps. */
+  try{
+    if(window._mk134Whats && window._mk134Whats.copia && (window._mk134Whats.master===v.blob || v.blob===(typeof finalBlob!=="undefined"?finalBlob:null)))
+      return {blob: window._mk134Whats.copia, leve: true, copiaPronta204: true};
+    if(window._mk134WhatsPromise && typeof finalBlob!=="undefined" && v.blob===finalBlob){
+      var _copia204 = await Promise.race([window._mk134WhatsPromise,
+        new Promise(function(r){ setTimeout(function(){ r(null); }, 25000); })]);
+      if(_copia204) return {blob: _copia204, leve: true, copiaPronta204: true};
+    }
+  }catch(e204){}
   /* v33: o vídeo final já nasce leve (5 Mbps desde a v31). Re-encodificar
      em tempo real antes de subir só atrasava o upload pelo tempo inteiro
      do vídeo. Arquivo até 22 MB sobe direto, na hora; só arquivo gigante
      (vídeo longo com efeito) ainda passa pela versão leve. */
   if(v.blob.size <= 18*1048576) /* v76: ate 18MB sobe direto; maior vai na versao leve 720x1280 4Mbps (~15MB em 31s), senao na internet fraca a subida nao termina e a galeria do cliente fica vazia. Original 12Mbps fica no aparelho. */ return {blob: v.blob, leve: true}; /* v35: re-encodificar em tempo real travava a previa e atrasava o QR mais do que subir direto */
-  sbSetStatus("Gerando a versão leve para enviar… (só um instante)");
-  var leve = (v.blob.type === "video/mp4" && typeof gerarCopiaWhatsApp === "function")
-    ? await reencodificarLeve(v.blob, REC_BITS_LIGHT) /* v119: servidor/QR continua 720x1280; 478x850 e so WhatsApp */
-    : await reencodificarLeve(v.blob);
-  return {blob: leve, leve: true};
+  /* v204: NUNCA re-encodar em tempo real antes de subir (era o 0%
+     parado). Sem copia pronta, o master sobe direto e a porcentagem
+     anda desde o primeiro segundo. */
+  return {blob: v.blob, leve: false};
 }
 /* ---- Envio automático: chamado logo depois de salvar o vídeo/foto na
    galeria. Não trava a tela e não mostra alerta: se der errado ou estiver
@@ -6760,10 +6782,25 @@ function sbUploadArquivo(path, blob, onProgress, fonte, opcoes){
     xhr.setRequestHeader("Content-Type", (alvo.fonte==="csmm" && !/^video\/(mp4|webm)$/.test(blob.type||"")) ? "video/mp4" : (blob.type || "video/webm"));
     xhr.setRequestHeader("x-upsert", "true");
     xhr.timeout = (opcoes && opcoes.timeoutMs) ? opcoes.timeoutMs : Math.max(180000, Math.min(1800000, (blob.size/1048576)*60000)); /* v76; 30/12 11:40: arquivo pequeno do projeto tem prazo curto p/ tentar de novo logo */
-    if(xhr.upload && onProgress){
-      xhr.upload.onprogress = function(e){ if(e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+    /* v204: vigia de travamento — 20s sem subir 1 byte (ou 15s sem
+       comecar) cancela e a reserva hibrida entra, em vez de cliente
+       preso no 0% ate o timeout de minutos. So p/ arquivo grande. */
+    var _ultimoByte204 = Date.now(), _carregado204 = 0, _parou204 = false;
+    var _vigia204 = blob.size > 1048576 ? setInterval(function(){
+      if(Date.now() - _ultimoByte204 > (_carregado204 ? 20000 : 15000)){
+        _parou204 = true; clearInterval(_vigia204);
+        try{ xhr.abort(); }catch(e){}
+        reject(new Error("O envio parou de subir — entrando a reserva."));
+      }
+    }, 2000) : null;
+    function _fim204(){ if(_vigia204) clearInterval(_vigia204); }
+    if(xhr.upload){
+      xhr.upload.onprogress = function(e){
+        if(e.loaded > _carregado204){ _carregado204 = e.loaded; _ultimoByte204 = Date.now(); }
+        if(onProgress && e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100));
+      };
     }
-    xhr.onload = function(){
+    xhr.onload = function(){ _fim204();
       if(xhr.status >= 200 && xhr.status < 300){ resolve(xhr.responseText); return; }
       /* CAUSA RAIZ (11/12): a política do bucket permite CRIAR e APAGAR,
          mas não SOBRESCREVER (upsert em arquivo existente = 403 RLS).
@@ -6781,8 +6818,9 @@ function sbUploadArquivo(path, blob, onProgress, fonte, opcoes){
       try{ var j = JSON.parse(xhr.responseText); msg = j.message || j.error || ""; }catch(e){}
       reject(new Error("Servidor respondeu " + xhr.status + (msg ? ": " + msg : "")));
     };
-    xhr.onerror = function(){ reject(new Error("Falha de rede ao enviar. Verifique a internet.")); };
-    xhr.ontimeout = function(){ reject(new Error("O envio demorou demais (3 minutos) e foi cancelado. Tente de novo com internet melhor ou um vídeo mais curto.")); };
+    xhr.onerror = function(){ _fim204(); if(!_parou204) reject(new Error("Falha de rede ao enviar. Verifique a internet.")); };
+    xhr.onabort = function(){ _fim204(); if(!_parou204) reject(new Error("O envio foi cancelado — entrando a reserva.")); };
+    xhr.ontimeout = function(){ _fim204(); reject(new Error("O envio demorou demais e foi cancelado — entrando a reserva.")); };
     xhr.send(blob);
   });
 }
@@ -7997,7 +8035,7 @@ async function sbEnviarVideo(v, btn, opts){
   try{ sbAtualizarGaleriaJson(v.eventId); }catch(e){} /* v76: nome do evento na galeria desde o inicio da subida */
   sbSetStatus("Enviando para o servidor…");
   var bar = $("sbProgBar"); if(bar) bar.style.width = "0%";
-  if(currentEventId){ try{ await renderVideos(); }catch(e){} }
+  if(currentEventId){ try{ renderVideos(); }catch(e){} } /* v204: tela nao segura o upload */
   try{
     /* Versão leve (6 Mbps) para o banco, quando a configuração é "leve".
        Foto do Totem (JPEG) e GIF vão como estão — já são leves. */
@@ -12459,7 +12497,7 @@ body.totem #screen-capture #btnRec{display:none!important}
       window._mk134Whats = null;
       var _master134 = blob, _order134 = order, _fps134 = outFps203, _audio134 = audio134, _imgs134 = imgs; /* v203 copia WhatsApp no mesmo fps de saida */
       window._mk134WhatsPromise = (async function(){
-        await new Promise(function(r){ setTimeout(r, 8000); }); /* v166: copia espera a previa tocar lisa primeiro */
+        await new Promise(function(r){ setTimeout(r, 1200); }); /* v204: copia QR/WhatsApp nasce logo (era 8s); cliente nao fica no 0% esperando ela */
         try{
           var v134 = await codificarVideo89(_order134, _fps134, {w:478, h:850, bits:1600000,
             codecs:["avc1.64001F","avc1.640028","avc1.4D401F","avc1.42E01F"]});
@@ -19115,13 +19153,22 @@ function midiaEnviarNome(blob,nome,onProgress){
     xhr.setRequestHeader("X-MK-Chave",String(cfg().chave||""));
     xhr.setRequestHeader("Content-Type",blob.type||"application/octet-stream");
     xhr.timeout=Math.max(180000,Math.min(1800000,(blob.size/1048576)*60000));
-    if(xhr.upload&&onProgress)xhr.upload.onprogress=function(e){if(e.lengthComputable)onProgress(Math.round(e.loaded/e.total*100));};
-    xhr.onload=function(){
+    /* v204: mesmo vigia no Servidor MK — parou 20s, cancela p/ reserva */
+    var _ub204=Date.now(),_car204=0,_parou204=false;
+    var _vig204=blob.size>1048576?setInterval(function(){
+      if(Date.now()-_ub204>(_car204?20000:15000)){_parou204=true;clearInterval(_vig204);
+        try{xhr.abort();}catch(e){} reject(new Error("O envio pro Servidor MK parou de subir — entrando a reserva."));}
+    },2000):null;
+    function _fim204(){if(_vig204)clearInterval(_vig204);}
+    if(xhr.upload)xhr.upload.onprogress=function(e){
+      if(e.loaded>_car204){_car204=e.loaded;_ub204=Date.now();}
+      if(onProgress&&e.lengthComputable)onProgress(Math.round(e.loaded/e.total*100));};
+    xhr.onload=function(){_fim204();
       if(xhr.status>=200&&xhr.status<300){try{var j=JSON.parse(xhr.responseText);j.base=base();j.urlCompleta=base()+j.url;resolve(j);}catch(e){reject(new Error("Resposta estranha do Servidor MK."));}return;}
       if(xhr.status===401){reject(new Error("Chave recusada pelo Servidor MK."));return;}
       reject(new Error("Servidor MK respondeu "+xhr.status+"."));
     };
-    xhr.onerror=function(){
+    xhr.onerror=function(){_fim204(); if(_parou204)return;
       if(base()!==BASE_FIXA&&!xhr.__tentouFixo){ /* v158 */
         xhr.__tentouFixo=true;
         var x2=new XMLHttpRequest();
@@ -19136,7 +19183,8 @@ function midiaEnviarNome(blob,nome,onProgress){
         x2.ontimeout=xhr.ontimeout;x2.send(blob);return;
       }
       reject(new Error("Falha de rede ao enviar pro Servidor MK. Tentando de novo sozinho."));};
-    xhr.ontimeout=function(){reject(new Error("O envio pro Servidor MK demorou demais e foi cancelado."));};
+    xhr.onabort=function(){_fim204();};
+    xhr.ontimeout=function(){_fim204();reject(new Error("O envio pro Servidor MK demorou demais e foi cancelado — entrando a reserva."));};
     xhr.send(blob);
   });
 }
@@ -19144,7 +19192,7 @@ var _progCasaUltimo={};
 function publicarProgressoCasa(v,pct,estado){
   try{
     var agora=Date.now(),ult=_progCasaUltimo[v.id];
-    if(ult&&ult.estado===estado&&pct<100&&pct-ult.pct<10&&agora-ult.em<3000)return;
+    if(ult&&ult.estado===estado&&pct<100&&pct-ult.pct<2&&agora-ult.em<800)return; /* v204 */
     _progCasaUltimo[v.id]={pct:pct,estado:estado,em:agora};
     var blob=new Blob([JSON.stringify({pct:pct,estado:estado,atualizadoEm:agora,nome:v.name||""})],{type:"application/json"});
     midiaEnviarNome(blob,"progresso__"+nomeSeguroCasa(v.id)+".json",null).catch(function(){});
