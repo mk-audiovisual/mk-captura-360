@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v202";
+var VERSAO="mk-captura-360-v203";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -597,7 +597,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v202";
+window.MK360_VERSION = "v203";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -911,7 +911,7 @@ window.MK360_VERSION = "v202";
 <label class="fxchk on"><input type="checkbox" data-fx="preset" checked> 🎬 Efeito do vídeo — PADRÃO (normal → reverso → normal)</label>
 <label class="fxchk"><input type="checkbox" data-fx="gif"> 🎞 GIF</label>
 </div>
-<p class="mut">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~30s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: o vídeo começa normal, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. O reverso volta o loop inteiro de trás pra frente. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
+<p class="mut">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~36s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: o vídeo começa normal, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. O reverso volta o loop inteiro de trás pra frente. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
 <p class="mut" id="evFxSeqInfo">Sequência: Normal → Reverso → Normal (efeito do vídeo)</p>
 </div>
 <div class="setcard">
@@ -1147,7 +1147,7 @@ window.MK360_VERSION = "v202";
 <label class="fxchk on"><input type="checkbox" data-fx="preset" checked> 🎬 Efeito do vídeo — PADRÃO (normal → reverso → normal)</label>
 <label class="fxchk"><input type="checkbox" data-fx="gif"> 🎞 GIF</label>
 </div>
-<p class="mut only-360">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~30s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: começa normal no primeiro giro, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. No Efeito do vídeo é só reverso e normal: começa normal, volta de trás pra frente e termina normal. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
+<p class="mut only-360">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~36s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: começa normal no primeiro giro, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. No Efeito do vídeo é só reverso e normal: começa normal, volta de trás pra frente e termina normal. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
 <p class="mut only-360" id="fxSeqInfo">Sequência: Normal → Reverso → Normal (efeito do vídeo)</p>
 <label class="fxchk only-360"><input type="checkbox" id="chkSparklesCap"> ✨ Brilhozinhos no vídeo</label>
 </div>
@@ -1158,7 +1158,7 @@ window.MK360_VERSION = "v202";
 <span class="chip" data-dur="10">10 segundos</span>
 <span class="chip on" data-dur="15">15 segundos</span>
 </div>
-<p class="mut only-360" id="finalDurInfo">Tempo do vídeo final: ~30 segundos (gravação de 15s — Efeito do vídeo).</p>
+<p class="mut only-360" id="finalDurInfo">Tempo do vídeo final: ~36 segundos (gravação de 15s — Efeito do vídeo).</p>
 </div>
 <div class="sheet-sec only-360" id="secIntro">
 <h3>6. Abertura e fechamento do vídeo</h3>
@@ -1659,17 +1659,19 @@ function fxTimeline(dur, lista, teto){
     segs.push({kind:kind, a:a, b:b, rate:rate, out:Math.abs(b - a) / Math.abs(rate)});
   }
   if(fx.indexOf("preset") >= 0){
-    /* v202 (pedido dele 31/12 22:52): velocidade NORMAL de verdade,
-       sem acelerar nenhum e sem camera lenta: 1x do comeco ao fim,
-       SO normal -> reverso -> normal. O 0,85x da v201 repetia um
-       quadro a cada ~6 quadros (0,85 quadro novo por quadro de
-       saida) e isso era a travadinha; a 1x cada quadro de saida e
-       um quadro novo da gravacao, sem repeticao nem pulo.
-       Gravacao de 15s -> final de ~30s. O preset manda sozinho
+    /* v203 (pedido dele 31/12 22:58): v202 ficou fluida, mas ainda
+       rapida. Derruba um pouco SEM travadinha e SEM camera lenta:
+       velocidade 5/6 (~0,833x) nos tres trechos, SO normal ->
+       reverso -> normal. O truque p/ nao repetir quadro: captura
+       a 30fps e saida a 25fps — cada quadro de saida avanca
+       exatamente 1 quadro capturado (30 x 5/6 / 25 = 1), igual a
+       fluidez da v202, so que ~17% mais calmo. (Na v201 o 0,85x
+       com captura=saida=24 repetia quadro = travadinha.)
+       Gravacao de 15s -> final de ~36s. O preset manda sozinho
        (ignora os outros efeitos marcados junto). */
-    add("normal", 0, dur * 0.53, 1);                     /* comeca normal, velocidade normal */
-    add("reverse", dur * 0.53, dur * 0.03, -1);          /* reverso em velocidade normal */
-    add("normal", dur * 0.03, dur, 1);                   /* termina normal, velocidade normal */
+    add("normal", 0, dur * 0.53, 5/6);                   /* comeca normal, um pouco mais calmo */
+    add("reverse", dur * 0.53, dur * 0.03, -5/6);        /* reverso na mesma velocidade calma */
+    add("normal", dur * 0.03, dur, 5/6);                 /* termina normal, um pouco mais calmo */
   } else if(!fx.length){
     add("normal", 0, dur, 1);
   } else {
@@ -2821,7 +2823,7 @@ function stopRecording(forceStop){
   var _fx82 = (window._v55 && window._v55.fx) ? window._v55.fx : (typeof fxList !== "undefined" ? fxList : []);
   var _dur82 = (window._v55 && window._v55.durSeg) ? window._v55.durSeg : 15;
   if(forceStop && _fx82.indexOf("preset") >= 0 && rec && rec.state === "recording" && recStart && (Date.now()-recStart) < (_dur82*1000 - 200)){
-    try{ $("camStatus").textContent = "Gravando o Efeito do vídeo: aguarde os 15 segundos para sair o vídeo de ~30 segundos."; }catch(e){}
+    try{ $("camStatus").textContent = "Gravando o Efeito do vídeo: aguarde os 15 segundos para sair o vídeo de ~36 segundos."; }catch(e){}
     return;
   }
   if(recAutoStop){ clearTimeout(recAutoStop); recAutoStop = null; }
@@ -4548,7 +4550,7 @@ async function makeGIF(src, dur, fxArr, scope){
   }
   frames = buildEffectOrder(frames, fxArr || [], scope || "all", fps);
   setProg(65, "Codificando o GIF... pode demorar alguns segundos.");
-  var bytes = encodeGIF(frames, 360, 640, 17);
+  var bytes = encodeGIF(frames, 360, 640, Math.max(2, Math.round(100 / (frames.outFps || fps)))); /* v203: delay do GIF segue o fps de saida */
   return new Blob([bytes], {type:"image/gif"});
 }
 /* Cartão de abertura/fechamento (estilo LumaBooth "before/after videos"): tela preta
@@ -4738,19 +4740,26 @@ function effectLabel(){
 /* v44: ordem de quadros amostrada da linha do tempo (unidade = quadro).
    Amostra o inicio de cada quadro de saida: nenhum quadro de fronteira
    repetido (era o pause entre trechos) e o reverso volta o loop todo. */
-function buildEffectOrder(imgs, fxArr, scope, fps){
+function buildEffectOrder(imgs, fxArr, scope, fps, outFps){
   var n = imgs.length;
   if(!n) return [];
   var lista = (fxArr || []).filter(function(x){ return x !== "gif"; });
-  if(!fxSelecionados(lista).length) return imgs.slice();
+  if(!fxSelecionados(lista).length){ var _copia = imgs.slice(); _copia.outFps = fps || 12; return _copia; }
   var _fps = fps || 12, _durS = n / _fps; /* v46: linha do tempo em segundos */
+  /* v203: fps de CAPTURA e fps de SAIDA separados. No preset a
+     velocidade e 5/6: saida = captura x 5/6 (30->25, 12->10) p/
+     cada quadro de saida avancar exatamente 1 quadro capturado,
+     sem repetir nem pular (sem travadinha). Quem chama usa
+     order.outFps p/ duracao/codificacao. */
+  var _outFps = outFps || (lista.indexOf("preset") >= 0 ? _fps * 5 / 6 : _fps);
   var tl = fxTimeline(_durS, lista);
-  var totalFrames = Math.max(1, Math.round(tl.total * _fps)), out = [];
+  var totalFrames = Math.max(1, Math.round(tl.total * _outFps)), out = [];
   for(var i = 0; i < totalFrames; i++){
-    var info = fxTimelineAt(Math.min(i / _fps, tl.total - 0.001), _durS, lista);
+    var info = fxTimelineAt(Math.min(i / _outFps, tl.total - 0.001), _durS, lista);
     var idx = Math.max(0, Math.min(n - 1, Math.round(info.src * _fps))); /* v202: quadro mais proximo; floor+erro de ponto flutuante repetia um quadro e pulava o seguinte (travadinha) */
     out.push(imgs[idx]);
   }
+  out.outFps = _outFps;
   return out;
 }
 /* Bolinhas da prévia: só chamam os botões da tela de Compartilhar — a
@@ -4851,12 +4860,13 @@ async function renderFinalVideo(){
         setProg(10, "Extraindo os quadros... isso pode demorar um pouco.");
         var fr = await extractFrames(src, dur, aparelhoFraco() ? 10 : 12); /* v41: 6fps parecia slideshow travado */
         var order = buildEffectOrder(fr.imgs, fxList, fxScope, fr.fps);
+        var _outFps203 = order.outFps || fr.fps; /* v203 */
         if(introCardOn || outroCardOn){
           var evName = ($("camEventName") ? $("camEventName").textContent : "") || "MK AUDIOVISUAL";
-          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci=0; ci<Math.round(1.5*fr.fps); ci++){ order.unshift(introImg); } }
-          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co=0; co<Math.round(2.4*fr.fps); co++){ order.push(outroImg); } /* v40: obrigado com respiro */ }
+          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci=0; ci<Math.round(1.5*_outFps203); ci++){ order.unshift(introImg); } }
+          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co=0; co<Math.round(2.4*_outFps203); co++){ order.push(outroImg); } /* v40: obrigado com respiro */ }
         }
-        var _msQuadro = 1000 / fr.fps;
+        var _msQuadro = 1000 / _outFps203;
         var outDur = order.length * _msQuadro;
         finalBlob = await recordCanvas(canvas, null, outDur, function(el){
           var idx = Math.min(order.length-1, Math.floor(el / _msQuadro));
@@ -10509,7 +10519,7 @@ if(typeof applyEventConfig === "function"){
     var durSeg = (fx.indexOf("preset") >= 0) ? 15 : (recSeconds > 0 ? recSeconds : 15); /* v82: duracao travada no inicio; sync/config nao muda no meio */
     if(fx.indexOf("preset") >= 0) recSeconds = 15;
     var needsFx = v55NeedsFx(fx);
-    var fps = aparelhoFraco() ? 12 : 24; /* v202: captura 24fps de verdade (12fps duplicado era travadinha); aparelho fraco 12fps. Pool maior + JPEG 0,85 seguram a fila do toBlob que estourava na v79 */
+    var fps = aparelhoFraco() ? 12 : (fx.indexOf("preset") >= 0 ? 30 : 24); /* v203: captura 30fps no preset (camera ja pede ideal 30) p/ sair a 25fps a 5/6 sem repetir quadro; aparelho fraco 12fps sai a 10. Pool maior + JPEG 0,82 seguram a fila do toBlob */
     var st = {composite:true, fx:fx, needsFx:needsFx, fps:fps, durSeg:durSeg, frames:{}, framePromises:[], lastFrameIdx:-1};
     window._v55 = st;
 
@@ -10527,7 +10537,7 @@ if(typeof applyEventConfig === "function"){
     }
     /* v166 VIDEO LISO: pool de canvas de captura. Antes UM toBlob
        ocupado fazia PULAR o quadro (preenchido pelo anterior = video
-       travando/engasgando). v202: pool de 6 p/ captura 24fps sem pular. */
+       travando/engasgando). v202: pool de 8 p/ captura 30fps sem pular. */
     var _pool166 = [];
     function capturarQuadro(elapsed){
       if(!needsFx || !octx) return;
@@ -10536,7 +10546,7 @@ if(typeof applyEventConfig === "function"){
       var slot = null;
       for(var _pi = 0; _pi < _pool166.length; _pi++){ if(!_pool166[_pi].busy){ slot = _pool166[_pi]; break; } }
       if(!slot){
-        if(_pool166.length >= 6) return; /* pool cheio: so entao pula (raro) */
+        if(_pool166.length >= 8) return; /* pool cheio: so entao pula (raro) */
         var _cv = document.createElement("canvas"); _cv.width = off.width; _cv.height = off.height;
         slot = {cv:_cv, ctx:_cv.getContext("2d"), busy:false}; _pool166.push(slot);
       }
@@ -10545,7 +10555,7 @@ if(typeof applyEventConfig === "function"){
       if(slot.cv.toBlob){
         slot.busy = true;
         st.framePromises.push(new Promise(function(res){
-          try{ slot.cv.toBlob(function(b){ slot.busy = false; if(b) st.frames[idx] = b; res(); }, "image/jpeg", 0.85 /* v202: JPEG um pouco mais leve, toBlob acompanha 24fps sem pular quadro */); }
+          try{ slot.cv.toBlob(function(b){ slot.busy = false; if(b) st.frames[idx] = b; res(); }, "image/jpeg", 0.82 /* v203: JPEG um pouco mais leve, toBlob acompanha 30fps sem pular quadro */); }
           catch(e){ slot.busy = false; res(); }
         }));
       } else {
@@ -10683,7 +10693,7 @@ if(typeof applyEventConfig === "function"){
        de setInterval de 33ms. O intervalo atrasava/juntava com o desenho
        720x1280 e o quadro capturado saia fora do seu instante (conteudo
        33ms num quadro, 50ms no seguinte = travadinha). No rAF a captura
-       cai no instante certo de cada quadro de 24fps. */
+       cai no instante certo de cada quadro de 30fps. */
     function _tick202(){
       var el = performance.now() - t0;
       /* v166: quadro da camera repetido nao redesenha 720x1280 de novo */
@@ -10720,7 +10730,7 @@ if(typeof applyEventConfig === "function"){
       if(performance.now() - t0 >= durSeg * 1000){ clearInterval(st._watchdog82); st._watchdog82 = null; stopRecording(true); }
     }, 100);
     $("btnRec").disabled = true; $("btnStopRec").disabled = false; /* teste 29/12: parar para de verdade */ /* v79: no preset nao para na mao, so o auto-stop dos 15s */
-    $("camStatus").textContent = (fx.indexOf("preset") >= 0) ? "Gravando 15 segundos com o Efeito do vídeo — aguarde terminar sozinho para sair o vídeo de ~30 segundos." : "Gravando já com a moldura... toque no botão vermelho quando a volta terminar.";
+    $("camStatus").textContent = (fx.indexOf("preset") >= 0) ? "Gravando 15 segundos com o Efeito do vídeo — aguarde terminar sozinho para sair o vídeo de ~36 segundos." : "Gravando já com a moldura... toque no botão vermelho quando a volta terminar.";
   };
 
   async function v55QuadrosImagens(st){
@@ -10766,8 +10776,9 @@ if(typeof applyEventConfig === "function"){
       var imgs = await v55QuadrosImagens(st);
       if(imgs.length < 5) throw new Error("quadros-insuficientes");
       var order = buildEffectOrder(imgs, st.fx, fxScope, st.fps);
-      /* v79: preset com gravacao cheia tem que gerar ~31s; ordem curta = quadros faltando, tenta o outro caminho em vez de entregar curto */
-      if(st.fx.indexOf("preset") >= 0 && recDurReal >= 14 && order.length / st.fps < 25) throw new Error("ordem-curta:" + (order.length / st.fps).toFixed(1) + "s");
+      var _outFps203 = order.outFps || st.fps; /* v203 */
+      /* v79: preset com gravacao cheia tem que gerar ~36s; ordem curta = quadros faltando, tenta o outro caminho em vez de entregar curto */
+      if(st.fx.indexOf("preset") >= 0 && recDurReal >= 14 && order.length / _outFps203 < 25) throw new Error("ordem-curta:" + (order.length / _outFps203).toFixed(1) + "s");
       if(st.fx.indexOf("gif") >= 0){
         var passo = Math.max(1, Math.round(st.fps / 6));
         var gifOrder = order.filter(function(_, i){ return i % passo === 0; }).slice(0, 18);
@@ -10784,8 +10795,8 @@ if(typeof applyEventConfig === "function"){
       } else {
         if(introCardOn || outroCardOn){
           var evName = ($("camEventName") ? $("camEventName").textContent : "") || "MK AUDIOVISUAL";
-          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci = 0; ci < Math.round(1.5 * st.fps); ci++) order.unshift(introImg); }
-          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co = 0; co < Math.round(2.4 * st.fps); co++) order.push(outroImg); }
+          if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci = 0; ci < Math.round(1.5 * _outFps203); ci++) order.unshift(introImg); }
+          if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co = 0; co < Math.round(2.4 * _outFps203); co++) order.push(outroImg); }
         }
         if(musicEl){
           musicOkForRender = false;
@@ -10794,7 +10805,7 @@ if(typeof applyEventConfig === "function"){
         }
         var canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
         var ctx = canvas.getContext("2d");
-        var msQuadro = 1000 / st.fps;
+        var msQuadro = 1000 / _outFps203; /* v203 */
         var outDur = order.length * msQuadro;
         finalBlob = await recordCanvas(canvas, null, outDur, function(el){
           var idx = Math.min(order.length - 1, Math.floor(el / msQuadro));
@@ -12155,7 +12166,7 @@ body.totem #screen-capture #btnRec{display:none!important}
   /* ---------- video: WebCodecs com timestamps explicitos ---------- */
   async function codificarVideo89(order, fpsOrigem, opt134){ /* v134: opt134 {w,h,bits,codecs} = copia WhatsApp dos mesmos quadros */
     if(!window.VideoEncoder || typeof VideoFrame === "undefined") throw new Error("sem-webcodecs");
-    var mult202 = fpsOrigem >= 24 ? 1 : 2; /* v202: 24fps capturado entra 1x (sem duplicar); 12fps de aparelho fraco duplica p/ 24 */
+    var mult202 = fpsOrigem >= 20 ? 1 : 2; /* v203: saida 25fps entra 1x; saida 10fps (fraco) duplica uniforme p/ 20 */
     var fps = fpsOrigem * mult202;
     var W = (opt134&&opt134.w)||720, H = (opt134&&opt134.h)||1280; /* v91: final no tamanho cheio da doutrina */
     /* v98 WhatsApp: perfil Main/Baseline (High@4.0 era a 1a opcao),
@@ -12230,7 +12241,7 @@ body.totem #screen-capture #btnRec{display:none!important}
   /* Reserva sem WebCodecs: MediaRecorder, mas a liberacao depende da
      CONTAGEM de amostras do MP4 gerado — esparso nao sai. */
   async function reservaMediaRecorder89(order, fpsOrigem){
-    var mult202 = fpsOrigem >= 24 ? 1 : 2; /* v202: igual ao WebCodecs, sem duplicar 24fps */
+    var mult202 = fpsOrigem >= 20 ? 1 : 2; /* v203: igual ao WebCodecs */
     var fps = fpsOrigem * mult202;
     var canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
     var ctx = canvas.getContext("2d");
@@ -12392,12 +12403,13 @@ body.totem #screen-capture #btnRec{display:none!important}
     if(imgs.length < 30) throw new Error("quadros-insuficientes:" + imgs.length);
     var fps = st.fps || 12;
     var order = buildEffectOrder(imgs, st.fx, fxScope, fps);
+    var outFps203 = order.outFps || fps; /* v203: duracao/codificacao pelo fps de SAIDA (25), nao o de captura (30) */
     if(typeof introCardOn !== "undefined" && (introCardOn || outroCardOn)){
       var evName = (document.getElementById("camEventName") ? document.getElementById("camEventName").textContent : "") || "MK AUDIOVISUAL";
-      if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci = 0; ci < Math.round(1.5 * fps); ci++) order.unshift(introImg); }
-      if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co = 0; co < Math.round(2.4 * fps); co++) order.push(outroImg); }
+      if(introCardOn){ var introImg = await makeTitleCard(evName, "Plataforma 360", introMode); for(var ci = 0; ci < Math.round(1.5 * outFps203); ci++) order.unshift(introImg); }
+      if(outroCardOn){ var outroImg = await makeTitleCard("Obrigado!", "MK Audiovisual"); for(var co = 0; co < Math.round(2.4 * outFps203); co++) order.push(outroImg); }
     }
-    var esperadoSeg = order.length / fps;
+    var esperadoSeg = order.length / outFps203;
     if(esperadoSeg < 25) throw new Error("ordem-curta:" + esperadoSeg.toFixed(1) + "s");
     try{
       var ov = document.getElementById("origVideo"); if(ov) ov.pause();
@@ -12405,7 +12417,7 @@ body.totem #screen-capture #btnRec{display:none!important}
     }catch(e){}
     var blob = null, ultimoErro = null, audio134 = null;
     try{
-      var video = await codificarVideo89(order, fps);
+      var video = await codificarVideo89(order, outFps203); /* v203 */
       var audio = null;
       /* v183: musica escolhida (inclusive outro aparelho) entra no final:
          se chosenTrack nao esta carregado, restaura do projeto aberto. */
@@ -12435,7 +12447,7 @@ body.totem #screen-capture #btnRec{display:none!important}
       blob = new Blob([bytes], {type:"video/mp4"});
     }catch(e){
       ultimoErro = e;
-      blob = await reservaMediaRecorder89(order, fps); /* lanca se esparso */
+      blob = await reservaMediaRecorder89(order, outFps203); /* v203 */ /* lanca se esparso */
       musicOkForRender = !!window._mk183ReservaMusica; /* v183 */
       try{ if(typeof musicEl!=="undefined" && musicEl) musicEl.pause(); }catch(e183){}
     }
@@ -12445,7 +12457,7 @@ body.totem #screen-capture #btnRec{display:none!important}
        WhatsApp recusava. */
     try{
       window._mk134Whats = null;
-      var _master134 = blob, _order134 = order, _fps134 = fps, _audio134 = audio134, _imgs134 = imgs;
+      var _master134 = blob, _order134 = order, _fps134 = outFps203, _audio134 = audio134, _imgs134 = imgs; /* v203 copia WhatsApp no mesmo fps de saida */
       window._mk134WhatsPromise = (async function(){
         await new Promise(function(r){ setTimeout(r, 8000); }); /* v166: copia espera a previa tocar lisa primeiro */
         try{
