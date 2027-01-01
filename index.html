@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v199";
+var VERSAO="mk-captura-360-v200";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -597,7 +597,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v199";
+window.MK360_VERSION = "v200";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -908,11 +908,11 @@ window.MK360_VERSION = "v199";
 <label class="fxchk"><input type="checkbox" data-fx="reverse"> ⏪ Reverso</label>
 <label class="fxchk"><input type="checkbox" data-fx="boomerang"> 🔁 Boomerang</label>
 <label class="fxchk"><input type="checkbox" data-fx="rampa"> 📈 Rampa de velocidade</label>
-<label class="fxchk on"><input type="checkbox" data-fx="preset" checked> 🎬 Efeito do vídeo — PADRÃO (acelerar → lenta → reverso rápido → normal)</label>
+<label class="fxchk on"><input type="checkbox" data-fx="preset" checked> 🎬 Efeito do vídeo — PADRÃO (normal → reverso → normal)</label>
 <label class="fxchk"><input type="checkbox" data-fx="gif"> 🎞 GIF</label>
 </div>
-<p class="mut">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~31s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: o vídeo começa normal, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. O reverso volta o loop inteiro de trás pra frente. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
-<p class="mut" id="evFxSeqInfo">Sequência: Acelerar → Câmera lenta → Reverso rápido → Normal (efeito do vídeo)</p>
+<p class="mut">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~30s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: o vídeo começa normal, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. O reverso volta o loop inteiro de trás pra frente. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
+<p class="mut" id="evFxSeqInfo">Sequência: Normal → Reverso → Normal (efeito do vídeo)</p>
 </div>
 <div class="setcard">
 <div class="sheet-sec" id="secMusic">
@@ -1144,11 +1144,11 @@ window.MK360_VERSION = "v199";
 <label class="fxchk"><input type="checkbox" data-fx="reverse"> ⏪ Reverso</label>
 <label class="fxchk"><input type="checkbox" data-fx="boomerang"> 🔁 Boomerang</label>
 <label class="fxchk"><input type="checkbox" data-fx="rampa"> 📈 Rampa de velocidade</label>
-<label class="fxchk on"><input type="checkbox" data-fx="preset" checked> 🎬 Efeito do vídeo — PADRÃO (acelerar → lenta → reverso rápido → normal)</label>
+<label class="fxchk on"><input type="checkbox" data-fx="preset" checked> 🎬 Efeito do vídeo — PADRÃO (normal → reverso → normal)</label>
 <label class="fxchk"><input type="checkbox" data-fx="gif"> 🎞 GIF</label>
 </div>
-<p class="mut only-360">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~31s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: começa normal no primeiro giro, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. O reverso volta o loop inteiro de trás pra frente; a câmera lenta desacelera um pouquinho e volta normal; o acelerar acelera um pouquinho e volta normal. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
-<p class="mut only-360" id="fxSeqInfo">Sequência: Acelerar → Câmera lenta → Reverso rápido → Normal (efeito do vídeo)</p>
+<p class="mut only-360">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~30s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: começa normal no primeiro giro, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. No Efeito do vídeo é só reverso e normal: começa normal, volta de trás pra frente e termina normal. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
+<p class="mut only-360" id="fxSeqInfo">Sequência: Normal → Reverso → Normal (efeito do vídeo)</p>
 <label class="fxchk only-360"><input type="checkbox" id="chkSparklesCap"> ✨ Brilhozinhos no vídeo</label>
 </div>
 <div class="sheet-sec only-360" id="secDur">
@@ -1158,7 +1158,7 @@ window.MK360_VERSION = "v199";
 <span class="chip" data-dur="10">10 segundos</span>
 <span class="chip on" data-dur="15">15 segundos</span>
 </div>
-<p class="mut only-360" id="finalDurInfo">Tempo do vídeo final: ~31 segundos (gravação de 15s — Efeito do vídeo).</p>
+<p class="mut only-360" id="finalDurInfo">Tempo do vídeo final: ~30 segundos (gravação de 15s — Efeito do vídeo).</p>
 </div>
 <div class="sheet-sec only-360" id="secIntro">
 <h3>6. Abertura e fechamento do vídeo</h3>
@@ -1659,26 +1659,15 @@ function fxTimeline(dur, lista, teto){
     segs.push({kind:kind, a:a, b:b, rate:rate, out:Math.abs(b - a) / Math.abs(rate)});
   }
   if(fx.indexOf("preset") >= 0){
-    /* v72: preset do video de referencia enviado pelo Claudinho
-       (720x1280, 31,3s). Tempos medidos no video: 0-3s acelerar,
-       3-11s camera lenta (desacelerando no fim), 11-15,5s reverso
-       rapido, 15,5-31,3s normal com duas desaceleracoes suaves.
-       Escalado pela duracao gravada: gravacao de 15s -> final de
-       ~31s igual ao video; 10s -> ~21s; 5s -> ~10,5s. O preset
-       manda sozinho (ignora os outros efeitos marcados junto). */
-    add("fast", 0, dur * 0.27, 1.35);                    /* acelerar ~3s */
-    add("slow", dur * 0.27, dur * 0.47, 0.5);            /* lenta */
-    var _lp = dur * 0.47, _lf = dur * 0.53, _N = 8;      /* lenta freando */
-    for(var _k = 0; _k < _N; _k++){
-      var _u = (_k + 0.5) / _N;
-      add("slow", _lp + (_lf - _lp) * _k / _N, _lp + (_lf - _lp) * (_k + 1) / _N, 0.5 - 0.2 * _u);
-    }
-    add("reverse", dur * 0.53, dur * 0.03, -1.7);        /* reverso rapido ~4,4s */
-    add("normal", dur * 0.03, dur * 0.38, 1);            /* volta normal */
-    add("slow", dur * 0.38, dur * 0.44, 0.6);            /* desaceleracao suave */
-    add("normal", dur * 0.44, dur * 0.72, 1);
-    add("slow", dur * 0.72, dur * 0.78, 0.6);            /* desaceleracao suave */
-    add("normal", dur * 0.78, dur, 1);                   /* final normal */
+    /* v200 (pedido dele 31/12 22:40): no Efeito do video a camera
+       lenta nao ficou legal — sai a lenta (e o acelerar), fica SO
+       reverso e normal: comeca normal, reverso volta de tras pra
+       frente na velocidade normal, termina normal ate o fim.
+       Gravacao de 15s -> final de ~30s. O preset manda sozinho
+       (ignora os outros efeitos marcados junto). */
+    add("normal", 0, dur * 0.53, 1);                     /* comeca normal */
+    add("reverse", dur * 0.53, dur * 0.03, -1);          /* reverso */
+    add("normal", dur * 0.03, dur, 1);                   /* termina normal */
   } else if(!fx.length){
     add("normal", 0, dur, 1);
   } else {
@@ -1748,7 +1737,7 @@ function fxTimelineAt(el, dur, lista, teto){
 function fxSequenceLabel(lista){
   var fx = fxSelecionados(lista);
   if(!fx.length) return "Normal";
-  if(fx.indexOf("preset") >= 0) return "Acelerar → Câmera lenta → Reverso rápido → Normal (efeito do vídeo)";
+  if(fx.indexOf("preset") >= 0) return "Normal → Reverso → Normal (efeito do vídeo)";
   var parts = ["Normal"];
   fx.forEach(function(nome, i){ if(i > 0) parts.push("Normal"); parts.push(FX_NOME[nome]); });
   parts.push("Normal");
@@ -2830,7 +2819,7 @@ function stopRecording(forceStop){
   var _fx82 = (window._v55 && window._v55.fx) ? window._v55.fx : (typeof fxList !== "undefined" ? fxList : []);
   var _dur82 = (window._v55 && window._v55.durSeg) ? window._v55.durSeg : 15;
   if(forceStop && _fx82.indexOf("preset") >= 0 && rec && rec.state === "recording" && recStart && (Date.now()-recStart) < (_dur82*1000 - 200)){
-    try{ $("camStatus").textContent = "Gravando o Efeito do vídeo: aguarde os 15 segundos para sair o vídeo de ~31 segundos."; }catch(e){}
+    try{ $("camStatus").textContent = "Gravando o Efeito do vídeo: aguarde os 15 segundos para sair o vídeo de ~30 segundos."; }catch(e){}
     return;
   }
   if(recAutoStop){ clearTimeout(recAutoStop); recAutoStop = null; }
@@ -10722,7 +10711,7 @@ if(typeof applyEventConfig === "function"){
       if(performance.now() - t0 >= durSeg * 1000){ clearInterval(st._watchdog82); st._watchdog82 = null; stopRecording(true); }
     }, 100);
     $("btnRec").disabled = true; $("btnStopRec").disabled = false; /* teste 29/12: parar para de verdade */ /* v79: no preset nao para na mao, so o auto-stop dos 15s */
-    $("camStatus").textContent = (fx.indexOf("preset") >= 0) ? "Gravando 15 segundos com o Efeito do vídeo — aguarde terminar sozinho para sair o vídeo de ~31 segundos." : "Gravando já com a moldura... toque no botão vermelho quando a volta terminar.";
+    $("camStatus").textContent = (fx.indexOf("preset") >= 0) ? "Gravando 15 segundos com o Efeito do vídeo — aguarde terminar sozinho para sair o vídeo de ~30 segundos." : "Gravando já com a moldura... toque no botão vermelho quando a volta terminar.";
   };
 
   async function v55QuadrosImagens(st){
