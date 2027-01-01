@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v210";
+var VERSAO="mk-captura-360-v211";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -21296,7 +21296,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v210"; /* v210 revisao: selo/modulo antigo nao fura trava */
+var VERSAO_PAGINA="mk-captura-360-v211"; /* v211: resgate do servidor, trava do evento intacta */
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -22976,6 +22976,207 @@ setInterval(async function(){
     if(typeof applyCam==="function")applyCam({zoom:c.zoom||undefined});
   }catch(e){}
 },4000);
+})();
+</script>
+<script>
+/* v211 RESGATE DO SERVIDOR (01/01/2027): video ja subiu (master na
+   CSMM/MK), outro celular ve e baixa, mas QR do cliente fica na
+   espera e WhatsApp quebra. Causa: resgate v209 so varria o
+   IndexedDB do aparelho que gravou (blob local); registro vindo do
+   servidor nao tem blob, entao era ignorado e QR/WhatsApp apontavam
+   pro master pesado/incompativel, com progresso preso.
+   Agora: varre a galeria do servidor (registros sem blob), baixa o
+   master, gera copia valida, sobe a copia NO MESMO caminho (QR ja
+   escaneado passa a carregar), progresso 100/pronto, galeria.json
+   refeito e WhatsApp/AirDrop usam a copia. Master do iPhone que
+   gravou nao e apagado nem trocado. */
+(function(){
+"use strict";
+var rodando211=false, feitos211=0;
+function ehVideo211(v){ return v && /\.mp4$/i.test(v.name||"") && !v.semNuvem && !v.sbExpirado; }
+function tamanhoConhecido211(v){ return Number(v.sbTamanho||0)||0; }
+function candidato211(v){
+  if(!ehVideo211(v) || !v.sbLink || !v.sbPath) return false;
+  if(v.resgate211Em && v.sbLeve===true && tamanhoConhecido211(v)<=9*1048576) return false;
+  if(v.sbLeve===false) return true;
+  if(tamanhoConhecido211(v)>9*1048576) return true;
+  if(!v.blob && !v.copiaWhats208) return true; /* outro celular: confere tamanho no servidor */
+  return false;
+}
+window.__mk211Candidato=candidato211;
+async function tamanhoRemoto211(v){
+  try{
+    var r=await fetch(v.sbLink,{method:"HEAD",cache:"no-store"});
+    var n=parseInt(r.headers.get("content-length")||"",10);
+    if(r.ok && n>0) return n;
+  }catch(e){}
+  return 0;
+}
+function urlsMaster211(v){
+  var urls=[];
+  if(v.sbLink) urls.push(v.sbLink);
+  try{ if(v.sbPath && typeof sbPublicUrl==="function"){ urls.push(sbPublicUrl(v.sbPath,"csmm")); urls.push(sbPublicUrl(v.sbPath,"servidor")); } }catch(e){}
+  return urls.filter(function(u,i){ return u && urls.indexOf(u)===i; });
+}
+async function baixarMaster211(v){
+  var urls=urlsMaster211(v), ultimo=null;
+  for(var i=0;i<urls.length;i++){
+    try{
+      var r=await fetch(urls[i],{cache:"no-store"});
+      if(!r.ok) throw new Error("http "+r.status);
+      var b=await r.blob();
+      if(b && b.size>100000) return new Blob([b],{type:"video/mp4"});
+      throw new Error("arquivo pequeno");
+    }catch(e){ ultimo=e; }
+  }
+  throw ultimo||new Error("master nao baixou");
+}
+async function gerarCopia211(master){
+  var copia=null;
+  try{ if(window.mk134GerarCopia) copia=await window.mk134GerarCopia(master); }catch(e){ copia=null; }
+  if(!copia || copia===master || copia.size<100000){
+    copia=await reencodificarLeve(master,1600000,{w:540,h:960});
+    try{ if(window.mkCorrigirMp4WhatsApp) copia=await window.mkCorrigirMp4WhatsApp(copia); }catch(e){}
+  }
+  if(!copia || copia.size<100000 || copia.size>=master.size) throw new Error("copia-invalida");
+  return new Blob([copia],{type:"video/mp4"});
+}
+function botao211(){
+  var b=document.getElementById("btnResgate211");
+  if(!b){
+    b=document.createElement("button"); b.id="btnResgate211"; b.type="button";
+    b.style.cssText="position:fixed;left:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:9998;background:#f0b429;color:#111;border:2.5px solid #d4af37;border-radius:999px;padding:14px 20px;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 8px 26px rgba(0,0,0,.55);display:none;max-width:86vw";
+    b.addEventListener("click",function(){ resgatarServidor211(true).catch(function(){}); });
+    document.body.appendChild(b);
+  }
+  return b;
+}
+function mostrar211(txt){
+  var b=botao211(), cliente=false;
+  try{ cliente=document.body.classList.contains("totem")||!!document.querySelector("#cabine.mk129-final")||/[?&]clienteVideo=/.test(location.search); }catch(e){}
+  if(cliente||!txt){ b.style.display="none"; return; }
+  b.style.display="block"; b.textContent=txt;
+}
+async function registros211(){
+  if(typeof idbAll!=="function") return [];
+  var all=await idbAll("videos");
+  var ev=""; try{ ev=(typeof currentEventId!=="undefined"&&currentEventId)||""; }catch(e){}
+  return all.filter(function(v){
+    if(ev && typeof mkMesmoProjeto==="function" && !mkMesmoProjeto(v,ev)) return false;
+    return ehVideo211(v) && v.sbLink && v.sbPath;
+  }).sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
+}
+async function resgatarUm211(v){
+  var atual=await idbGet("videos",v.id); if(!atual) return false;
+  var tinhaBlob=!!atual.blob;
+  var master=tinhaBlob?atual.blob:await baixarMaster211(atual);
+  var copia=(atual.copiaWhats208&&atual.copiaWhats208.size>100000&&atual.copiaWhats208.size<master.size)
+    ? atual.copiaWhats208 : await gerarCopia211(master);
+  atual.copiaWhats208=copia;
+  atual.blob=master; /* so pra subir pelo hibrido v209; sai depois se nao era deste aparelho */
+  await idbPut("videos",atual);
+  try{ if(typeof sbPublicarProgresso==="function") sbPublicarProgresso(atual,0,"preparando"); }catch(e){}
+  var ok=false;
+  try{ ok=await sbEnviarVideo(atual,null,{auto:true}); }catch(e){ ok=false; }
+  var depois=await idbGet("videos",v.id);
+  if(depois){
+    depois.copiaWhats208=copia;
+    if(ok){ depois.resgate211Em=Date.now(); depois.sbLeve=true; depois.sbTamanho=copia.size; }
+    if(!tinhaBlob) delete depois.blob; /* nao enche o outro celular com master */
+    await idbPut("videos",depois);
+    if(ok){
+      try{ sbPublicarProgresso(depois,100,"pronto"); }catch(e){}
+      try{ if(typeof sbAtualizarGaleriaJson==="function") await sbAtualizarGaleriaJson(depois.eventId); }catch(e){}
+    }
+  }
+  return !!ok;
+}
+async function resgatarServidor211(manual){
+  if(rodando211) return 0;
+  try{ if(typeof mk360Ocupado==="function"&&mk360Ocupado()&&!manual){ setTimeout(function(){resgatarServidor211(false).catch(function(){});},20000); return 0; } }catch(e){}
+  var lista=await registros211(), fila=[];
+  for(var i=0;i<lista.length;i++){
+    var v=lista[i];
+    if(!candidato211(v)){
+      /* arquivo ja e copia valida: progresso preso nao segura o QR */
+      try{ if(v.sbLink&&typeof sbPublicarProgresso==="function") sbPublicarProgresso(v,100,"pronto"); }catch(e){}
+      continue;
+    }
+    if(!tamanhoConhecido211(v) && v.sbLeve!==false){
+      var tam=await tamanhoRemoto211(v);
+      if(tam>0 && tam<=9*1048576){
+        v.sbTamanho=tam; v.sbLeve=true; v.resgate211Em=v.resgate211Em||Date.now();
+        try{ await idbPut("videos",v); sbPublicarProgresso(v,100,"pronto"); }catch(e){}
+        continue;
+      }
+      if(tam>0){ v.sbTamanho=tam; try{ await idbPut("videos",v); }catch(e){} }
+    }
+    fila.push(v);
+  }
+  if(!fila.length){ mostrar211(null); return 0; }
+  rodando211=true; feitos211=0;
+  try{
+    for(var j=0;j<fila.length;j++){
+      mostrar211("🛟 Resgatando do servidor "+(j+1)+" de "+fila.length+"… não feche o aplicativo");
+      try{ if(await resgatarUm211(fila[j])) feitos211++; }catch(e){}
+    }
+    var restam=fila.length-feitos211;
+    mostrar211(restam?("🛟 Resgatar vídeos do servidor ("+restam+") — tocar pra tentar de novo")
+                      :("✅ Vídeos do servidor resgatados ("+feitos211+") — QR e WhatsApp liberados"));
+    if(typeof toast==="function") toast(restam?("Resgate do servidor: "+feitos211+" liberado(s), "+restam+" ainda travado(s).")
+                                              :("✅ "+feitos211+" vídeo(s) resgatado(s) do servidor: QR carrega e WhatsApp usa a cópia válida."));
+    setTimeout(function(){ if(!rodando211) mostrar211(null); },12000);
+    try{ if(typeof renderVideos==="function") renderVideos(); }catch(e){}
+  }finally{ rodando211=false; }
+  return feitos211;
+}
+window.__mk211ResgatarServidor=resgatarServidor211;
+window.__mk211ResgatarUm=resgatarUm211;
+/* WhatsApp/AirDrop/QR da galeria em registro do servidor: nunca o
+   master. Sem copia pronta, resgata primeiro; copia pronta vai no
+   toque seguinte (gesto do iPhone). */
+document.addEventListener("click",function(e){
+  var t=e.target&&e.target.closest?e.target.closest("[data-act][data-vid]"):null;
+  if(!t) return;
+  var act=t.getAttribute("data-act"), vid=t.getAttribute("data-vid");
+  if(["whats","share","qr","sbcopy"].indexOf(act)<0) return;
+  e.preventDefault(); e.stopImmediatePropagation();
+  (async function(){
+    var v=await idbGet("videos",vid); if(!v) return;
+    if(!candidato211(v) && (v.blob||act==="qr"||act==="sbcopy")){
+      if(typeof videoAction==="function") return videoAction(act,vid,t);
+      return;
+    }
+    if(!v.copiaWhats208 || candidato211(v)){
+      if(typeof toast==="function") toast("Resgatando a cópia válida do servidor… aguarde nesta tela.");
+      var ok=false; try{ ok=await resgatarUm211(v); }catch(err){ ok=false; }
+      v=await idbGet("videos",vid);
+      if(!v||!v.copiaWhats208){ if(typeof toast==="function") toast("Não consegui resgatar agora — confira a internet e toque de novo."); return; }
+      if(act==="qr"||act==="sbcopy"){
+        if(act==="sbcopy"&&typeof copiarTexto==="function") copiarTexto(clienteVideoUrl(v));
+        if(act==="qr"){ var box=t.closest(".vid-item")&&t.closest(".vid-item").querySelector(".vid-qr");
+          if(box&&typeof showQR==="function") showQR(box,clienteVideoUrl(v),"QR individual — siga a MK no Instagram e baixe este vídeo (válido por 5 dias)."); }
+        return;
+      }
+      if(typeof toast==="function") toast("Cópia válida pronta ✅ Toque de novo — agora envia na hora.");
+      return;
+    }
+    var file=new File([v.copiaWhats208],v.name||"video-360-mk-audiovisual.mp4",{type:"video/mp4"});
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:"Vídeo 360 — MK Audiovisual",text:"Seu vídeo da Plataforma 360 — MK Audiovisual"});
+        return;
+      }
+    }catch(err){ if(err&&err.name==="AbortError") return; }
+    if(typeof downloadBlob==="function") downloadBlob(v.copiaWhats208,file.name);
+    if(typeof toast==="function") toast("Cópia válida baixada — anexe no WhatsApp/AirDrop.");
+  })().catch(function(){});
+},true);
+function iniciar211(){ setTimeout(function(){ resgatarServidor211(false).catch(function(){}); },7000); }
+if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",iniciar211);
+else iniciar211();
+window.addEventListener("online",function(){ setTimeout(function(){resgatarServidor211(false).catch(function(){});},3000); });
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) setTimeout(function(){resgatarServidor211(false).catch(function(){});},2500); });
 })();
 </script>
 </body>
