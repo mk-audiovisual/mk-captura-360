@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v201";
+var VERSAO="mk-captura-360-v202";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -597,7 +597,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v201";
+window.MK360_VERSION = "v202";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -911,7 +911,7 @@ window.MK360_VERSION = "v201";
 <label class="fxchk on"><input type="checkbox" data-fx="preset" checked> 🎬 Efeito do vídeo — PADRÃO (normal → reverso → normal)</label>
 <label class="fxchk"><input type="checkbox" data-fx="gif"> 🎞 GIF</label>
 </div>
-<p class="mut">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~35s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: o vídeo começa normal, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. O reverso volta o loop inteiro de trás pra frente. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
+<p class="mut">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~30s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: o vídeo começa normal, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. O reverso volta o loop inteiro de trás pra frente. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
 <p class="mut" id="evFxSeqInfo">Sequência: Normal → Reverso → Normal (efeito do vídeo)</p>
 </div>
 <div class="setcard">
@@ -1147,7 +1147,7 @@ window.MK360_VERSION = "v201";
 <label class="fxchk on"><input type="checkbox" data-fx="preset" checked> 🎬 Efeito do vídeo — PADRÃO (normal → reverso → normal)</label>
 <label class="fxchk"><input type="checkbox" data-fx="gif"> 🎞 GIF</label>
 </div>
-<p class="mut only-360">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~35s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: começa normal no primeiro giro, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. No Efeito do vídeo é só reverso e normal: começa normal, volta de trás pra frente e termina normal. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
+<p class="mut only-360">O Efeito do vídeo já vem marcado como padrão (grava 15s, sai ~30s); desmarque só se quiser vídeo normal. Cada efeito faz só um pouquinho e volta ao normal: começa normal no primeiro giro, entra o efeito, volta normal entre um efeito e outro e o final é sempre normal, sem pause. No Efeito do vídeo é só reverso e normal: começa normal, volta de trás pra frente e termina normal. Só entra o efeito que estiver selecionado; sem nenhum selecionado, fica só o vídeo normal. Com tudo selecionado, cada um faz um pouquinho e a sequência inteira cabe em 15 segundos no máximo.</p>
 <p class="mut only-360" id="fxSeqInfo">Sequência: Normal → Reverso → Normal (efeito do vídeo)</p>
 <label class="fxchk only-360"><input type="checkbox" id="chkSparklesCap"> ✨ Brilhozinhos no vídeo</label>
 </div>
@@ -1659,16 +1659,17 @@ function fxTimeline(dur, lista, teto){
     segs.push({kind:kind, a:a, b:b, rate:rate, out:Math.abs(b - a) / Math.abs(rate)});
   }
   if(fx.indexOf("preset") >= 0){
-    /* v201 (pedido dele 31/12 22:47): o video ficou bom, mas um
-       pouco acelerado. Derruba so um pouco a velocidade de TODO o
-       Efeito do video para 0,85x, sem trecho de camera lenta e sem
-       acelerar: continua SO normal -> reverso -> normal, no mesmo
-       ritmo calmo do comeco ao fim.
-       Gravacao de 15s -> final de ~35s. O preset manda sozinho
+    /* v202 (pedido dele 31/12 22:52): velocidade NORMAL de verdade,
+       sem acelerar nenhum e sem camera lenta: 1x do comeco ao fim,
+       SO normal -> reverso -> normal. O 0,85x da v201 repetia um
+       quadro a cada ~6 quadros (0,85 quadro novo por quadro de
+       saida) e isso era a travadinha; a 1x cada quadro de saida e
+       um quadro novo da gravacao, sem repeticao nem pulo.
+       Gravacao de 15s -> final de ~30s. O preset manda sozinho
        (ignora os outros efeitos marcados junto). */
-    add("normal", 0, dur * 0.53, 0.85);                  /* comeca normal, um pouco mais calmo */
-    add("reverse", dur * 0.53, dur * 0.03, -0.85);       /* reverso no mesmo ritmo */
-    add("normal", dur * 0.03, dur, 0.85);                /* termina normal, um pouco mais calmo */
+    add("normal", 0, dur * 0.53, 1);                     /* comeca normal, velocidade normal */
+    add("reverse", dur * 0.53, dur * 0.03, -1);          /* reverso em velocidade normal */
+    add("normal", dur * 0.03, dur, 1);                   /* termina normal, velocidade normal */
   } else if(!fx.length){
     add("normal", 0, dur, 1);
   } else {
@@ -4747,7 +4748,7 @@ function buildEffectOrder(imgs, fxArr, scope, fps){
   var totalFrames = Math.max(1, Math.round(tl.total * _fps)), out = [];
   for(var i = 0; i < totalFrames; i++){
     var info = fxTimelineAt(Math.min(i / _fps, tl.total - 0.001), _durS, lista);
-    var idx = Math.max(0, Math.min(n - 1, Math.floor(info.src * _fps)));
+    var idx = Math.max(0, Math.min(n - 1, Math.round(info.src * _fps))); /* v202: quadro mais proximo; floor+erro de ponto flutuante repetia um quadro e pulava o seguinte (travadinha) */
     out.push(imgs[idx]);
   }
   return out;
@@ -10508,7 +10509,7 @@ if(typeof applyEventConfig === "function"){
     var durSeg = (fx.indexOf("preset") >= 0) ? 15 : (recSeconds > 0 ? recSeconds : 15); /* v82: duracao travada no inicio; sync/config nao muda no meio */
     if(fx.indexOf("preset") >= 0) recSeconds = 15;
     var needsFx = v55NeedsFx(fx);
-    var fps = aparelhoFraco() ? 10 : 12; /* v79: 24fps 720x1280 estourava memoria/fila de toBlob no Android e o efeito caia no cru curto; 12fps fluido e leve */
+    var fps = aparelhoFraco() ? 12 : 24; /* v202: captura 24fps de verdade (12fps duplicado era travadinha); aparelho fraco 12fps. Pool maior + JPEG 0,85 seguram a fila do toBlob que estourava na v79 */
     var st = {composite:true, fx:fx, needsFx:needsFx, fps:fps, durSeg:durSeg, frames:{}, framePromises:[], lastFrameIdx:-1};
     window._v55 = st;
 
@@ -10524,9 +10525,9 @@ if(typeof applyEventConfig === "function"){
       if(cam && cam.readyState >= 2) drawVideoCover(ctx, cam, 720, 1280);
       drawFrame(ctx, 720, 1280, elapsed || 0);
     }
-    /* v166 VIDEO LISO: pool de 3 canvas de captura. Antes UM toBlob
+    /* v166 VIDEO LISO: pool de canvas de captura. Antes UM toBlob
        ocupado fazia PULAR o quadro (preenchido pelo anterior = video
-       travando/engasgando). Agora ate 3 JPEG em paralelo, sem pular. */
+       travando/engasgando). v202: pool de 6 p/ captura 24fps sem pular. */
     var _pool166 = [];
     function capturarQuadro(elapsed){
       if(!needsFx || !octx) return;
@@ -10535,7 +10536,7 @@ if(typeof applyEventConfig === "function"){
       var slot = null;
       for(var _pi = 0; _pi < _pool166.length; _pi++){ if(!_pool166[_pi].busy){ slot = _pool166[_pi]; break; } }
       if(!slot){
-        if(_pool166.length >= 3) return; /* pool cheio: so entao pula (raro) */
+        if(_pool166.length >= 6) return; /* pool cheio: so entao pula (raro) */
         var _cv = document.createElement("canvas"); _cv.width = off.width; _cv.height = off.height;
         slot = {cv:_cv, ctx:_cv.getContext("2d"), busy:false}; _pool166.push(slot);
       }
@@ -10544,7 +10545,7 @@ if(typeof applyEventConfig === "function"){
       if(slot.cv.toBlob){
         slot.busy = true;
         st.framePromises.push(new Promise(function(res){
-          try{ slot.cv.toBlob(function(b){ slot.busy = false; if(b) st.frames[idx] = b; res(); }, "image/jpeg", (off.width >= 720 ? 0.90 : 0.85)); }
+          try{ slot.cv.toBlob(function(b){ slot.busy = false; if(b) st.frames[idx] = b; res(); }, "image/jpeg", 0.85 /* v202: JPEG um pouco mais leve, toBlob acompanha 24fps sem pular quadro */); }
           catch(e){ slot.busy = false; res(); }
         }));
       } else {
@@ -10576,7 +10577,7 @@ if(typeof applyEventConfig === "function"){
     }
     var tickIv = null, encerrado = false;
     function encerrarAudio(){
-      if(tickIv){ clearInterval(tickIv); tickIv = null; }
+      if(tickIv){ clearInterval(tickIv); try{ cancelAnimationFrame(tickIv); }catch(e){} tickIv = null; } /* v202 */
       audio.cleanup();
       try{ if(musicEl){ musicEl.pause(); musicEl.volume = 1; } }catch(e){}
       try{ setMusicAudivel(true); }catch(e){}
@@ -10678,7 +10679,12 @@ if(typeof applyEventConfig === "function"){
     recStart = Date.now();
     var t0 = performance.now();
     var _camT166 = -1;
-    tickIv = setInterval(function(){
+    /* v202 FLUIDEZ: laco alinhado a tela (requestAnimationFrame) em vez
+       de setInterval de 33ms. O intervalo atrasava/juntava com o desenho
+       720x1280 e o quadro capturado saia fora do seu instante (conteudo
+       33ms num quadro, 50ms no seguinte = travadinha). No rAF a captura
+       cai no instante certo de cada quadro de 24fps. */
+    function _tick202(){
       var el = performance.now() - t0;
       /* v166: quadro da camera repetido nao redesenha 720x1280 de novo */
       var _ct = cam ? cam.currentTime : 0;
@@ -10698,7 +10704,9 @@ if(typeof applyEventConfig === "function"){
           }
         }
       }catch(e){}
-    }, aparelhoFraco() ? 50 : 33);
+      if(rec && rec.state === "recording") tickIv = requestAnimationFrame(_tick202);
+    }
+    tickIv = requestAnimationFrame(_tick202);
     if(recTimer) clearInterval(recTimer);
     recTimer = setInterval(function(){ $("recTime").textContent = fmt((Date.now()-recStart)/1000) + " / " + fmt(recSeconds); }, 500);
     if(recAutoStop) clearTimeout(recAutoStop);
@@ -12147,14 +12155,15 @@ body.totem #screen-capture #btnRec{display:none!important}
   /* ---------- video: WebCodecs com timestamps explicitos ---------- */
   async function codificarVideo89(order, fpsOrigem, opt134){ /* v134: opt134 {w,h,bits,codecs} = copia WhatsApp dos mesmos quadros */
     if(!window.VideoEncoder || typeof VideoFrame === "undefined") throw new Error("sem-webcodecs");
-    var fps = fpsOrigem * 2; /* 12->24fps: cada quadro do efeito entra 2x, amostra real */
+    var mult202 = fpsOrigem >= 24 ? 1 : 2; /* v202: 24fps capturado entra 1x (sem duplicar); 12fps de aparelho fraco duplica p/ 24 */
+    var fps = fpsOrigem * mult202;
     var W = (opt134&&opt134.w)||720, H = (opt134&&opt134.h)||1280; /* v91: final no tamanho cheio da doutrina */
     /* v98 WhatsApp: perfil Main/Baseline (High@4.0 era a 1a opcao),
        sem B-frames (realtime) e bitrate calculado p/ o arquivo final
        ficar abaixo de ~15MB (a 6Mbps saia ~24MB e o WhatsApp recusava
        processar). 720x1280 a ~3,7Mbps mantem qualidade visivel e o
        WhatsApp recomprime de qualquer jeito. */
-    var durSegEnc = (order.length * 2) / fps;
+    var durSegEnc = (order.length * mult202) / fps;
     var bitsEnc = (opt134&&opt134.bits) || ((typeof aparelhoFraco === "function" && aparelhoFraco()) ? 5000000 : 6500000); /* v166: 8Mbps VBR em 720x1280/24fps = qualidade boa sem engasgar encoder/playback (10Mbps constante travava) */ /* qualidade-top master 10Mbps; v111: master qualidade total; copia WhatsApp e gerada ao compartilhar */
     var codecs = (opt134&&opt134.codecs) || ["avc1.640028", "avc1.64001F", "avc1.4D4028", "avc1.4D401F", "avc1.42E028", "avc1.42E01F"]; /* v105: High primeiro */
     var cfg = null;
@@ -12186,9 +12195,9 @@ body.totem #screen-capture #btnRec{display:none!important}
     enc.configure(cfg);
     var canvas = document.createElement("canvas"); canvas.width = W; canvas.height = H;
     var ctx = canvas.getContext("2d"); try{ ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high"; }catch(e){}
-    var total = order.length * 2;
+    var total = order.length * mult202;
     for(var i = 0; i < total; i++){
-      var im = order[Math.floor(i / 2)];
+      var im = order[Math.floor(i / mult202)];
       ctx.fillStyle = "#000"; ctx.fillRect(0, 0, W, H);
       if(im) ctx.drawImage(im, 0, 0, W, H);
       var frame = new VideoFrame(canvas, {
@@ -12221,7 +12230,8 @@ body.totem #screen-capture #btnRec{display:none!important}
   /* Reserva sem WebCodecs: MediaRecorder, mas a liberacao depende da
      CONTAGEM de amostras do MP4 gerado — esparso nao sai. */
   async function reservaMediaRecorder89(order, fpsOrigem){
-    var fps = fpsOrigem * 2; /* v91: reserva DENSA (24fps, cada quadro 2x) igual ao caminho WebCodecs */
+    var mult202 = fpsOrigem >= 24 ? 1 : 2; /* v202: igual ao WebCodecs, sem duplicar 24fps */
+    var fps = fpsOrigem * mult202;
     var canvas = document.createElement("canvas"); canvas.width = 720; canvas.height = 1280;
     var ctx = canvas.getContext("2d");
     var cs = canvas.captureStream(fps);
@@ -12353,26 +12363,26 @@ body.totem #screen-capture #btnRec{display:none!important}
       var iv = setInterval(function(){
         var el = performance.now() - t0;
         var idx = Math.floor(el / msQuadro);
-        if(idx >= order.length * 2){
+        if(idx >= order.length * mult202){
           clearInterval(iv);
           try{ mr.stop(); }catch(e){}
           res(); return;
         }
         try{ if(window._mk183ReservaMusica && typeof musicEl!=="undefined" && musicEl && musicEl.ended){ musicEl.currentTime=0; var _rp183=musicEl.play(); if(_rp183&&_rp183.catch)_rp183.catch(function(){}); } }catch(e183){}
-        var im = order[Math.floor(idx / 2)];
+        var im = order[Math.floor(idx / mult202)];
         ctx.fillStyle = "#000"; ctx.fillRect(0, 0, 720, 1280);
         if(im) ctx.drawImage(im, 0, 0, 720, 1280);
         /* variacao visivel em faixa inteira: quadro novo de verdade */
         ctx.fillStyle = "rgba(255,255,255," + (0.02 + (idx % 7) * 0.01) + ")";
         ctx.fillRect(0, 1272, 720, 8);
         if(vtrack && vtrack.requestFrame) try{ vtrack.requestFrame(); }catch(e){}
-        if(typeof setProg === "function") setProg(15 + Math.round(idx / (order.length * 2) * 80), "Gerando vídeo final... " + Math.round(idx / (order.length * 2) * 100) + "%");
+        if(typeof setProg === "function") setProg(15 + Math.round(idx / (order.length * mult202) * 80), "Gerando vídeo final... " + Math.round(idx / (order.length * mult202) * 100) + "%");
       }, Math.max(20, msQuadro / 2));
     });
     var blob = await fim;
     var info = parseMp4Info(new Uint8Array(await blob.arrayBuffer()));
     window._mk89UltimaInfo = info;
-    if(!arquivoDenso(info, order.length * 2, order.length / fpsOrigem))
+    if(!arquivoDenso(info, order.length * mult202, order.length / fpsOrigem))
       throw new Error("reserva-esparsa:" + info.videoSamples + " quadros");
     return blob;
   }
