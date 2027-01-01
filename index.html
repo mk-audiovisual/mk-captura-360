@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v208";
+var VERSAO="mk-captura-360-v210";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -631,7 +631,7 @@ body.totem .only-totem{display:block}
    Ao publicar versão nova: subir ESTE número e o CACHE do sw.js
    com o mesmo número (ex.: "v44" aqui e "mk-captura-360-v44" lá).
    O selo do topo e o rodapé acompanham sozinhos. */
-window.MK360_VERSION = "v207";
+window.MK360_VERSION = "v210";
 (function(){
   function aplicarVersao(){
     var t=document.getElementById("appVersionTop"); if(t) t.textContent=window.MK360_VERSION;
@@ -10649,7 +10649,7 @@ if(typeof applyEventConfig === "function"){
       var slot = null;
       for(var _pi = 0; _pi < _pool166.length; _pi++){ if(!_pool166[_pi].busy){ slot = _pool166[_pi]; break; } }
       if(!slot){
-        if(_pool166.length >= 8) return; /* pool cheio: so entao pula (raro) */
+        if(_pool166.length >= 12) return; /* v210 pool maior p/ JPEG 0,90 nao pular quadro */ /* pool cheio: so entao pula (raro) */
         var _cv = document.createElement("canvas"); _cv.width = off.width; _cv.height = off.height;
         slot = {cv:_cv, ctx:_cv.getContext("2d"), busy:false}; _pool166.push(slot);
       }
@@ -10658,7 +10658,7 @@ if(typeof applyEventConfig === "function"){
       if(slot.cv.toBlob){
         slot.busy = true;
         st.framePromises.push(new Promise(function(res){
-          try{ slot.cv.toBlob(function(b){ slot.busy = false; if(b) st.frames[idx] = b; res(); }, "image/jpeg", 0.82 /* v203: JPEG um pouco mais leve, toBlob acompanha 30fps sem pular quadro */); }
+          try{ slot.cv.toBlob(function(b){ slot.busy = false; if(b) st.frames[idx] = b; res(); }, "image/jpeg", 0.90 /* v210: quadro JPEG 0,90 (era 0,82) — nitidez provada SSIM; v203: JPEG um pouco mais leve, toBlob acompanha 30fps sem pular quadro */); }
           catch(e){ slot.busy = false; res(); }
         }));
       } else {
@@ -12562,11 +12562,19 @@ body.totem #screen-capture #btnRec{display:none!important}
       window._mk134Whats = null; window._mk134MasterSize206 = blob ? blob.size : 0; /* v206 */
       var _master134 = blob, _order134 = order, _fps134 = outFps203, _audio134 = audio134, _imgs134 = imgs; /* v203 copia WhatsApp no mesmo fps de saida */
       window._mk134WhatsPromise = (async function(){
-        await new Promise(function(r){ setTimeout(r, 1200); }); /* v204: copia QR/WhatsApp nasce logo (era 8s); cliente nao fica no 0% esperando ela */
+        await new Promise(function(r){ setTimeout(r, 250); }); /* v210 copia nasce 950ms antes; v204: copia QR/WhatsApp nasce logo (era 8s); cliente nao fica no 0% esperando ela */
         try{
-          var v134 = await codificarVideo89(_order134, _fps134, {w:478, h:850, bits:1180000, /* v205: padrao do modelo aceito */
-            codecs:["avc1.64001F","avc1.640028","avc1.4D401F","avc1.42E01F"]});
+          var v134 = await codificarVideo89(_order134, _fps134, {w:540, h:960, bits:1600000, /* v210: copia QR/Whats 540x960 1,6Mbps H264 sem B-frames (era 478x850 1,18) */
+            codecs:["avc1.640020","avc1.640028","avc1.4D4020","avc1.42E01F"]});
           var a134 = _audio134;
+        if((!a134||a134.silencio) && ((typeof chosenTrack!=="undefined"&&chosenTrack)||(typeof musicBlob!=="undefined"&&musicBlob))){
+          /* v210: master via reserva tem musica, mas audio134 ficou silencio/null.
+             Copia nasce DO MASTER (decodifica o AAC dele) — previa com audio
+             nunca vira enviado mudo. */
+          var _copiaMaster210 = await gerarCopia134(_master134);
+          window._mk134Whats = {master:_master134, copia:_copiaMaster210};
+          return _copiaMaster210;
+        }
           if(!a134){ try{ a134 = await codificarSilencio89(_order134.length / _fps134); }catch(e){} }
           if(!window.mkMuxWhatsMp4) throw new Error("sem-mux-whats");
           var copia134 = new Blob([window.mkMuxWhatsMp4({video:v134, audio:a134})], {type:"video/mp4"}); /* v195: como v190, mesmo AAC do master */
@@ -15844,7 +15852,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
    MediaRecorder (fragmentado/esparso) nessa copia. */
 (function(){
   "use strict";
-  var W=478,H=850,FPS=24,VBITS=1180000;
+  var W=540,H=960,FPS=24,VBITS=1600000; /* v210 */
   var cache=(typeof WeakMap!=="undefined")?new WeakMap():null;
 
   function desenharCover(ctx,src){
@@ -15915,7 +15923,7 @@ var QRCode;!function(){function a(a){this.mode=c.MODE_8BIT_BYTE,this.data=a,this
       });
       var dur=src.duration&&isFinite(src.duration)?src.duration:0;
       if(!dur)throw new Error("sem-duracao");
-      var codecs=["avc1.64001F","avc1.640028","avc1.4D401F","avc1.42E01F"];
+      var codecs=["avc1.640020","avc1.640028","avc1.4D4020","avc1.42E01F"] /* v210 */;
       var cfg=null;
       for(var c=0;c<codecs.length&&!cfg;c++){
         var cand={codec:codecs[c],width:W,height:H,bitrate:VBITS,framerate:FPS,avc:{format:"avc"},latencyMode:"quality" /* v195: como v190 */,bitrateMode:"constant"};
@@ -16668,7 +16676,7 @@ window.__mk129={sync:sync,acao:acao,ehFotoFinal:ehFotoFinal};
       manda master gigante nem MediaRecorder fragmentado. */
 (function(){
 "use strict";
-var W=478,H=850,FPS=24,VBITS=1180000;
+var W=540,H=960,FPS=24,VBITS=1600000; /* v210 */
 var cache=(typeof WeakMap!=="undefined")?new WeakMap():null;
 
 /* ---------- mux MP4 no formato do modelo aceito ---------- */
@@ -16873,7 +16881,7 @@ async function gerarCopia134(blob){
       });
       var dur=src.duration&&isFinite(src.duration)?src.duration:0;
       if(!dur)throw new Error("sem-duracao");
-      var codecs=["avc1.64001F","avc1.640028","avc1.4D401F","avc1.42E01F"],cfg=null;
+      var codecs=["avc1.640020","avc1.640028","avc1.4D4020","avc1.42E01F"] /* v210 */,cfg=null;
       for(var c=0;c<codecs.length&&!cfg;c++){
         var cand={codec:codecs[c],width:W,height:H,bitrate:VBITS,framerate:FPS,
           avc:{format:"avc"},latencyMode:"realtime" /* v205: sem B-frames na copia */,bitrateMode:"constant"};
@@ -21288,7 +21296,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v185";
+var VERSAO_PAGINA="mk-captura-360-v210"; /* v210 revisao: selo/modulo antigo nao fura trava */
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -21340,6 +21348,7 @@ function atualizarSozinho(){
 }
 function mostrar(){
   if(!versaoNova||Date.now()<adiadoAte)return;
+  try{var _ts=parseInt(localStorage.getItem("mk360_evento_ativo208")||"0",10);var _fl=JSON.parse(localStorage.getItem("mk360_sb_fila")||"[]");if((_ts&&Date.now()-_ts<12*3600*1000)||(Array.isArray(_fl)&&_fl.length>0)){localStorage.setItem("mk360_atualizacao_pendente208",versaoNova);return;}}catch(e){} /* v210: trava evento tambem neste modulo */
   /* v157: livre = atualiza sozinho na hora, sem pedir clique.
      Gravando/renderizando ou tela do cliente: espera e tenta de
      novo em 15s (nunca mata o video do cliente); faixa fica de reserva. */
@@ -22597,6 +22606,376 @@ try{
   var fv=document.getElementById("finalVideo");
   if(fv&&e.target===fv&&!fv.muted&&typeof stopPreviewMusic==="function")setTimeout(function(){if(!fv.muted)stopPreviewMusic();},50);
  },true);
+})();
+</script>
+<script>
+/* v209 RESGATE DE VIDEOS TRAVADOS (01/01/2027, defeito do evento):
+   video no aparelho/banco, mas QR preso no 0%, AirDrop erro e
+   WhatsApp recusando no fim. Causa: master pesado sem copia leve
+   guardada (atualizacao no meio do evento matou a copia da memoria).
+   Ao abrir: varre o IndexedDB, acha video sem copia / sem upload /
+   com master pesado no QR, regenera a copia leve DO MASTER LOCAL,
+   guarda no registro (copiaWhats208), re-sobe pro QR e mostra
+   botao do operador com a contagem. NUNCA apaga nem troca o master.
+   Compartilhar (AirDrop/WhatsApp) usa a copia valida guardada. */
+(function(){
+"use strict";
+var rodando209=false, fila209=[], feitos209=0, total209=0;
+function foto209(v){ try{ return typeof isPhotoBlob==="function"&&isPhotoBlob(v.blob); }catch(e){ return false; } }
+function travado209(v){
+  if(!v||!v.blob||v.semNuvem||v.sbExpirado) return false;
+  if(foto209(v)||v.blob.type!=="video/mp4") return false;
+  if(!v.copiaWhats208) return true;               /* sem copia guardada */
+  if(!v.sbLink) return true;                      /* nunca subiu: QR 0% */
+  if(v.sbTamanho&&v.sbTamanho>9*1048576) return true; /* QR com master pesado */
+  if(v.sbLink&&v.sbLeve===false&&v.blob.size>9*1048576) return true;
+  return false;
+}
+window.__mk209Travado=travado209;
+function botao209(){
+  var b=document.getElementById("btnResgate209");
+  if(!b){
+    b=document.createElement("button"); b.id="btnResgate209"; b.type="button";
+    b.style.cssText="position:fixed;left:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:9998;background:#f0b429;color:#111;border:2.5px solid #d4af37;border-radius:999px;padding:14px 20px;font-size:16px;font-weight:900;cursor:pointer;box-shadow:0 8px 26px rgba(0,0,0,.55);display:none;max-width:86vw";
+    b.addEventListener("click",function(){ resgatar209(true).catch(function(){}); });
+    document.body.appendChild(b);
+  }
+  return b;
+}
+function mostrar209(n,txt){
+  var b=botao209();
+  var cliente=false;
+  try{ cliente=document.body.classList.contains("totem")||!!document.querySelector("#cabine.mk129-final"); }catch(e){}
+  if(cliente||(!n&&!txt)){ b.style.display="none"; return; }
+  b.style.display="block";
+  b.textContent=txt||("🛟 Resgatar vídeos travados ("+n+")");
+}
+async function varrer209(){
+  if(typeof idbAll!=="function") return [];
+  var all=await idbAll("videos");
+  return all.filter(travado209).sort(function(a,b){ return (a.createdAt||0)-(b.createdAt||0); });
+}
+async function gerarCopia209(v){
+  if(v.copiaWhats208&&v.copiaWhats208.size>100000) return v.copiaWhats208;
+  var copia=null;
+  try{ if(window.mk134GerarCopia) copia=await window.mk134GerarCopia(v.blob); }catch(e){ copia=null; }
+  if(!copia||copia===v.blob||copia.size<100000){
+    /* reserva: re-encoda do master local 478x850 (tempo real) */
+    copia=await reencodificarLeve(v.blob,1800000,{w:540,h:960}) /* v210 */;
+    try{ if(window.mkCorrigirMp4WhatsApp) copia=await window.mkCorrigirMp4WhatsApp(copia); }catch(e){}
+  }
+  if(!copia||copia.size<100000||copia.size>=v.blob.size) throw new Error("copia-invalida");
+  return new Blob([copia],{type:"video/mp4"});
+}
+async function resgatarUm209(v){
+  var copia=await gerarCopia209(v);
+  var atual=await idbGet("videos",v.id); if(!atual||!atual.blob) return false;
+  atual.copiaWhats208=copia; atual.resgate209Em=Date.now();
+  await idbPut("videos",atual); /* master intacto: blob nao muda */
+  try{ window._mk206WhatsPronto={master:atual.blob,copia:copia}; }catch(e){}
+  try{ if(typeof lastSavedVideo!=="undefined"&&lastSavedVideo&&lastSavedVideo.id===atual.id) lastSavedVideo=atual; }catch(e){}
+  try{ if(typeof sbPublicarProgresso==="function") sbPublicarProgresso(atual,0,"preparando"); }catch(e){}
+  var ok=false;
+  try{ ok=await sbEnviarVideo(atual,null,{auto:true}); }catch(e){ ok=false; }
+  if(!ok){ try{ sbFilaAdd(atual.id); }catch(e){} }
+  return !!ok;
+}
+async function resgatar209(manual){
+  if(rodando209) return;
+  try{ if(typeof mk360Ocupado==="function"&&mk360Ocupado()&&!manual){ setTimeout(function(){resgatar209(false).catch(function(){});},20000); return; } }catch(e){}
+  var lista=await varrer209();
+  mostrar209(lista.length);
+  if(!lista.length) return;
+  rodando209=true; total209=lista.length; feitos209=0;
+  try{
+    for(var i=0;i<lista.length;i++){
+      mostrar209(0,"🛟 Resgatando vídeo "+(i+1)+" de "+total209+"… não feche o aplicativo");
+      try{ if(await resgatarUm209(lista[i])) feitos209++; }catch(e){}
+    }
+    var restam=(await varrer209()).length;
+    mostrar209(restam, restam?("🛟 Resgatar vídeos travados ("+restam+") — tocar pra tentar de novo"):null);
+    if(!restam) mostrar209(0,"✅ Vídeos resgatados ("+feitos209+") — QR, WhatsApp e AirDrop liberados");
+    if(typeof toast==="function") toast(restam?("Resgate: "+feitos209+" subiu, "+restam+" ainda travado(s) neste aparelho."):("✅ "+feitos209+" vídeo(s) resgatado(s): cópia leve guardada e QR subindo."));
+    setTimeout(function(){ if(!rodando209) mostrar209(0); },12000);
+  }finally{ rodando209=false; }
+}
+window.__mk209Resgatar=resgatar209; window.__mk209Varrer=varrer209;
+/* Compartilhar/AirDrop: copia valida guardada, nunca o master que
+   WhatsApp/AirDrop recusam. Sem copia pronta: gera, guarda e pede
+   segundo toque (gesto do iPhone nao espera geracao). */
+async function copiaDoFinal209(){
+  try{
+    if(typeof lastSavedVideo!=="undefined"&&lastSavedVideo&&lastSavedVideo.copiaWhats208) return lastSavedVideo.copiaWhats208;
+    if(typeof finalBlob!=="undefined"&&finalBlob){
+      var all=await idbAll("videos");
+      for(var i=0;i<all.length;i++){ var v=all[i];
+        if(v.blob&&(v.blob===finalBlob||v.blob.size===finalBlob.size)&&v.copiaWhats208) return v.copiaWhats208; }
+    }
+  }catch(e){}
+  return null;
+}
+document.addEventListener("click",function(e){
+  var t=e.target&&e.target.closest?e.target.closest("#btnShare,#btnSharePrev,#btnNearbyShare"):null;
+  if(!t) return;
+  try{ if(typeof finalBlob==="undefined"||!finalBlob||finalBlob.type!=="video/mp4") return; }catch(err){ return; }
+  e.preventDefault(); e.stopImmediatePropagation();
+  (async function(){
+    var copia=await copiaDoFinal209();
+    if(!copia){
+      if(typeof toast==="function") toast("Preparando a cópia válida pro AirDrop/WhatsApp… toque de novo em alguns segundos.");
+      resgatar209(true).catch(function(){});
+      return;
+    }
+    var file=new File([copia],"video-360-mk-audiovisual.mp4",{type:"video/mp4"});
+    try{
+      if(navigator.canShare&&navigator.canShare({files:[file]})){
+        await navigator.share({files:[file],title:"Vídeo 360 — MK Audiovisual",text:"Seu vídeo da Plataforma 360 — MK Audiovisual"});
+        return;
+      }
+    }catch(err){ if(err&&err.name==="AbortError") return; }
+    if(typeof downloadBlob==="function") downloadBlob(copia,"video-360-mk-audiovisual.mp4");
+    if(typeof toast==="function") toast("Cópia válida baixada no aparelho — envie pelo AirDrop/WhatsApp a partir dela.");
+  })().catch(function(){});
+},true);
+/* ao abrir: varre e resgata sozinho (fora de gravacao/previa) */
+function iniciar209(){ setTimeout(function(){ resgatar209(false).catch(function(){}); },3500); }
+if(document.readyState==="loading") document.addEventListener("DOMContentLoaded",iniciar209);
+else iniciar209();
+window.addEventListener("online",function(){ setTimeout(function(){resgatar209(false).catch(function(){});},2000); });
+})();
+</script>
+<script>
+/* v209 HIBRIDO DE VERDADE (01/01/2027): tres servidores — Servidor MK
+   (computador, principal), MK nuvem (restrito/parado) e CSMM (online).
+   Fila NAO trava num so: cada item sobe em PARALELO pras fontes
+   disponiveis, a primeira que terminar libera o QR e a fila anda;
+   as outras terminam em segundo plano como espelho. Progresso do
+   cliente = maior % entre as fontes. Quando o Servidor MK voltar,
+   o que subiu so no CSMM migra de volta sozinho, nome/caminho
+   deterministicos (upsert): nao duplica e nao apaga nada. */
+(function(){
+"use strict";
+var saude209={casa:null,em:0};
+async function casaViva209(){
+  try{
+    if(!window.MKCasa||!MKCasa.configurada||!MKCasa.configurada()) return false;
+    if(Date.now()-saude209.em<30000&&saude209.casa!==null) return saude209.casa;
+    var ok=await Promise.race([
+      MKCasa.api.ping().then(function(){return true;}).catch(function(){return false;}),
+      new Promise(function(r){setTimeout(function(){r(false);},4000);})]);
+    saude209={casa:ok,em:Date.now()}; return ok;
+  }catch(e){ return false; }
+}
+/* corrida generica: resolve no primeiro sucesso, resto segue fundo */
+function corrida209(tarefas){
+  return new Promise(function(resolve){
+    var restantes=tarefas.length, ganhou=false;
+    if(!restantes){ resolve(null); return; }
+    tarefas.forEach(function(t){
+      Promise.resolve().then(t.fn).then(function(r){
+        if(!ganhou){ ganhou=true; resolve({fonte:t.fonte,resultado:r}); }
+      }).catch(function(){
+        if(--restantes===0&&!ganhou) resolve(null);
+      });
+    });
+  });
+}
+window.__mk209Corrida=corrida209;
+var espelhos209={};
+function espelhoFundo209(v,promessa,aoTerminar){
+  var chave=v.id;
+  espelhos209[chave]=Promise.resolve(promessa).then(aoTerminar).catch(function(){}).then(function(){ delete espelhos209[chave]; });
+}
+async function subir209(v,btn,opts){
+  opts=opts||{}; var auto=!!opts.auto;
+  if(!v||!v.blob){ if(!auto) alert("Não encontrei o vídeo neste aparelho."); return false; }
+  if(v.semNuvem&&auto) return false;
+  if(typeof navigator!=="undefined"&&navigator.onLine===false){ sbFilaAdd(v.id); return false; }
+  if(sbEnviandoIds[v.id]&&Date.now()-sbEnviandoIds[v.id]<60000) return false;
+  sbEnviandoIds[v.id]=Date.now();
+  var oldLabel=btn?btn.textContent:"";
+  if(btn){ btn.disabled=true; btn.textContent="☁ Enviando... 0%"; }
+  try{ sbPublicarProgresso(v,0,"preparando"); }catch(e){}
+  try{
+    var envio=await Promise.race([sbBlobParaEnvio(v),
+      new Promise(function(r){setTimeout(function(){r(null);},35000);})]);
+    if(!envio) envio={blob:(v.copiaWhats208||v.blob),leve:!!v.copiaWhats208};
+    var blobEnvio=envio.blob, path=sbPathFor(v);
+    v.tipoProjeto=mkTipoDe(v); v.areaPasta=mkAreaPasta(v.tipoProjeto);
+    var pctMax={v:0};
+    var prog=function(p){
+      sbEnviandoIds[v.id]=Date.now();
+      if(p>pctMax.v){ pctMax.v=p;
+        try{ sbPublicarProgresso(v,p,"subindo"); }catch(e){}
+        if(btn) btn.textContent="☁ Enviando... "+p+"%";
+        try{ sbSetStatus("Enviando… "+p+"% (fonte mais rápida libera o QR)"); }catch(e){}
+      }
+    };
+    var casaOk=await casaViva209();
+    var tarefas=[
+      {fonte:"csmm",fn:function(){ return sbUploadArquivo(path,blobEnvio,prog,"csmm").then(function(){ return {fonte:"csmm"}; }); }}
+    ];
+    /* MK nuvem restrito: entra na corrida, mas nao segura ninguem —
+       vigia de 15s sem byte do sbUploadArquivo derruba ele sozinho */
+    tarefas.push({fonte:"servidor",fn:function(){ return sbUploadArquivo(path,blobEnvio,prog,"servidor").then(function(){ return {fonte:"servidor"}; }); }});
+    if(casaOk) tarefas.push({fonte:"casa",fn:function(){
+      return MKCasa.enviarVideoCliente(v,blobEnvio,prog).then(function(j){ return {fonte:"casa",casa:j}; }); }});
+    /* espelhos: todos rodam; primeiro sucesso libera */
+    var promessas=tarefas.map(function(t){
+      return {fonte:t.fonte,p:Promise.resolve().then(t.fn)};
+    });
+    var vencedor=await corrida209(promessas.map(function(x){
+      return {fonte:x.fonte,fn:function(){ return x.p; }}; }));
+    if(!vencedor) throw new Error("Nenhum servidor respondeu agora.");
+    var fonteUso=vencedor.fonte;
+    v.fontes209=v.fontes209||{};
+    promessas.forEach(function(x){
+      espelhoFundo209(v,x.p,async function(r){
+        var atual=await idbGet("videos",v.id); if(!atual) return;
+        atual.fontes209=atual.fontes209||{}; atual.fontes209[x.fonte]=Date.now();
+        if(r&&r.casa){ atual.casaNome=r.casa.nome; atual.casaUrl=r.casa.urlCompleta; atual.casaBase=r.casa.base; }
+        await idbPut("videos",atual);
+      });
+    });
+    v.fontes209[fonteUso]=Date.now();
+    if(vencedor.resultado&&vencedor.resultado.casa){
+      v.casaNome=vencedor.resultado.casa.nome; v.casaUrl=vencedor.resultado.casa.urlCompleta; v.casaBase=vencedor.resultado.casa.base;
+    }
+    v.sbPath=path; v.sbFonte=fonteUso;
+    v.sbLink=fonteUso==="casa"?(v.casaUrl||""):sbPublicUrl(path,fonteUso);
+    v.sbUploadedAt=Date.now(); v.sbCreatedAt=new Date(v.sbUploadedAt).toISOString();
+    v.sbLeve=!!envio.leve; v.sbTamanho=blobEnvio.size; v.atualizadoEm=Date.now();
+    await idbPut("videos",v);
+    try{ if(typeof lastSavedVideo!=="undefined"&&lastSavedVideo&&lastSavedVideo.id===v.id) lastSavedVideo=v; }catch(e){}
+    sbFilaRemove(v.id);
+    try{ sbPublicarProgresso(v,100,"pronto"); sbLimparProgresso(v,20000); }catch(e){}
+    try{ sbSetStatus("✅ Enviado ("+(fonteUso==="casa"?"Servidor MK":fonteUso==="csmm"?"CSMM":"MK nuvem")+") — QR liberado; espelho pras outras fontes em segundo plano."); }catch(e){}
+    try{ sbAtualizarGaleriaJson(v.eventId); }catch(e){}
+    try{ updateSbBox(); updateEventGalleryBox(); }catch(e){}
+    if(btn){ btn.disabled=false; btn.textContent=oldLabel||"☁ Enviar p/ servidor"; }
+    return true;
+  }catch(e){
+    try{ sbPublicarProgresso(v,0,"fila"); }catch(e2){}
+    sbFilaAdd(v.id);
+    if(btn){ btn.disabled=false; btn.textContent=oldLabel||"☁ Enviar p/ servidor"; }
+    if(!auto) alert("Não consegui enviar agora — entrou na fila e sobe sozinho: "+(e&&e.message?e.message:e));
+    return false;
+  }finally{ delete sbEnviandoIds[v.id]; }
+}
+/* fila com 2 itens em paralelo (foto primeiro), item nao espera espelho */
+var filaRodando209=false;
+async function processarFila209(){
+  if(filaRodando209) return 0;
+  Object.keys(sbEnviandoIds).forEach(function(id){
+    if(Date.now()-sbEnviandoIds[id]>60000){ delete sbEnviandoIds[id]; sbFilaAdd(id); }});
+  if(typeof navigator!=="undefined"&&navigator.onLine===false){ try{await sbEnfileirarPendentes();}catch(e){} return 0; }
+  filaRodando209=true; var enviados=0;
+  try{
+    try{ await sbEnfileirarPendentes(); }catch(e){}
+    var fila=sbFilaGet();
+    var itens=[];
+    for(var i=0;i<fila.length;i++){ var v=await idbGet("videos",fila[i].id);
+      if(!v||v.sbLink){ sbFilaRemove(fila[i].id); continue; }
+      itens.push({v:v,foto:!!(v.blob&&typeof isPhotoBlob==="function"&&isPhotoBlob(v.blob))}); }
+    itens.sort(function(a,b){ return (b.foto?1:0)-(a.foto?1:0); });
+    var idx=0;
+    async function trabalhador(){
+      while(idx<itens.length){ var item=itens[idx++];
+        if(await subir209(item.v,null,{auto:true,daFila:true})) enviados++; }
+    }
+    await Promise.all([trabalhador(),trabalhador()]);
+  }catch(e){}
+  filaRodando209=false;
+  return enviados;
+}
+/* migracao de volta: MK voltou -> o que so esta no CSMM/nuvem vai
+   pro Servidor MK; e o que so esta no MK ganha copia CSMM pro QR.
+   Deterministico/upsert: nao duplica, nao apaga fonte nenhuma. */
+var migrando209=false;
+async function migrar209(){
+  if(migrando209||typeof idbAll!=="function") return 0;
+  migrando209=true; var n=0;
+  try{
+    var casaOk=await casaViva209();
+    var all=await idbAll("videos");
+    for(var i=0;i<all.length;i++){ var v=all[i];
+      if(!v||!v.blob||v.semNuvem) continue;
+      var copia=v.copiaWhats208||v.blob;
+      if(casaOk&&v.sbLink&&!v.casaNome){
+        try{ var j=await MKCasa.enviarVideoCliente(v,copia,null);
+          v.casaNome=j.nome; v.casaUrl=j.urlCompleta; v.casaBase=j.base;
+          v.fontes209=v.fontes209||{}; v.fontes209.casa=Date.now(); v.migrado209Em=Date.now();
+          await idbPut("videos",v); n++;
+        }catch(e){ saude209={casa:false,em:Date.now()}; break; }
+      }else if(v.casaNome&&!v.sbLink){
+        try{ var path=sbPathFor(v);
+          await sbUploadArquivo(path,copia,null,"csmm");
+          v.sbPath=path; v.sbFonte="csmm"; v.sbLink=sbPublicUrl(path,"csmm");
+          v.sbUploadedAt=Date.now(); v.fontes209=v.fontes209||{}; v.fontes209.csmm=Date.now();
+          await idbPut("videos",v); n++;
+        }catch(e){}
+      }
+    }
+  }catch(e){}
+  migrando209=false; return n;
+}
+window.__mk209Migrar=migrar209;
+try{ sbEnviarVideo=subir209; }catch(e){}
+try{ sbProcessarFila=processarFila209; }catch(e){}
+setTimeout(function(){ migrar209().catch(function(){}); },8000);
+setInterval(function(){ if(!document.hidden) migrar209().catch(function(){}); },120000);
+window.addEventListener("online",function(){ saude209={casa:null,em:0};
+  setTimeout(function(){ processarFila209().catch(function(){}); migrar209().catch(function(){}); },1500); });
+})();
+</script>
+
+<script>
+/* v210 SYNC INTEIRO + CAMERA DO PROJETO (01/01/2027):
+   projeto criado num aparelho aparece inteiro nos outros ao abrir:
+   moldura, musica, cfg e camera (lado/zoom/balanco) via indice+projeto.json.
+   Camera fisica (deviceId) continua local: outro aparelho usa a dele. */
+(function(){
+"use strict";
+function $(id){return document.getElementById(id);}
+async function salvarCameraProjeto210(){
+  try{
+    if(typeof currentEventId==="undefined"||!currentEventId||typeof idbGet!=="function")return;
+    var ev=await idbGet("events",currentEventId); if(!ev)return;
+    var lado=""; try{var t=(typeof stream!=="undefined"&&stream)?stream.getVideoTracks()[0]:null; lado=t&&t.getSettings?((t.getSettings()||{}).facingMode||""):"";}catch(e){}
+    ev.cfg=Object.assign({},ev.cfg||{},{camera210:{facing:lado,zoom:$("camZoom")?Number($("camZoom").value)||1:1,temp:$("camTemp")?Number($("camTemp").value)||0:0,tint:$("camTint")?Number($("camTint").value)||0:0,em:Date.now()}});
+    ev.atualizadoEm=Date.now(); await idbPut("events",ev);
+    if(typeof v135SalvarProjetoServidor==="function")await v135SalvarProjetoServidor(ev);
+    if(typeof agendarSyncGaleria==="function")agendarSyncGaleria();
+  }catch(e){}
+}
+window.mk210SalvarCameraProjeto=salvarCameraProjeto210;
+["camZoom","camTemp","camTint"].forEach(function(id){var el=$(id); if(el)el.addEventListener("change",salvarCameraProjeto210);});
+/* ao abrir: puxa tudo e sobe o que e local (sem esperar botao) */
+setTimeout(function(){
+  try{if(typeof sincronizarGaleriaCompartilhada==="function")sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){});}catch(e){}
+  try{if(typeof v135SubirProjetosLocais==="function")setTimeout(function(){v135SubirProjetosLocais().catch(function(){});},2500);}catch(e){}
+},1800);
+document.addEventListener("visibilitychange",function(){
+  if(!document.hidden){try{if(typeof sincronizarGaleriaCompartilhada==="function")sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){});}catch(e){}}
+});
+window.addEventListener("online",function(){
+  try{if(typeof sincronizarGaleriaCompartilhada==="function")sincronizarGaleriaCompartilhada({tempoReal:true}).catch(function(){});}catch(e){}
+  try{if(typeof v135SubirProjetosLocais==="function")v135SubirProjetosLocais().catch(function(){});}catch(e){}
+});
+/* aplica camera do projeto aberto quando ela chegar da sync */
+var _cam210Aplicada="";
+setInterval(async function(){
+  try{
+    if(typeof currentEventId==="undefined"||!currentEventId||typeof idbGet!=="function")return;
+    var ev=await idbGet("events",currentEventId);
+    var c=ev&&ev.cfg&&ev.cfg.camera210; if(!c)return;
+    var chave=currentEventId+"|"+(c.em||0); if(chave===_cam210Aplicada)return; _cam210Aplicada=chave;
+    if($("camZoom")&&c.zoom){$("camZoom").value=c.zoom; if($("camZoomVal"))$("camZoomVal").textContent=Number(c.zoom).toFixed(1)+"×";}
+    if($("camTemp")&&c.temp!=null)$("camTemp").value=c.temp;
+    if($("camTint")&&c.tint!=null)$("camTint").value=c.tint;
+    if(typeof applyCam==="function")applyCam({zoom:c.zoom||undefined});
+  }catch(e){}
+},4000);
 })();
 </script>
 </body>

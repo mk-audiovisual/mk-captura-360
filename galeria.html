@@ -1854,5 +1854,36 @@ function tick(){
 setInterval(tick,500);tick();
 })();
 </script>
+
+<script>
+/* v210 TV: navegador de TV abre video — mudo/autoplay, fonte reserva
+   automatica (CSMM<->MK) no erro, sem preto preso, grade nao toca tudo. */
+(function(){
+"use strict";
+var params=new URLSearchParams(location.search);
+if(params.get("tv")!=="1")return;
+function trocarFonte210(src){
+  if(src.indexOf("nghaaqjnaqtnullqrcxl.supabase.co")>=0)return src.replace("nghaaqjnaqtnullqrcxl.supabase.co","pxgseazqbdsiqinrosio.supabase.co");
+  if(src.indexOf("pxgseazqbdsiqinrosio.supabase.co")>=0)return src.replace("pxgseazqbdsiqinrosio.supabase.co","nghaaqjnaqtnullqrcxl.supabase.co");
+  return "";
+}
+function preparar210(v){
+  if(!v||v._mk210)return; v._mk210=true;
+  try{v.muted=true;v.defaultMuted=true;v.playsInline=true;v.setAttribute("muted","");v.setAttribute("autoplay","");v.setAttribute("playsinline","");v.removeAttribute("controls");}catch(e){}
+  v.addEventListener("error",function(){
+    var alt=trocarFonte210(v.currentSrc||v.src||"");
+    if(alt&&!v._mk210Alt){v._mk210Alt=true;v.src=alt;try{v.load();var p=v.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}
+    else{v.style.opacity="0";try{v.dispatchEvent(new Event("ended"));}catch(e){}}
+  },true);
+}
+setInterval(function(){
+  var vv=document.getElementById("viewerVideo"); preparar210(vv);
+  if(vv&&vv.src&&vv.paused&&vv.readyState>=2){try{vv.muted=true;var p=vv.play();if(p&&p.catch)p.catch(function(){});}catch(e){}}
+  /* grade da TV: so o visivel toca; resto metadata (TV fraca nao engasga) */
+  var grid=document.querySelectorAll("#v97GridG .cel video, #list video");
+  for(var i=0;i<grid.length;i++){preparar210(grid[i]); if(i>5){try{grid[i].preload="metadata"; if(!grid[i].paused&&grid[i].readyState<2)grid[i].pause();}catch(e){}}}
+},700);
+})();
+</script>
 </body>
 </html>
