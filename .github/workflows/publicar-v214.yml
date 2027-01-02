@@ -1,0 +1,26 @@
+name: Publicar MK 360 v214
+on:
+  push:
+    paths:
+      - '.github/workflows/publicar-v214.yml'
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extrair zip v214 na raiz e remover temporários
+        run: |
+          set -e
+          unzip -l mk-360-v214-publicar.zip
+          unzip -o mk-360-v214-publicar.zip index.html galeria.html sw.js -d .
+          grep -q 'mk-captura-360-v214' sw.js
+          rm mk-360-v214-publicar.zip
+          rm .github/workflows/publicar-v214.yml
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A -- index.html galeria.html sw.js mk-360-v214-publicar.zip .github/workflows/publicar-v214.yml
+          git status --short
+          git commit -m 'Publicar MK 360 v214'
+          git push
