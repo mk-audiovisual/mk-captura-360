@@ -313,8 +313,9 @@ function linkIndividual185(v){
   if(!v || !v.caminho) return v ? (v.download || v.link || "") : "";
   var area185 = v.caminho.indexOf("totem/") === 0 ? "totem"
               : v.caminho.indexOf("plataforma-360/") === 0 ? "360" : (area || "360");
-  var fonte185 = (_vencedor && _vencedor.fonte && _vencedor.fonte.nome === "csmm") ||
-                 SB_URL.indexOf("nghaaqjnaqtnullqrcxl") >= 0 ? "&fonte=csmm" : "";
+  var fonte185 = _fonteGaleria === "principal" ? "&fonte=casa"
+    : ((_vencedor && _vencedor.fonte && _vencedor.fonte.nome === "csmm") ||
+       SB_URL.indexOf("nghaaqjnaqtnullqrcxl") >= 0 ? "&fonte=csmm" : ""); /* v214 */
   var base185 = location.origin + location.pathname.replace(/[^/]*$/, "");
   return base185 + "?clienteVideo=" + encodeURIComponent(v.caminho) +
     "&nome=" + encodeURIComponent(v.nome || "video-360-mk.mp4") +
@@ -662,25 +663,39 @@ function buscarApoio(){
   });
 }
 function buscarDados(){
-  return buscarPrincipal().then(function(principal){
-    if(principal && principal.length){
-      /* principal tem video: ele manda. Indice do apoio entra so pra
-         nome do evento/convidado e pra nao esconder video que so
-         existe no apoio (mescla sem duplicar, await de verdade). */
-      return Promise.all([lerGaleriaJson().catch(function(){ return null; }),
-                          listarSubindo().catch(function(){ return []; })]).then(function(r){
+  /* v214 (02/01/2027): Servidor MK principal para tudo. QR total novo
+     (fonte=casa): principal respondeu — mesmo vazio — ele manda, sem
+     ler a reserva de rotina. Nome do evento vem do galeria.json
+     publico do proprio principal. QR antigo (fonte=csmm/servidor):
+     apoio primeiro pra nao quebrar galeria legada; vazio/falha cai
+     pro principal. Principal fora do ar: reserva assume. */
+  var fonteQR = params.get("fonte") || "";
+  function nomePrincipal(){
+    var casa = String(params.get("casa") || "https://servidor.mkaudiovisualoficial.com.br").replace(/\/+$/, "");
+    if(/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(casa)) casa = "https://servidor.mkaudiovisualoficial.com.br";
+    var areaP = (params.get("area") === "totem") ? "totem" : "plataforma-360";
+    var nomeArq = (areaP + "__" + evento + "__galeria.json");
+    return fetch(casa + "/midia/mk360-teste/" + encodeURIComponent(nomeArq) + "?t=" + Date.now(), {cache:"no-store"})
+      .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
+  }
+  if(fonteQR === "csmm" || fonteQR === "servidor"){
+    return buscarApoio().then(function(res){
+      if(res && res[0] && res[0].length) return res;
+      return buscarPrincipal().then(function(principal){
         _fonteGaleria = "principal";
-        /* v161: mesmo ja tendo video na galeria, o que ainda esta
-           subindo continua aparecendo como espera (era [] fixo:
-           depois de seguir a MK, a opcao de esperar sumia) */
-        return [mesclarListas(principal, (r[0] && r[0].videos) || []), r[0], r[1]];
-      });
-    }
-    /* principal respondeu vazio: apoio pode ter — nunca galeria vazia
-       havendo video em algum servidor */
-    return buscarApoio();
+        return nomePrincipal().then(function(gj){ return [principal, gj, []]; });
+      }).catch(function(){ return res; });
+    });
+  }
+  return buscarPrincipal().then(function(principal){
+    _fonteGaleria = "principal";
+    return nomePrincipal().then(function(gj){
+      var lista = principal;
+      if(gj && gj.videos && gj.videos.length) lista = mesclarListas(principal, gj.videos);
+      return [lista, gj, []];
+    });
   }).catch(function(){
-    /* deu errado no principal (404/sem rota/fora do ar): apoio CSMM/MK */
+    /* principal fora do ar de verdade: reserva de emergencia assume */
     return buscarApoio();
   });
 }
@@ -1766,7 +1781,10 @@ document.addEventListener("click", function(ev){
   try{
     var q=new URLSearchParams(location.search),codigo=q.get("tv")||q.get("c")||"";
     if(!/^\d{6}$/.test(codigo)||q.get("evento"))return;
-    var bases=["https://nghaaqjnaqtnullqrcxl.supabase.co","https://pxgseazqbdsiqinrosio.supabase.co"];
+    /* v214: codigo curto mora no Servidor MK principal; reserva so fallback */
+    var bases=["https://servidor.mkaudiovisualoficial.com.br/midia/mk360-teste/"+encodeURIComponent("_compartilhado__tv__"+codigo+".json"),
+      "https://nghaaqjnaqtnullqrcxl.supabase.co/storage/v1/object/public/videos-360/_compartilhado/tv/"+codigo+".json",
+      "https://pxgseazqbdsiqinrosio.supabase.co/storage/v1/object/public/videos-360/_compartilhado/tv/"+codigo+".json"];
     var tentativas=0;
     document.addEventListener("DOMContentLoaded",function(){
       var d=document.createElement("div");d.id="mk198TV";
@@ -1776,7 +1794,7 @@ document.addEventListener("click", function(ev){
     });
     function buscar(){
       tentativas++;
-      var url=bases[(tentativas-1)%bases.length]+"/storage/v1/object/public/videos-360/_compartilhado/tv/"+codigo+".json?t="+Date.now();
+      var url=bases[(tentativas-1)%bases.length]+"?t="+Date.now();
       fetch(url,{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(j){
         if(j&&j.evento){
           var p=new URLSearchParams();p.set("evento",j.evento);p.set("tv","1");

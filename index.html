@@ -20,7 +20,7 @@
    internet, abre normal da copia guardada. Modo TV nao recarrega. */
 (function(){
 "use strict";
-var VERSAO="mk-captura-360-v213";
+var VERSAO="mk-captura-360-v214";
 /* v198: link curto da TV: 360.../#123456 */
 try{var _mk198h=(location.hash||"").replace("#","");if(/^\d{6}$/.test(_mk198h)){location.replace(location.pathname.replace(/index\.html$/,"")+"galeria.html?tv="+_mk198h);}}catch(e){}
 window.__mkVersaoPagina=VERSAO;
@@ -1282,15 +1282,15 @@ window.MK360_VERSION = "v210";
 <div class="final-card" id="finalCard">
 <h3>Quase lá…</h3>
 <p id="finalCardSub">Aponte a câmera do celular para o QR Code e baixe o vídeo — ou toque em Enviar.</p>
-<p class="mut" style="margin:8px 0 0"><b>QR individual deste vídeo/foto — escolha a fonte</b> (Servidor MK é o principal e recebe tudo; CSMM e Supabase MK são base de apoio/cache de partida — um caiu, o outro pega):</p>
+<p class="mut" style="margin:8px 0 0"><b>QR individual deste vídeo/foto</b> (Servidor MK é o principal e recebe tudo; a reserva online só entra sozinha se o Servidor MK cair — emergência, sem você trocar nada):</p>
 <div class="qr-fonte" role="group" aria-label="Fonte do QR individual">
-<button type="button" id="qrFonteCsmm">☁ QR CSMM (apoio)</button>
-<button type="button" id="qrFonteServidor">☁ QR MK online (apoio)</button>
+<button type="button" id="qrFonteCsmm">☁ Reserva emergência (automática)</button>
+<button type="button" id="qrFonteServidor">☁ MK online (reserva final)</button>
 <button type="button" id="qrFonteDrive" class="drive">📁 QR Google Drive</button>
 <button type="button" id="qrFonteOffline">📡 QR Offline (mesma rede)</button>
-<button type="button" id="qrFonteCasa">🖥 QR Servidor MK</button>
+<button type="button" id="qrFonteCasa">🖥 QR Servidor MK (principal)</button>
 </div>
-<p class="mut" id="qrFonteStatus">Servidor CSMM escolhido — QR baixa do servidor novo (5 dias).</p>
+<p class="mut" id="qrFonteStatus">🖥 Servidor MK principal — o QR baixa do teu servidor (5 dias). Reserva só em emergência.</p>
 <div id="finalQrMirror"><p class="mut">O QR Code aparece aqui assim que o vídeo final ficar pronto — o cliente escaneia e aguarda a subida.</p></div>
 <button type="button" id="btnFinalSend" disabled>Enviar</button>
 </div>
@@ -1340,8 +1340,8 @@ window.MK360_VERSION = "v210";
 </div>
 </div>
 <div class="drivebox" id="fontesBox"><b>⚙ Fontes do QR — ativar/desativar</b>
-<label style="display:block"><input type="checkbox" id="chkFonteCsmm" checked style="width:auto"> ☁ Servidor CSMM (novo — vídeos 360)</label>
-<label style="display:block"><input type="checkbox" id="chkFonteServidor" style="width:auto"> ☁ Servidor normal (MK)</label>
+<label style="display:block"><input type="checkbox" id="chkFonteCsmm" checked style="width:auto"> ☁ Reserva online — só emergência, se o Servidor MK cair</label>
+<label style="display:block"><input type="checkbox" id="chkFonteServidor" style="width:auto"> ☁ MK online — reserva final</label>
 <label style="display:block"><input type="checkbox" id="chkFonteDrive" checked style="width:auto"> 📁 Google Drive (sobe automático, inclusive Totem)</label>
 <label style="display:block"><input type="checkbox" id="chkFonteOffline" style="width:auto"> 📡 Offline na mesma rede (servidor local)</label>
 <label for="ipLocal">Endereço do servidor local (IP:porta)</label>
@@ -5730,7 +5730,7 @@ async function sbCriarPastaEvento(ev){
   try{
     mkRegistrarTipoProjeto(ev); var data = {evento: ev.id, tipoProjeto: mkTipoDe(ev), area: mkAreaPasta(ev), pasta: mkProjetoPasta(ev.id,ev), nome: ev.name || "", cliente: ev.client || "", data: ev.date || "", cfg: ev.cfg || null, frame: ev.frame || null, fx: ev.fx || null, atualizadoEm: ev.atualizadoEm || 0, geradoEm: new Date().toISOString(), diasValidade: SB360_DIAS, videos: []};
     var blob = new Blob([JSON.stringify(data)], {type:"application/json"});
-    await sbUploadArquivo(mkProjetoPasta(ev.id,ev) + "/galeria.json", blob); /* v120 */
+    await mk214SyncUpload(mkProjetoPasta(ev.id,ev) + "/galeria.json", blob); /* v214 principal */
     if(ev.pastaPendente){ ev.pastaPendente = false; try{ await idbPut("events", ev); }catch(e){} }
     return true;
   }catch(e){
@@ -6266,27 +6266,106 @@ function mkMesmoProjeto(v,id,tipo){
 window.mkTipoDe=mkTipoDe; window.mkAreaPasta=mkAreaPasta; window.mkProjetoPasta=mkProjetoPasta;
 window.mkFonteSalvar=mkFonteSalvar; window.mkTipoProjetoId=mkTipoProjetoId; window.mkRegistrarTipoProjeto=mkRegistrarTipoProjeto;
 function sbFonteAtual(arg){
+  /* v214 (ordem 02/01/2027): Servidor MK principal para tudo.
+     Escolha antiga CSMM/MK online gravada no aparelho migra sozinha
+     pro principal; reserva online so entra em emergencia real, sem
+     o operador trocar fonte. Drive/offline continuam escolha manual. */
   var tipo=mkTipoDe(arg);
   try{
     var f=localStorage.getItem(mkFonteChave(tipo));
-    if(!f){ /* v120: migra a escolha global antiga para as duas areas, uma vez */
-      var g=localStorage.getItem("mk360_qr_fonte");
-      if(!localStorage.getItem("mk360_v119_csmm")){ localStorage.setItem("mk360_v119_csmm","1"); if(!g||g==="servidor") g="csmm"; }
-      f=(g==="csmm"||g==="servidor"||g==="drive"||g==="offline"||g==="casa")?g:"csmm";
-      localStorage.setItem(mkFonteChave(tipo),f);
-    }
-    if(f==="csmm"||f==="servidor"||f==="drive"||f==="offline"||f==="casa") return f;
+    if(f==="drive"||f==="offline") return f;
+    if(f!=="casa"){ localStorage.setItem(mkFonteChave(tipo),"casa"); localStorage.setItem("mk360_qr_fonte","casa"); }
   }catch(e){}
-  return "csmm";
+  return "casa";
 }
 window.mkFonteAtual=sbFonteAtual;
 function sbAlvo(fonte, path){
-  if(path && path.indexOf("_compartilhado/")===0) fonte="csmm"; /* v120 indice/molduras compartilhados sempre CSMM */ /* v119: indice compartilhado no CSMM (MK restrito) */
-  if(!fonte){ var a=sbFonteAtual(path); fonte=(a==="csmm"||a==="servidor")?a:"csmm"; }
+  /* v214: sem fonte explicita = reserva CSMM (so emergencia/legado
+     chama assim); sync de rotina vai pro principal via mk214Sync*. */
+  if(!fonte) fonte="csmm";
   return fonte==="csmm" ? {fonte:"csmm",url:SB360_CSMM_URL,key:SB360_CSMM_KEY,nome:"Servidor CSMM"}
                          : {fonte:"servidor",url:SB360_MK_URL,key:SB360_KEY,nome:"Servidor MK"};
 }
 function sbPublicUrl(path, fonte){ return sbAlvo(fonte,path).url + "/storage/v1/object/public/" + SB360_BUCKET + "/" + path.split("/").map(function(p){ return encodeURIComponent(p); }).join("/"); }
+/* ===== v214: Servidor MK PRINCIPAL para tudo (02/01/2027) =====
+   Ordem dele: "coloca o nosso servidor como principal para tudo,
+   QR Code para tudo, e deixa o reserva só para reserva mesmo".
+   Sync de rotina (indice, projeto, moldura, musica, galeria.json,
+   TV) sobe/le no Servidor MK: documento sync214:<caminho> na ponte
+   (operador, com a chave automatica) ou midia publica deterministica
+   (galeria.json/TV/moldura/musica, cliente le sem chave). A reserva
+   CSMM so recebe/le se o principal falhar de verdade ou o aparelho
+   ainda nao tiver a chave (chave automatica v170 continua); leitura
+   legada da reserva so na migracao unica (legado=true). */
+var MK214_BASE="https://servidor.mkaudiovisualoficial.com.br";
+window.__mk214Reserva=window.__mk214Reserva||{};
+function mk214CasaOk(){ try{ return !!(window.MKCasa&&MKCasa.configurada&&MKCasa.configurada()); }catch(e){ return false; } }
+function mk214NomeMidia(path){ return String(path||"arquivo").replace(/\//g,"__").replace(/[^A-Za-z0-9._-]+/g,"-"); }
+function mk214UrlMidia(path){ return MK214_BASE+"/midia/mk360-teste/"+encodeURIComponent(mk214NomeMidia(path)); }
+function mk214Publico(path){ return /galeria\.json$/.test(path)||path.indexOf("_compartilhado/tv/")===0||path.indexOf("_compartilhado/excluidos-")===0; }
+async function mk214SyncUpload(path,blob,opcoes){
+  if(mk214CasaOk()){
+    try{
+      if(/\.json$/i.test(path)&&!mk214Publico(path)){
+        var dados=JSON.parse(await blob.text());
+        await window.MKCasa.api.kvPut("mk360-teste","sync214:"+path,dados);
+        return {fonte:"casa",url:""};
+      }
+      var nome=mk214NomeMidia(path);
+      var f=new File([blob],nome,{type:blob.type||"application/octet-stream"});
+      var j=await window.MKCasa.api.midiaEnviar(f,true);
+      return {fonte:"casa",url:(j&&j.urlCompleta)||mk214UrlMidia(path)};
+    }catch(e){ /* principal falhou de verdade: reserva emergencia abaixo */ }
+  }
+  window.__mk214Reserva[path]=Date.now();
+  await sbUploadArquivo(path,blob,null,"csmm",opcoes);
+  return {fonte:"csmm",url:sbPublicUrl(path,"csmm")};
+}
+async function mk214SyncGetJson(path,legado){
+  if(mk214CasaOk()){
+    try{
+      if(mk214Publico(path)){
+        var r=await fetchTimeout(mk214UrlMidia(path)+"?t="+Date.now(),{},10000);
+        if(r.ok) return await r.json();
+        if(r.status!==404&&r.status!==400) throw new Error("principal "+r.status);
+      }else{
+        var doc=await window.MKCasa.api.kvGet("mk360-teste","sync214:"+path);
+        if(doc&&doc.dados!==undefined&&doc.dados!==null) return doc.dados;
+        if(doc&&typeof doc==="object"&&Object.keys(doc).length&&!doc.erro) return doc;
+      }
+      /* principal respondeu e nao tem: rotina NAO le a reserva;
+         so a migracao unica (legado) procura la uma vez. */
+      if(!legado) return null;
+    }catch(e){
+      if(/404|400/.test(String(e&&e.message||e))&&!legado) return null;
+      /* principal fora do ar: reserva emergencia abaixo */
+    }
+  }
+  try{
+    var r2=await fetchTimeout(sbPublicUrl(path,"csmm")+"?t="+Date.now(),{},12000);
+    if(r2.status===404||r2.status===400) return null;
+    if(!r2.ok) throw new Error("reserva "+r2.status);
+    return await r2.json();
+  }catch(e){ if(legado) return null; throw e; }
+}
+async function mk214SyncList(prefix){
+  if(mk214CasaOk()){
+    try{
+      var kv=await window.MKCasa.api.kvLista("mk360-teste");
+      var docs=(kv&&kv.documentos)||[];
+      var pre="sync214:"+prefix, out=[];
+      docs.forEach(function(d){ if(d&&d.chave&&d.chave.indexOf(pre)===0) out.push({name:d.chave.slice(pre.length)}); });
+      return out;
+    }catch(e){ /* principal fora: reserva abaixo */ }
+  }
+  return sbListarArquivos(prefix,0,"csmm");
+}
+function mk214Migrou(chave){
+  try{ return localStorage.getItem("mk214_migrou_"+chave)==="1"; }catch(e){ return false; }
+}
+function mk214MarcarMigrou(chave){
+  try{ localStorage.setItem("mk214_migrou_"+chave,"1"); }catch(e){}
+}
 /* Link de DOWNLOAD DIRETO: o link público normal abre o vídeo no player do
    navegador (o celular não baixa). Com "?download=<nome>" o Storage manda
    o arquivo como anexo e o celular baixa direto — é esse link que o QR
@@ -6301,7 +6380,7 @@ function sbPathFor(v){ v.tipoProjeto=mkTipoDe(v); v.areaPasta=mkAreaPasta(v.tipo
 function clienteVideoUrl(v){
   if(!v) return "";
   var path = v.sbPath || sbPathFor(v);
-  var fonte = v.sbFonte || (sbFonteAtual(v)==="servidor" ? "servidor" : sbFonteAtual(v)==="casa" ? "casa" : "csmm");
+  var fonte = v.casaNome ? "casa" : (v.sbFonte || "casa"); /* v214: QR novo nasce principal; ja subido na reserva mantem a fonte antiga */
   var _casa=""; try{ var _cc=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}"); var _cu=String(v.casaBase||_cc.url||"").trim().replace(/\/+$/,""); if(/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(_cu)) _cu="https://servidor.mkaudiovisualoficial.com.br"; /* v167: QR nunca nasce com endereco morto */ if(/^https:\/\//i.test(_cu)) _casa="&casa="+encodeURIComponent(_cu); }catch(e){} /* casa 30/12: cliente acha a midia da casa/reserva */
   var _mus=""; try{ if(typeof chosenTrack!=="undefined" && chosenTrack && chosenTrack.preview_url) _mus="&musica="+encodeURIComponent(chosenTrack.preview_url)+"&musicaNome="+encodeURIComponent((chosenTrack.name||"")+(chosenTrack.artist?" — "+chosenTrack.artist:"")); }catch(e){}
   var _ev185 = v.eventId || ((typeof currentEventId !== "undefined" && currentEventId) || ""); /* v185: video sem eventId nao nasce sem evento */
@@ -6334,7 +6413,11 @@ function sbPublicarProgresso(v, pct, estado){
   (async function(id){
     while(sbProgressoCadeia[id] && sbProgressoCadeia[id].blob){
       var job = sbProgressoCadeia[id]; sbProgressoCadeia[id] = {_rodando:true};
-      try{ await sbUploadArquivo(job.path, job.blob, null, "csmm", {timeoutMs:8000}); }catch(e){} /* v207 progresso sempre CSMM */
+      /* v214: progresso do cliente mora no principal (publicarProgressoCasa);
+         na reserva so se ela foi acionada pra este video (emergencia). */
+      if(window.__mk214Reserva&&window.__mk214Reserva["video:"+id]){
+        try{ await sbUploadArquivo(job.path, job.blob, null, "csmm", {timeoutMs:8000}); }catch(e){}
+      }
     }
     delete sbProgressoCadeia[id];
   })(v.id);
@@ -6343,7 +6426,8 @@ function sbLimparProgresso(v, atrasoMs){
   if(!v || !v.id || !v.eventId) return;
   var id = v.id, path = sbProgressoPath(v);
   setTimeout(function(){
-    delete sbProgressoCadeia[id]; sbApagarArquivo(path,"csmm").catch(function(){}); /* v207 */
+    delete sbProgressoCadeia[id];
+    if(window.__mk214Reserva&&window.__mk214Reserva["video:"+id]) sbApagarArquivo(path,"csmm").catch(function(){}); /* v214: so limpa onde publicou */
   }, atrasoMs || 0);
 }
 function sbExpiraEm(v){ var base = v.sbCreatedAt ? Date.parse(v.sbCreatedAt) : (v.sbUploadedAt || v.createdAt || 0); return base + SB360_MS; }
@@ -6379,7 +6463,7 @@ function sbQualidadeSalvar(q){
 var GALERIA_BASE = (location.protocol === "http:" || location.protocol === "https:")
   ? location.origin + location.pathname.replace(/\/teste-design\/[^/]*$/, "/").replace(/[^/]*$/, "") + "galeria.html" /* galeria mora na raiz; copia teste-design nao tem galeria.html (404) */
   : "https://360.mkaudiovisualoficial.com.br/galeria.html"; /* v92: QR/link no dominio atual, sem passar pelo github.io (redirect http) */
-function galeriaUrl(evId,tipo){ var t=tipo||mkTipoProjetoId(evId)||mkTipoDe(null); var u=GALERIA_BASE + "?evento=" + encodeURIComponent(evId) + "&area=" + t + (sbFonteAtual(t)==="servidor" ? "" : "&fonte=csmm") + "&seguir=0"; /* v179 link total sem seguir */
+function galeriaUrl(evId,tipo){ var t=tipo||mkTipoProjetoId(evId)||mkTipoDe(null); var u=GALERIA_BASE + "?evento=" + encodeURIComponent(evId) + "&area=" + t + "&fonte=casa" + "&seguir=0"; /* v214 QR total principal; v179 link total sem seguir */
   try{ var _cfg=JSON.parse(localStorage.getItem("mk-casa-cfg-v1")||"{}"); var _casa=String(_cfg.url||"").trim().replace(/\/+$/,"");
     if(/trycloudflare\.com|casa\.mkaudiovisualoficial\.com\.br/i.test(_casa)) _casa="https://servidor.mkaudiovisualoficial.com.br"; /* v167 */
     if(/^https:\/\//i.test(_casa)) u += "&casa=" + encodeURIComponent(_casa); }catch(e){} /* galeria espelha principal; endereco sem chave */
@@ -6683,7 +6767,7 @@ async function sbAtualizarGaleriaJson(evId){
        generica/vazia). Grava nome + lista vazia. */
     mkRegistrarTipoProjeto(ev); var data = {evento: evId, tipoProjeto: mkTipoDe(ev), area: mkAreaPasta(ev), pasta: mkProjetoPasta(evId,ev), nome: ev.name || "", cliente: ev.client || "", data: ev.date || "", geradoEm: new Date().toISOString(), diasValidade: SB360_DIAS,
       videos: ups.map(function(v){
-        return {id: v.id, nome: v.name, caminho: v.sbPath, link: v.sbLink, download: sbDownloadUrl(v.sbPath, v.name, v.sbFonte),
+        return {id: v.id, nome: v.name, caminho: v.sbPath, link: v.casaUrl || v.sbLink, download: v.casaUrl ? (v.casaUrl + "?download=1") : sbDownloadUrl(v.sbPath, v.name, v.sbFonte),
           criadoEm: v.sbCreatedAt || new Date(v.sbUploadedAt || v.createdAt).toISOString(),
           expiraEm: new Date(sbExpiraEm(v)).toISOString(), diasRestantes: sbDiasRestantes(v),
           tamanho: v.sbTamanho || 0, leve: !!v.sbLeve, convidado: v.guest || ""};
@@ -6691,13 +6775,13 @@ async function sbAtualizarGaleriaJson(evId){
     /* v120: dois aparelhos no mesmo projeto nao se apagam: une com o
        galeria.json que ja esta no servidor (respeitando lapides locais). */
     try{
-      var _rp=await fetchTimeout(sbPublicUrl(mkProjetoPasta(evId,ev)+"/galeria.json")+"?t="+Date.now(),{},8000);
-      if(_rp.ok){ var _rj=await _rp.json(); var _tomb=(typeof galTombstonesLocais==="function")?galTombstonesLocais():{};
+      var _rj=await mk214SyncGetJson(mkProjetoPasta(evId,ev)+"/galeria.json", !mk214Migrou("galeria-"+evId));
+      if(_rj){ mk214MarcarMigrou("galeria-"+evId); var _tomb=(typeof galTombstonesLocais==="function")?galTombstonesLocais():{};
         (_rj.videos||[]).forEach(function(rv){ if(rv&&rv.id&&!_tomb[rv.id]&&!data.videos.some(function(x){return x.id===rv.id||x.caminho===rv.caminho;})) data.videos.push(rv); });
         data.videos.sort(function(a,b){return String(a.criadoEm||"").localeCompare(String(b.criadoEm||""));}); }
     }catch(e){}
     var blob = new Blob([JSON.stringify(data)], {type:"application/json"});
-    await sbUploadArquivo(mkProjetoPasta(evId,ev) + "/galeria.json", blob); /* v120 */
+    await mk214SyncUpload(mkProjetoPasta(evId,ev) + "/galeria.json", blob); /* v214 principal */
   }catch(e){}
 }
 /* ---- AUTO-CONSERTO DO INDICE (30/12 17:23, defeito do dono):
@@ -6723,8 +6807,8 @@ async function mkAutoConsertoGaleria(evId){
     var pasta = mkProjetoPasta(evId, ev);
     var remotos = null;
     try{
-      var r = await fetchTimeout(sbPublicUrl(pasta + "/galeria.json") + "?t=" + Date.now(), {}, 8000);
-      if(r.ok){ var j = await r.json(); remotos = (j && j.videos) || []; }
+      var j = await mk214SyncGetJson(pasta + "/galeria.json", !mk214Migrou("galeria-"+evId));
+      if(j){ mk214MarcarMigrou("galeria-"+evId); remotos = j.videos || []; }
     }catch(e){}
     var faltando = (remotos === null) ? enviados.slice()
       : enviados.filter(function(v){ return !remotos.some(function(rv){ return rv && (rv.id === v.id || rv.caminho === v.sbPath); }); });
@@ -6741,7 +6825,9 @@ async function mkAutoConsertoGaleria(evId){
         var h = await fetchTimeout(sbPublicUrl(v.sbPath, v.sbFonte) + "?t=" + Date.now(), {method:"HEAD"}, 8000);
         existe = h.ok ? true : (h.status === 404 || h.status === 400) ? false : null;
       } }catch(e){}
-      if(existe === false){
+      if(existe === false && !(window.MKCasa && window.MKCasa.configurada && window.MKCasa.configurada())){
+        /* v214: com principal ligado, conserto sobe pra ele (espelho
+           abaixo), nao reenvia pra reserva de rotina */
         if(v.blob){
           try{
             var envio = await Promise.race([sbBlobParaEnvio(v),
@@ -6760,8 +6846,9 @@ async function mkAutoConsertoGaleria(evId){
       /* re-espelho pro principal do que faltar la (caminho existente) */
       if(v.blob && !v.casaNome && window.MKCasa && window.MKCasa.configurada && window.MKCasa.configurada()){
         try{
-          var jc = await window.MKCasa.enviarVideoCliente(v, v.blob, null);
+          var jc = await window.MKCasa.enviarVideoCliente(v, v.copiaWhats208 || v.blob, null); /* v214 copia 720 no principal */
           v.casaNome = jc.nome; v.casaUrl = jc.urlCompleta; v.casaBase = jc.base;
+          v.sbFonte = "casa"; v.sbLink = jc.urlCompleta;
           try{ await idbPut("videos", v); }catch(e4){}
         }catch(e5){}
       }
@@ -6967,7 +7054,7 @@ function galMetaVideo(v){
   return {id: v.id, grupo: v.grupo || galGrupo(), eventId: v.eventId || "", tipoProjeto: mkTipoDe(v), areaPasta: mkAreaPasta(v), name: v.name || "", sbFonte: v.sbFonte || "", driveFileId: v.driveFileId || "", driveLink: v.driveLink || "", drivePastaId: v.drivePastaId || "",
     fxLabel: v.fxLabel || "", guest: v.guest || "", consent: (v.consent === true ? true : (v.consent === false ? false : null)),
     createdAt: v.createdAt || 0, atualizadoEm: v.atualizadoEm || v.sbUploadedAt || v.createdAt || 0,
-    sbPath: v.sbPath || "", sbLink: v.sbLink || "", sbUploadedAt: v.sbUploadedAt || 0,
+    sbPath: v.sbPath || "", sbLink: v.sbLink || "", casaNome: v.casaNome || "", casaUrl: v.casaUrl || "", casaBase: v.casaBase || "", sbUploadedAt: v.sbUploadedAt || 0,
     sbCreatedAt: v.sbCreatedAt || "", sbTamanho: v.sbTamanho || (v.blob ? v.blob.size : 0), sbLeve: !!v.sbLeve,
     reativadoEm: v.reativadoEm || 0}; /* v53 */
 }
@@ -7096,11 +7183,11 @@ async function galIndiceLocal(area){
   return idx;
 }
 async function galBaixarUmIndice(path){
-  var r = await fetchTimeout(sbPublicUrl(path) + "?t=" + Date.now(), {}, 15000);
-  if(r.status === 404 || r.status === 400) return null;
-  if(!r.ok) throw new Error("Servidor respondeu " + r.status);
-  var j = await r.json();
-  return (j && typeof j === "object") ? j : null;
+  /* v214: indice mora no Servidor MK; reserva so na migracao unica
+     (primeira leitura sem indice no principal) ou emergencia. */
+  var j = await mk214SyncGetJson(path, !mk214Migrou("indice"));
+  if(j && typeof j === "object"){ mk214MarcarMigrou("indice"); return j; }
+  return null;
 }
 async function galBaixarIndice(){
   /* v120: legado + fragmentos por area/aparelho. Aparelhos simultaneos
@@ -7111,7 +7198,7 @@ async function galBaixarIndice(){
   for(var a=0;a<areas.length;a++){
     var prefixo="_compartilhado/"+galGrupo()+"/"+mkAreaPasta(areas[a])+"/";
     var arquivos=[];
-    try{ arquivos=await sbListarArquivos(prefixo,0,"csmm"); }catch(e){ arquivos=[]; }
+    try{ arquivos=await mk214SyncList(prefixo); }catch(e){ arquivos=[]; }
     for(var i=0;i<(arquivos||[]).length;i++){
       var f=arquivos[i]; if(!f||!f.name||!/\.json$/i.test(f.name)) continue;
       try{ var idx=await galBaixarUmIndice(prefixo+f.name); if(idx) partes.push(idx); }catch(e){}
@@ -7128,9 +7215,9 @@ async function galDescobrirPasta(idx,pasta,evId,tipo){
   var nome = "", cliente = "", data = "";
   var _tomb = galTombstonesLocais(), _soAp2 = galSoAparelho();
   try{
-    var r = await fetchTimeout(sbPublicUrl(pasta + "/galeria.json") + "?t=" + Date.now(), {}, 12000);
-    if(r.ok){
-      var g = await r.json();
+    var g = await mk214SyncGetJson(pasta + "/galeria.json", !mk214Migrou("galeria-"+evId));
+    if(g){
+      mk214MarcarMigrou("galeria-"+evId);
       nome = g.nome || ""; cliente = g.cliente || ""; data = g.data || "";
       if(g.tipoProjeto==="totem"||g.tipoProjeto==="360") tipo=g.tipoProjeto;
       (g.videos || []).forEach(function(v){
@@ -7138,14 +7225,16 @@ async function galDescobrirPasta(idx,pasta,evId,tipo){
         idx.videos[v.id] = {id: v.id, grupo: galGrupo(), eventId: evId, tipoProjeto: tipo, areaPasta: mkAreaPasta(tipo), name: v.nome || "",
           fxLabel: "", guest: v.convidado || "", consent: null,
           createdAt: Date.parse(v.criadoEm || "") || 0, atualizadoEm: Date.parse(v.criadoEm || "") || 0,
-          sbPath: v.caminho || "", sbLink: v.link || (v.caminho ? sbPublicUrl(v.caminho) : ""),
+          sbPath: v.caminho || "", sbLink: v.link || "", casaUrl: (v.link && v.link.indexOf("servidor.mkaudiovisualoficial.com.br")>=0) ? v.link : "",
           sbUploadedAt: Date.parse(v.criadoEm || "") || 0, sbCreatedAt: v.criadoEm || "",
           sbTamanho: v.tamanho || 0, sbLeve: !!v.leve};
       });
     }
   }catch(e){}
   try{
-    var arquivos = await sbListarArquivos(pasta + "/");
+    /* v214: listar bucket da reserva so se o principal nao trouxe
+       nada deste projeto (legado/emergencia), nunca de rotina. */
+    var arquivos = (nome || Object.keys(idx.videos).some(function(k){return idx.videos[k].eventId===evId;})) ? [] : await sbListarArquivos(pasta + "/",0,"csmm");
     (arquivos || []).forEach(function(f){
       if(!f || !f.name || f.name === "galeria.json") return;
       var m = f.name.match(/^([^_]+)_(.+)$/); if(!m) return;
@@ -7160,7 +7249,7 @@ async function galDescobrirPasta(idx,pasta,evId,tipo){
     });
   }catch(e){}
   var _proj135 = null;
-  try{ var _rp = await fetchTimeout(sbPublicUrl(pasta + "/projeto.json") + "?t=" + Date.now(), {}, 12000); if(_rp.ok) _proj135 = await _rp.json(); }catch(e){}
+  try{ _proj135 = await mk214SyncGetJson(pasta + "/projeto.json", !mk214Migrou("projeto-"+evId)); if(_proj135) mk214MarcarMigrou("projeto-"+evId); }catch(e){}
   if(_proj135 && _proj135.id === evId){ idx.eventos[evId] = _proj135; } /* v135: projeto completo do servidor */
   else if(!idx.eventos[evId] && nome){ idx.eventos[evId] = {id: evId, grupo: galGrupo(), tipoProjeto: tipo, areaPasta: mkAreaPasta(tipo), name: nome,
     client: cliente, date: data, createdAt: 0, atualizadoEm: 0, frame: null, fx: null, fxScope: null, cfg: {tipoProjeto:tipo}}; } /* v140: pasta antiga vazia/sem projeto nao vira projeto na lista */
@@ -7168,6 +7257,32 @@ async function galDescobrirPasta(idx,pasta,evId,tipo){
 async function galDescobrirServidor(){
   var idx = galIndiceVazio();
   if(galGrupo() !== "mk") return idx;
+  /* v214: descoberta no Servidor MK (documentos projeto-<id> que o
+     espelho ja grava + galeria.json sync214). Reserva so se o
+     principal nao responder ou ainda nao tiver nada (migracao). */
+  if(mk214CasaOk()){
+    try{
+      var kv = await window.MKCasa.api.kvLista("mk360-teste");
+      var docs = (kv && kv.documentos) || [], achou214 = false;
+      for(var di=0; di<docs.length; di++){
+        var d = docs[di]; if(!d || !d.chave) continue;
+        if(d.chave.indexOf("projeto-")===0){
+          var docP = await window.MKCasa.api.kvGet("mk360-teste", d.chave).catch(function(){return null;});
+          var evP = docP && (docP.dados || docP);
+          if(evP && evP.id){ idx.eventos[evP.id] = evP; achou214 = true; }
+        }else if(d.chave.indexOf("sync214:")===0 && /\/galeria\.json$/.test(d.chave)){
+          var caminhoG = d.chave.slice("sync214:".length);
+          var pastaG = caminhoG.replace(/\/galeria\.json$/,"");
+          var partesG = pastaG.split("/");
+          var evIdG = partesG[partesG.length-1];
+          var tipoG = partesG[0]==="totem" ? "totem" : "360";
+          await galDescobrirPasta(idx, pastaG, evIdG, tipoG);
+          achou214 = true;
+        }
+      }
+      if(achou214 || mk214Migrou("descoberta")){ mk214MarcarMigrou("descoberta"); return idx; }
+    }catch(e){ /* principal fora: descoberta na reserva abaixo */ }
+  }
   var _tomb = galTombstonesLocais();
   var raiz = [];
   try{ raiz = await sbListarArquivos(""); }catch(e){ return idx; }
@@ -7185,6 +7300,7 @@ async function galDescobrirServidor(){
       await galDescobrirPasta(idx,nomePasta,nomePasta,/totem/i.test(nomePasta)?"totem":"360");
     }
   }
+  mk214MarcarMigrou("descoberta");
   return idx;
 }
 /* Aplica o índice mesclado no aparelho: cria o que falta (remoto),
@@ -7262,13 +7378,13 @@ async function galAplicarIndice(idx){
       await idbPut("videos", {id: mv.id, grupo: mv.grupo || galGrupo(), eventId: mv.eventId, tipoProjeto: mkTipoDe(mv), areaPasta: mkAreaPasta(mv), sbFonte: mv.sbFonte || "", driveFileId: mv.driveFileId || "", driveLink: mv.driveLink || "", drivePastaId: mv.drivePastaId || "",
         name: mv.name, blob: null, remoto: true, fxLabel: mv.fxLabel, guest: mv.guest,
         consent: mv.consent, createdAt: mv.createdAt || Date.now(), atualizadoEm: mv.atualizadoEm || 0,
-        hostedLink: "", sbPath: mv.sbPath, sbLink: mv.sbLink, sbUploadedAt: mv.sbUploadedAt,
+        hostedLink: "", sbPath: mv.sbPath, sbLink: mv.sbLink, casaNome: mv.casaNome || "", casaUrl: mv.casaUrl || "", casaBase: mv.casaBase || "", sbUploadedAt: mv.sbUploadedAt,
         sbCreatedAt: mv.sbCreatedAt, sbTamanho: mv.sbTamanho, sbLeve: mv.sbLeve});
       mudou = true;
     } else if((mv.atualizadoEm || 0) > (lv.atualizadoEm || lv.sbUploadedAt || lv.createdAt || 0)){
       var _atualVid = await idbGet("videos", mv.id); /* v62: idem video */
       if(_atualVid && (_atualVid.atualizadoEm || 0) > (mv.atualizadoEm || 0)) continue;
-      lv.tipoProjeto=mkTipoDe(mv); lv.areaPasta=mkAreaPasta(mv); if(mv.driveLink){lv.driveLink=mv.driveLink;lv.driveFileId=mv.driveFileId||"";lv.drivePastaId=mv.drivePastaId||"";} lv.sbPath = mv.sbPath; lv.sbLink = mv.sbLink; lv.sbFonte=mv.sbFonte||lv.sbFonte||""; lv.sbUploadedAt = mv.sbUploadedAt;
+      lv.tipoProjeto=mkTipoDe(mv); lv.areaPasta=mkAreaPasta(mv); if(mv.driveLink){lv.driveLink=mv.driveLink;lv.driveFileId=mv.driveFileId||"";lv.drivePastaId=mv.drivePastaId||"";} lv.sbPath = mv.sbPath; lv.sbLink = mv.sbLink; lv.sbFonte=mv.sbFonte||lv.sbFonte||""; if(mv.casaNome){lv.casaNome=mv.casaNome;lv.casaUrl=mv.casaUrl||lv.casaUrl||"";lv.casaBase=mv.casaBase||lv.casaBase||"";} lv.sbUploadedAt = mv.sbUploadedAt;
       lv.sbCreatedAt = mv.sbCreatedAt; lv.sbTamanho = mv.sbTamanho; lv.atualizadoEm = mv.atualizadoEm;
       await idbPut("videos", lv); mudou = true;
     }
@@ -7300,8 +7416,8 @@ async function galSubirMoldurasLocais(){
     try{
       var blob = await (await fetch(ev.framePngData)).blob();
       var path = galMolduraPath(ev.id,mkTipoDe(ev));
-      await sbUploadArquivo(path, blob);
-      ev.framePng = {nome: ev.framePngNome || "moldura.png", path: path, url: sbPublicUrl(path) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size, hash: mkHashArte(ev.framePngData)}; /* v159 */
+      var _up214 = await mk214SyncUpload(path, blob);
+      ev.framePng = {nome: ev.framePngNome || "moldura.png", path: path, url: (_up214.url || mk214UrlMidia(path)) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size, hash: mkHashArte(ev.framePngData)}; /* v214 principal */
       await idbPut("events", ev);
       if(typeof v135SalvarProjetoServidor==="function"){ try{ await v135SalvarProjetoServidor(ev); }catch(e){} } /* v140: projeto.json ja nasce apontando pra moldura */
     }catch(e){}
@@ -7486,9 +7602,9 @@ async function mkSubirImagemProjeto(ev, campoData, campoMeta, caminho, nomePadra
   var _hash159 = mkHashArte(data); /* v159 */
   if(meta && meta.path === caminho && meta.hash && meta.hash === _hash159) return true; /* v159: mesma arte nao re-sobe; arte trocada sobe sempre */
   var blob = await (await fetch(data)).blob();
-  await sbUploadArquivo(caminho, blob, null, "csmm", {timeoutMs: 60000});
+  var _upImg214 = await mk214SyncUpload(caminho, blob, {timeoutMs: 60000});
   ev[campoMeta] = {nome: ev[campoMeta === "framePng" ? "framePngNome" : "totemExtraName"] || nomePadrao,
-    path: caminho, url: sbPublicUrl(caminho) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size, hash: _hash159}; /* v159 */
+    path: caminho, url: (_upImg214.url || mk214UrlMidia(caminho)) + "?v=" + (ev.atualizadoEm || Date.now()), atualizadoEm: ev.atualizadoEm || Date.now(), tamanho: blob.size, hash: _hash159}; /* v214 principal */
   return true;
 }
 async function mkSubirIndiceProjeto(ev){
@@ -7502,7 +7618,7 @@ async function mkSubirIndiceProjeto(ev){
   meta.spotifyTrack = ev.spotifyTrack || ev.music || null;
   frag.eventos[ev.id] = galMesclarRegistro(frag.eventos[ev.id], meta);
   frag.grupo = galGrupo(); frag.tipoProjeto = area; frag.aparelho = galAparelhoId(); frag.atualizadoEm = Date.now();
-  await sbUploadArquivo(path, new Blob([JSON.stringify(frag)], {type: "application/json"}), null, "csmm", {timeoutMs: 30000});
+  await mk214SyncUpload(path, new Blob([JSON.stringify(frag)], {type: "application/json"}), {timeoutMs: 30000});
   return true;
 }
 async function mkSubirGaleriaProjeto(ev){
@@ -7510,8 +7626,8 @@ async function mkSubirGaleriaProjeto(ev){
     nome: ev.name || "", cliente: ev.client || "", data: ev.date || "", cfg: ev.cfg || null,
     frame: ev.frame || null, fx: ev.fx || null, atualizadoEm: ev.atualizadoEm || 0,
     geradoEm: new Date().toISOString(), diasValidade: SB360_DIAS, videos: []};
-  await sbUploadArquivo(mkProjetoPasta(ev.id, ev) + "/galeria.json",
-    new Blob([JSON.stringify(data)], {type: "application/json"}), null, null, {timeoutMs: 30000});
+  await mk214SyncUpload(mkProjetoPasta(ev.id, ev) + "/galeria.json",
+    new Blob([JSON.stringify(data)], {type: "application/json"}), {timeoutMs: 30000});
   ev.pastaPendente = false;
   return true;
 }
@@ -7682,7 +7798,7 @@ async function sincronizarGaleriaCompartilhada(opcoes){
         Object.keys(mesclado.videos||{}).forEach(function(id){ if(mkTipoDe(mesclado.videos[id])===_areaSync) _frag.videos[id]=mesclado.videos[id]; });
         Object.keys(mesclado.excluidos||{}).forEach(function(id){ var _t=mesclado.excluidos[id]; if(!_t.tipoProjeto||_t.tipoProjeto===_areaSync) _frag.excluidos[id]=_t; });
         _frag.grupo=galGrupo(); _frag.tipoProjeto=_areaSync; _frag.aparelho=galAparelhoId(); _frag.atualizadoEm=Date.now();
-        await sbUploadArquivo(galIndicePath(_areaSync), new Blob([JSON.stringify(_frag)], {type: "application/json"}), null, "csmm");
+        await mk214SyncUpload(galIndicePath(_areaSync), new Blob([JSON.stringify(_frag)], {type: "application/json"}));
       }
     }
     if(mudou){
@@ -8459,7 +8575,13 @@ async function limparVideosExpirados(){
     var all = await idbAll("videos");
     for(var i=0;i<evs.length;i++){
       var _prefixos=[mkProjetoPasta(evs[i].id,evs[i])+"/",evs[i].id+"/"];
-      for(var _fi=0;_fi<2;_fi++){ var _fonteLimpeza=_fi===0?"csmm":"servidor";
+      /* v214: abrir o app nao lista a reserva a toa — faxina dela so
+         onde existe video local desta fonte perto de expirar. A
+         faxina do principal e da ponte/Servidor MK. */
+      var _fontesLimpeza=["csmm","servidor"].filter(function(_fl){
+        return all.some(function(v){ return v && v.eventId===evs[i].id && !v.casaNome && v.sbPath && (v.sbFonte===_fl || (!v.sbFonte && _fl==="csmm")) && ((v.sbCreatedAt?Date.parse(v.sbCreatedAt):0)||v.createdAt||0) && (Date.now()-((v.sbCreatedAt?Date.parse(v.sbCreatedAt):0)||v.createdAt)) > SB360_MS-86400000; });
+      });
+      for(var _fi=0;_fi<_fontesLimpeza.length;_fi++){ var _fonteLimpeza=_fontesLimpeza[_fi];
       for(var _pi=0;_pi<_prefixos.length;_pi++){
       var files = [];
       try{ files = await sbListarArquivos(_prefixos[_pi],0,_fonteLimpeza); }catch(e){ continue; }
@@ -11334,17 +11456,21 @@ html,body{height:100dvh;overscroll-behavior:none}
     var alt = (sbBase.indexOf("nghaaq")>=0 ? "https://pxgseazqbdsiqinrosio.supabase.co" : "https://nghaaqjnaqtnullqrcxl.supabase.co")
       + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/");
     var lista = [];
-    [_casaUrl, base, sbBase + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/"), alt]
-      .forEach(function(u){ if(u && lista.indexOf(u) < 0) lista.push(u); });
+    /* v214: QR novo/principal prova o Servidor MK primeiro; QR antigo
+       da reserva comeca por ela. Reserva so se o primeiro nao responder. */
+    var _ordem = _fonteCasa ? [_casaUrl, base, sbBase + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/"), alt]
+      : [base, sbBase + "/storage/v1/object/public/videos-360/" + partes.map(encodeURIComponent).join("/"), _casaUrl, alt];
+    _ordem.forEach(function(u){ if(u && lista.indexOf(u) < 0) lista.push(u); });
     return lista;
   }
   function _progressos167(){
     if(!videoId) return [];
-    var lista = [_casaBase + "/midia/mk360-teste/" + encodeURIComponent("progresso__" + videoId + ".json")];
+    var _principal = _casaBase + "/midia/mk360-teste/" + encodeURIComponent("progresso__" + videoId + ".json");
+    var _reserva = [];
     ["https://nghaaqjnaqtnullqrcxl.supabase.co", "https://pxgseazqbdsiqinrosio.supabase.co"].forEach(function(b){
-      lista.push(b + "/storage/v1/object/public/videos-360/_progresso/" + (_areaCliente?encodeURIComponent(_areaCliente)+"/":"") + encodeURIComponent(eventoId) + "/" + encodeURIComponent(videoId) + ".json");
+      _reserva.push(b + "/storage/v1/object/public/videos-360/_progresso/" + (_areaCliente?encodeURIComponent(_areaCliente)+"/":"") + encodeURIComponent(eventoId) + "/" + encodeURIComponent(videoId) + ".json");
     });
-    return lista;
+    return _fonteCasa ? [_principal].concat(_reserva) : _reserva.concat([_principal]); /* v214 principal primeiro */
   }
   /* v167: prova de que o arquivo existe de verdade. HEAD sozinho
      prendia a tela quando o servidor/CDN recusava HEAD (405/403):
@@ -11399,29 +11525,29 @@ html,body{height:100dvh;overscroll-behavior:none}
     if(pronto) return;
     tentativas++;
     var _liberou = false;
-    _candidatos167().forEach(function(u){
-      _provar167(u).then(function(ok){
-        if(ok && !_liberou && !pronto){ _liberou = true; base = u; ficarPronto(); }
-      });
-    });
+    /* v214: prova SEQUENCIAL — reserva nem e chamada se o principal responder */
+    (async function(){
+      var _cand = _candidatos167();
+      for(var _ci=0; _ci<_cand.length; _ci++){
+        if(pronto || _liberou) return;
+        var _ok = await _provar167(_cand[_ci]);
+        if(_ok && !_liberou && !pronto){ _liberou = true; base = _cand[_ci]; ficarPronto(); return; }
+      }
+    })();
     /* v167: progresso REAL dos dois servidores; vale o maior, e
        "pronto" de qualquer um manda liberar (antes so um era lido e
        pronto+HEAD falhando = 99% carregando infinito) */
     var progUrls = _progressos167();
-    var progresso = progUrls.length
-      ? Promise.all(progUrls.map(function(u){
-          return _fetchTimeout(u + "?t=" + Date.now(), {cache:"no-store"}, 4000)
-            .then(function(r){ return r.ok ? r.json() : null; }).catch(function(){ return null; });
-        })).then(function(js){
-          var melhor = null;
-          js.forEach(function(j){
-            if(!j || typeof j.pct !== "number") return;
-            if(j.estado === "pronto") melhor = j;
-            else if(!melhor || melhor.estado !== "pronto" && j.pct > melhor.pct) melhor = j;
-          });
-          return melhor;
-        })
-      : Promise.resolve(null);
+    /* v214: progresso SEQUENCIAL — primeiro que responder manda */
+    var progresso = (async function(){
+      for(var _pi=0; _pi<progUrls.length; _pi++){
+        try{
+          var _pr = await _fetchTimeout(progUrls[_pi] + "?t=" + Date.now(), {cache:"no-store"}, 4000);
+          if(_pr.ok){ var _pj = await _pr.json(); if(_pj && typeof _pj.pct === "number") return _pj; }
+        }catch(e){}
+      }
+      return null;
+    })();
     progresso.then(function(j){
       if(pronto || _liberou) return;
       if(j && typeof j.pct === "number"){
@@ -12753,7 +12879,7 @@ function ligar(){
   $("v90LinkBtn").onclick=function(){
     if(evId()==="geral"){ alert("Abra um evento primeiro — o link personalizado é do evento aberto, senão o cliente cai numa galeria vazia."); return; } /* v92 */
     var nome=$("v90Nome").value||"Minha festa", cor=$("v90Cor").value;
-    var url=(typeof galeriaUrl==="function"?galeriaUrl(evId()):location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"")+"galeria.html?evento="+encodeURIComponent(evId())+"&area=totem&fonte=csmm"+"&seguir=0")+"&festa="+slug(nome)+"&cor="+encodeURIComponent(cor)+"&mk=1"; /* v130 area/fonte sempre */
+    var url=(typeof galeriaUrl==="function"?galeriaUrl(evId()):location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"")+"galeria.html?evento="+encodeURIComponent(evId())+"&area=totem&fonte=casa"+"&seguir=0")+"&festa="+slug(nome)+"&cor="+encodeURIComponent(cor)+"&mk=1"; /* v130 area/fonte sempre */
     $("v90LinkOut").textContent=url;
     store("v90link_"+evId(),{nome:nome,cor:cor,url:url});
     if(navigator.clipboard)navigator.clipboard.writeText(url).catch(function(){});
@@ -13296,9 +13422,9 @@ function mk198Registrar(id,urlLonga){
     var tentar=function(salt){
       var codigo=mk198Codigo(id,salt),path="_compartilhado/tv/"+codigo+".json";
       var subir=function(){try{localStorage.setItem("mk198tv_"+id,codigo);}catch(e){}
-        if(typeof sbUploadArquivo==="function")sbUploadArquivo(path,new Blob([JSON.stringify(dados)],{type:"application/json"}),null,"csmm").catch(function(){});};
-      if(typeof sbPublicUrl!=="function"){subir();return;}
-      fetch(sbPublicUrl(path,"csmm")+"?t="+Date.now(),{cache:"no-store"}).then(function(r){return r.ok?r.json():null;}).then(function(j){
+        if(typeof mk214SyncUpload==="function")mk214SyncUpload(path,new Blob([JSON.stringify(dados)],{type:"application/json"})).catch(function(){});};
+      if(typeof mk214SyncGetJson!=="function"){subir();return;}
+      mk214SyncGetJson(path,true).then(function(j){
         if(j&&j.evento&&j.evento!==id&&salt<20)tentar(salt+1);else subir();
       }).catch(subir);
     };
@@ -13312,9 +13438,8 @@ function linkTV(){
   try{ /* v123: a TV le a MESMA area e a MESMA fonte do projeto aberto */
     var _tipo=(window.mkTipoDe?window.mkTipoDe(null):"360");
     url+="&area="+_tipo;
-    var _f=(window.mkFonteAtual?window.mkFonteAtual(null):"csmm");
-    if(_f!=="servidor")url+="&fonte=csmm";
-  }catch(e){ url+="&area=360&fonte=csmm"; }
+    url+="&fonte=casa"; /* v214 TV principal */
+  }catch(e){ url+="&area=360&fonte=casa"; }
   try{
     var salvo=JSON.parse(localStorage.getItem("v90link_"+id)||"null");
     if(salvo&&salvo.nome)url+="&festa="+encodeURIComponent(salvo.nome);
@@ -13376,7 +13501,7 @@ function build(){
   '<div class="row"><button class="btn sec" id="v95Copy">🔗 Copiar link da TV</button>'+
   '<button class="btn sec" id="v95Whats">📲 Mandar link no WhatsApp</button></div>'+
   '<p>Na TV, o QR Code da galeria fica na tela durante os vídeos: a pessoa escaneia e baixa o vídeo dela.</p>'+
-  '<p><b>Vídeo novo na TV:</b> ele é mostrado assim que o atual termina e depois a TV volta pra fila onde estava. Para a TV receber ao vivo em segundo plano, a fonte do QR precisa estar em <b>Supabase CSMM</b> (ou Supabase MK) — em Drive/Offline ela não recebe sozinha.</p>'+
+  '<p><b>Vídeo novo na TV:</b> ele é mostrado assim que o atual termina e depois a TV volta pra fila onde estava. A TV busca os vídeos no <b>Servidor MK principal</b> — em Drive/Offline ela não recebe sozinha.</p>'+
   '<p class="mut">A rotação escolhida e o modelo da TV (destaque, mosaico, neon, limpo) valem também na tela da TV pelo link.</p>'+
   '<div class="row"><button class="btn" id="v95ShareClose">Fechar</button></div>'+
   '</div>';
@@ -13426,8 +13551,8 @@ function urlGaleria(){
   var base=location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"");
   var url=base+"galeria.html?evento="+encodeURIComponent(id);
   try{ var _t2=(window.mkTipoDe?window.mkTipoDe(null):"360"); url+="&area="+_t2;
-       var _f2=(window.mkFonteAtual?window.mkFonteAtual(null):"csmm"); if(_f2!=="servidor")url+="&fonte=csmm";
-  }catch(e){ url+="&area=360&fonte=csmm"; } /* v123 */
+       url+="&fonte=casa"; /* v214 principal */
+  }catch(e){ url+="&area=360&fonte=casa"; }
   try{ url+="&seguir=0"; /* v179 total sem seguir */ }catch(e){}
   try{
     var salvo=JSON.parse(localStorage.getItem("v90link_"+id)||"null");
@@ -13523,8 +13648,8 @@ function urlGaleria(){
   var base=location.origin+location.pathname.replace(/\/teste-design\/[^/]*$/,"/").replace(/index\.html$/,"");
   var url=base+"galeria.html?evento="+encodeURIComponent(id);
   try{ var _t2=(window.mkTipoDe?window.mkTipoDe(null):"360"); url+="&area="+_t2;
-       var _f2=(window.mkFonteAtual?window.mkFonteAtual(null):"csmm"); if(_f2!=="servidor")url+="&fonte=csmm";
-  }catch(e){ url+="&area=360&fonte=csmm"; } /* v123 */
+       url+="&fonte=casa"; /* v214 principal */
+  }catch(e){ url+="&area=360&fonte=casa"; }
   try{ url+="&seguir=0"; /* v179 total sem seguir */ }catch(e){}
   try{
     var salvo=JSON.parse(localStorage.getItem("v90link_"+id)||"null");
@@ -14801,8 +14926,7 @@ function driveSyncFonteUI(){
   if(bc) bc.classList.toggle("on", f === "csmm");
   driveFonteStatus(f === "drive"
     ? "📁 QR Google Drive escolhido — ao finalizar, sobe automático pro Drive e o QR principal baixa de lá."
-    : f === "csmm" ? "☁ QR CSMM (apoio) escolhido — sobe automático e o QR principal baixa do servidor novo (5 dias)."
-    : "☁ QR Servidor MK escolhido — o QR principal baixa do servidor (5 dias). Se travar, troque para CSMM ou Google Drive.");
+    : "🖥 QR Servidor MK (principal) — sobe automático pro teu servidor e o QR baixa dele (5 dias). Reserva online só em emergência, se ele cair.");
 }
 async function driveMostrarQRPrincipal(){
   var v = await driveVideoAlvo();
@@ -14845,7 +14969,9 @@ async function driveAutoEnviar(v){
   }
 }
 function driveSetQrFonte(f){
-  try{ if(window.mkFonteSalvar) window.mkFonteSalvar((f==="drive"||f==="csmm"||f==="offline"||f==="casa")?f:"servidor",null); }catch(e){} /* v120 area aberta */
+  /* v214: reserva nao vira fonte de rotina; clique nela mantem principal */
+  if(f==="csmm"||f==="servidor") f="casa";
+  try{ if(window.mkFonteSalvar) window.mkFonteSalvar((f==="drive"||f==="offline"||f==="casa")?f:"casa",null); }catch(e){}
   driveSyncFonteUI();
   if(f === "drive"){ driveMostrarQRPrincipal(); }
   else if(typeof mostrarQRCompartilhar === "function"){ mostrarQRCompartilhar(); }
@@ -14962,14 +15088,18 @@ function $(id){return document.getElementById(id);}
 var FONTES=[["csmm","chkFonteCsmm","mk360_fonte_csmm"],["servidor","chkFonteServidor","mk360_fonte_servidor"],["drive","chkFonteDrive","mk360_fonte_drive"],["offline","chkFonteOffline","mk360_fonte_offline"],["casa","chkFonteCasa","mk360_fonte_casa"]]; /* v119 + casa 30/12 */
 function fonteAtiva(){try{return sbFonteAtual(null);}catch(e){return "csmm";}} /* v120 */
 function aplicarExclusivo(f){
+  /* v214: clicar na reserva nao troca a fonte de rotina — ela e
+     automatica, so emergencia. Principal continua mandando. */
+  if(f==="csmm"||f==="servidor") f="casa";
   FONTES.forEach(function(m){
+    if(m[0]==="csmm"||m[0]==="servidor"){ var _elR=$(m[1]); if(_elR)_elR.checked=true; try{localStorage.setItem(m[2],"1");}catch(e){} return; }
     var on=(m[0]===f), el=$(m[1]);
     if(el)el.checked=on;
     try{localStorage.setItem(m[2],on?"1":"0");}catch(e){} if(on&&window.mkFonteSalvar)window.mkFonteSalvar(f,null); /* v120 */
   });
   var bs=$("qrFonteServidor"),bd=$("qrFonteDrive"),bo=$("qrFonteOffline"),bc=$("qrFonteCsmm"),bca=$("qrFonteCasa");
-  if(bc){bc.style.display="";bc.classList.toggle("on",f==="csmm");}
-  if(bs){bs.style.display="";bs.classList.toggle("on",f==="servidor");}
+  if(bc){bc.style.display="";bc.classList.toggle("on",false);}
+  if(bs){bs.style.display="";bs.classList.toggle("on",false);}
   if(bd){bd.style.display="";bd.classList.toggle("on",f==="drive");}
   if(bo){bo.style.display="";bo.classList.toggle("on",f==="offline");}
   if(bca){bca.style.display="";bca.classList.toggle("on",f==="casa");}
@@ -14978,9 +15108,7 @@ function aplicarExclusivo(f){
   var st=$("qrFonteStatus");
   if(st)st.textContent=f==="drive"?"📁 Google Drive ativo — os outros servidores estão desativados e escondidos. Sobe automático e o QR baixa do Drive."
     :f==="offline"?"📡 Servidor local (celular/roteador) ativo — as outras ficam de reserva. QR offline: mesma rede Wi-Fi baixa sem internet."
-    :f==="casa"?"🖥 Servidor MK ativo — vídeo sobe pro teu computador e o QR do cliente baixa do Servidor MK (túnel). Configure endereço+chave no botão Servidor MK."
-    :f==="csmm"?"☁ Servidor CSMM ativo — reserva automática: Servidor MK, Google Drive e local/offline. Sobe automático e o QR baixa do servidor novo (5 dias)."
-    :"☁ Servidor normal MK ativo — reserva automática: Servidor CSMM, Google Drive e local/offline. QR baixa do servidor (5 dias).";
+    :"🖥 Servidor MK principal ativo — vídeo, foto, QR, galeria e TV saem do teu servidor. A reserva online só entra sozinha se ele cair (emergência).";
   if(window.MK360Drive&&window.MK360Drive.setQrFonte&&f!=="offline"&&f!=="casa")window.MK360Drive.setQrFonte(f);
   if(f==="drive"&&window.MK360Drive&&window.MK360Drive.mostrarQRPrincipal)window.MK360Drive.mostrarQRPrincipal();
 }
@@ -17094,7 +17222,7 @@ async function v135SalvarProjetoServidor(ev, opcoes){
   var meta=(typeof galMetaEvento==="function")?galMetaEvento(ev):null; if(!meta) return false;
   meta.spotifyTrack=ev.spotifyTrack||ev.music||null; meta.framePngNome=ev.framePngNome||"";
   var blob=new Blob([JSON.stringify(meta)],{type:"application/json"});
-  await sbUploadArquivo(mkProjetoPasta(ev.id,ev)+"/projeto.json",blob,null,"csmm",opcoes);
+  await mk214SyncUpload(mkProjetoPasta(ev.id,ev)+"/projeto.json",blob,opcoes); /* v214 principal */
   return true;
 }
 var _v135Subindo=false;
@@ -17346,8 +17474,8 @@ async function subirMoldura140(ev){
   if(!ev||!ev.framePngData) return false;
   var blob=await (await fetch(ev.framePngData)).blob();
   var path=caminhoMoldura(ev);
-  await sbUploadArquivo(path,blob,null,"csmm");
-  ev.atualizadoEm=Math.max(Date.now(),(ev.atualizadoEm||0)+1); ev.framePng={nome:ev.framePngNome||"moldura.png",path:path,url:sbPublicUrl(path)+"?v="+ev.atualizadoEm,atualizadoEm:ev.atualizadoEm,tamanho:blob.size};
+  var _up140=await mk214SyncUpload(path,blob);
+  ev.atualizadoEm=Math.max(Date.now(),(ev.atualizadoEm||0)+1); ev.framePng={nome:ev.framePngNome||"moldura.png",path:path,url:(_up140.url||mk214UrlMidia(path))+"?v="+ev.atualizadoEm,atualizadoEm:ev.atualizadoEm,tamanho:blob.size};
   if(ev.cfg&&ev.cfg.framePngRemovidoEm)delete ev.cfg.framePngRemovidoEm;
   await idbPut("events",ev);
   if(typeof v135SalvarProjetoServidor==="function")await v135SalvarProjetoServidor(ev);
@@ -17358,10 +17486,13 @@ async function subirMoldura140(ev){
 async function baixarMoldura140(ev){
   if(!ev)return false;
   var path=(ev.framePng&&ev.framePng.path)||caminhoMoldura(ev);
-  var url=(ev.framePng&&ev.framePng.url)||sbPublicUrl(path);
+  var url=(ev.framePng&&ev.framePng.url)||"";
   try{
-    var r=await fetchTimeout(url+"?t="+Date.now(),{},20000);
-    if(!r.ok)return false;
+    /* v214: principal primeiro; url antiga da reserva so se ele nao tiver */
+    var r=await fetchTimeout(mk214UrlMidia(path)+"?t="+Date.now(),{},20000).catch(function(){return null;});
+    if((!r||!r.ok)&&url) r=await fetchTimeout(url+"?t="+Date.now(),{},20000);
+    if(!r||!r.ok)return false;
+    url=mk214UrlMidia(path);
     var blob=await r.blob(); if(!blob||blob.size<100)return false;
     var data=await new Promise(function(res){var rd=new FileReader();rd.onload=function(){res(rd.result);};rd.onerror=function(){res("");};rd.readAsDataURL(blob);});
     if(!data)return false;
@@ -17379,8 +17510,8 @@ async function garantirMoldura140(id){
   /* projeto.json do servidor manda: se la tem moldura, traz */
   try{
     var pasta=mkProjetoPasta(ev.id,ev);
-    var r=await fetchTimeout(sbPublicUrl(pasta+"/projeto.json")+"?t="+Date.now(),{},12000);
-    if(r.ok){ var pj=await r.json();
+    var pj=await mk214SyncGetJson(pasta+"/projeto.json", !mk214Migrou("projeto-"+ev.id));
+    if(pj){ mk214MarcarMigrou("projeto-"+ev.id);
       if(pj&&pj.id===ev.id){
         if(pj.framePng&&!ev.framePng){ev.framePng=pj.framePng;}
         if(pj.cfg&&pj.cfg.totemEditor&&!(ev.cfg&&ev.cfg.totemEditor)){ev.cfg=Object.assign({},ev.cfg||{},{totemEditor:pj.cfg.totemEditor});}
@@ -17564,8 +17695,8 @@ async function subirMusicaArquivo(file){
     if(typeof emCriacaoEvento!=="undefined"&&emCriacaoEvento)return false;
     var ev=await idbGet("events",currentEventId); if(!ev)return false;
     var path=caminhoMusica(ev.id);
-    await sbUploadArquivo(path,file,null,"csmm");
-    ev.cfg=Object.assign({},ev.cfg||{},{musicArquivo:{nome:file.name,path:path,atualizadoEm:Date.now()}});
+    var _upMus214=await mk214SyncUpload(path,file);
+    ev.cfg=Object.assign({},ev.cfg||{},{musicArquivo:{nome:file.name,path:path,url:_upMus214.url||mk214UrlMidia(path),atualizadoEm:Date.now()}});
     ev.music=null; ev.spotifyTrack=null; ev.atualizadoEm=Date.now();
     await idbPut("events",ev);
     if(typeof v135SalvarProjetoServidor==="function")await v135SalvarProjetoServidor(ev);
@@ -17593,7 +17724,9 @@ async function baixarMusicaArquivo(ev){
     var ma=ev&&ev.cfg&&ev.cfg.musicArquivo; if(!ma||!ma.path)return false;
     if(typeof chosenTrack!=="undefined"&&chosenTrack)return false;
     if(typeof musicBlob!=="undefined"&&musicBlob&&musicBlob.name===ma.nome)return true;
-    var r=await fetchTimeout(sbPublicUrl(ma.path)+"?t="+(ma.atualizadoEm||Date.now()),{},60000);
+    /* v214: principal primeiro; caminho antigo da reserva so fallback */
+    var r=await fetchTimeout((ma.url||mk214UrlMidia(ma.path))+"?t="+(ma.atualizadoEm||Date.now()),{},60000).catch(function(){return null;});
+    if(!r||!r.ok) r=await fetchTimeout(sbPublicUrl(ma.path,"csmm")+"?t="+(ma.atualizadoEm||Date.now()),{},60000);
     if(!r.ok)return false;
     var blob=await r.blob(); if(!blob||blob.size<1000)return false;
     var file=new File([blob],ma.nome||"musica.mp3",{type:blob.type&&blob.type.indexOf("audio")===0?blob.type:"audio/mpeg"});
@@ -17640,8 +17773,8 @@ try{
         try{
           var ev=await idbGet("events",id); if(!ev)return;
           var pasta=mkProjetoPasta(ev.id,ev);
-          var r=await fetchTimeout(sbPublicUrl(pasta+"/projeto.json")+"?t="+Date.now(),{},12000);
-          if(r.ok){ var pj=await r.json();
+          var pj=await mk214SyncGetJson(pasta+"/projeto.json", !mk214Migrou("projeto-"+id));
+          if(pj){ mk214MarcarMigrou("projeto-"+id);
             if(pj&&pj.id===ev.id&&((pj.atualizadoEm||0)>(ev.atualizadoEm||0)||((pj.music||pj.spotifyTrack)&&(!ev.music||((pj.music||pj.spotifyTrack).atualizadoEm||0)>((ev.music||{}).atualizadoEm||0))))){ /* v196 musica nova do servidor entra ao abrir */
               if(pj.cfg)ev.cfg=Object.assign({},ev.cfg||{},pj.cfg);
               if(pj.music!==undefined){ev.music=pj.music;ev.spotifyTrack=pj.spotifyTrack||pj.music;}
@@ -18492,7 +18625,7 @@ function tv2Mostrar(i){
   if(!tv2.lista.length)return;
   tv2.idx=((i%tv2.lista.length)+tv2.lista.length)%tv2.lista.length;
   var v=tv2.lista[tv2.idx],main=$("mk2TVMain");
-  var url=v.blob?URL.createObjectURL(v.blob):(v.sbLink||v.casaUrl||"");
+  var url=v.blob?URL.createObjectURL(v.blob):(v.casaUrl||v.sbLink||""); /* v214 principal */
   if(main&&url){main.src=url;main.loop=tv2.lista.length<2;var p=main.play();if(p&&p.catch)p.catch(function(){});}
   atualizarQRTV();
 }
@@ -18505,8 +18638,28 @@ async function tv2BuscarRemotos(mostrarNovo){
     var pasta=(typeof mkProjetoPasta==="function")?mkProjetoPasta(currentEventId,"360"):"plataforma-360/"+currentEventId;
     var tombs={};try{tombs=JSON.parse(localStorage.getItem("mk360_galeria_excluidos")||"{}");}catch(e){}
     var achados=[];
-    for(var fi=0;fi<2;fi++){
-      var fonte=fi===0?"csmm":"servidor";
+    /* v214: TV busca no Servidor MK primeiro; reserva so se ele
+       falhar ou nao tiver nada deste projeto (legado). */
+    var _principalOk=false;
+    try{
+      var _rp=await fetchTimeout("https://servidor.mkaudiovisualoficial.com.br/api/galeria/mk360-teste?projeto="+encodeURIComponent(currentEventId),{},6000);
+      if(_rp.ok){
+        var _jp=await _rp.json();
+        if(_jp&&_jp.ok===true&&Array.isArray(_jp.videos)){
+          _principalOk=true;
+          _jp.videos.forEach(function(f){
+            if(!f||!f.nome||!/\.mp4$/i.test(f.nome))return;
+            var _nome=f.nome.split("/").pop();
+            var id=_nome.indexOf("__")>=0?_nome.split("__")[1].split("_")[0]:_nome.split("_")[0];
+            if(tombs[id])return;
+            achados.push({id:id,eventId:currentEventId,name:_nome,sbPath:"",sbFonte:"casa",casaNome:_nome,casaUrl:"https://servidor.mkaudiovisualoficial.com.br"+f.link,sbLink:"https://servidor.mkaudiovisualoficial.com.br"+f.link,createdAt:Date.parse(f.criadoEm||"")||0});
+          });
+        }
+      }
+    }catch(e){}
+    var _fontesTV=(_principalOk&&achados.length)?[]:["csmm","servidor"];
+    for(var fi=0;fi<_fontesTV.length;fi++){
+      var fonte=_fontesTV[fi];
       try{
         var files=await sbListarArquivos(pasta+"/",0,fonte);
         (files||[]).forEach(function(f){
@@ -18520,6 +18673,7 @@ async function tv2BuscarRemotos(mostrarNovo){
     achados.forEach(function(v){
       var pos=tv2.lista.findIndex(function(x){return x.id===v.id;});
       if(pos<0){tv2.lista.push(v);novos.push(v);}
+      else if(v.casaUrl&&!tv2.lista[pos].casaUrl){tv2.lista[pos].casaUrl=v.casaUrl;tv2.lista[pos].casaNome=v.casaNome;tv2.lista[pos].sbLink=v.sbLink;tv2.lista[pos].sbFonte="casa";}
       else if(!tv2.lista[pos].sbLink&&v.sbLink){tv2.lista[pos].sbLink=v.sbLink;tv2.lista[pos].sbPath=v.sbPath;}
     });
     var antes=tv2.lista.length;
@@ -19559,7 +19713,7 @@ var sec=el("div","margin:14px 0;border:2px solid #d4af37;border-radius:16px;padd
 sec.innerHTML="<h3 style='margin:0 0 6px;color:#f5c542;font-size:23px'>🗄️ Servidores</h3>"
 +"<p style='margin:0 0 12px;color:#eee;font-size:15px'>Onde os dados e vídeos ficam guardados. Pra ligar este aparelho no teu computador, toque no botão dourado e escaneie o QR de acesso.</p>"
 +"<div style='display:grid;gap:9px;font:700 15px system-ui;color:#fff'>"
-+"<div>☁ Servidor CSMM — online</div><div>☁ Servidor MK — nuvem (online)</div><div>📁 Google Drive — online</div><div>📡 Offline — mesma rede Wi-Fi</div><div>🖥 Servidor MK — seu computador</div></div>";
++"<div>🖥 Servidor MK — principal (seu computador)</div><div>☁ Reserva online — só emergência, se o principal cair</div><div>☁ MK online — reserva final</div><div>📁 Google Drive — online</div><div>📡 Offline — mesma rede Wi-Fi</div></div>";
 sec.appendChild(btn);
 /* TOPO da folha: logo depois do cabeçalho do evento, antes do menu — primeira coisa ao abrir a engrenagem (antes ficava depois do botão Pronto, no fim da rolagem) */
 var nav=alvo.querySelector(".ev-menu");
@@ -20532,7 +20686,7 @@ try{
 
 /* ---------- conferir se esta tudo certo (operador) ---------- */
 function fonteNome(f){
-  return {csmm:"☁ Servidor CSMM (online)",servidor:"☁ Servidor MK — nuvem (online)",
+  return {csmm:"☁ Reserva online (emergência)",servidor:"☁ MK online (reserva final)",
     drive:"📁 Google Drive",offline:"📡 Offline — mesma rede Wi-Fi",
     casa:"🖥 Servidor MK — seu computador"}[f]||f||"—";
 }
@@ -20638,18 +20792,17 @@ async function conferir(resEl){
       aviso("Este aparelho ainda não está ligado ao Servidor MK do computador (sem endereço/chave). Escaneie o QR de acesso no botão dourado acima.");
     }
 
-    if(ev&&typeof sbPublicUrl==="function"&&typeof mkProjetoPasta==="function"){
+    if(ev&&typeof mk214SyncGetJson==="function"&&typeof mkProjetoPasta==="function"){
       try{
-        var urlProj=sbPublicUrl(mkProjetoPasta(ev.id,ev)+"/projeto.json");
-        var rj=await fetchTempo(urlProj+"?t="+Date.now(),{},8000);
-        if(rj.ok){
-          var pj=await rj.json();
-          ok("Projeto também está no servidor online (atualizado em "+esc(quando(pj.atualizadoEm))+").");
+        var pj=await mk214SyncGetJson(mkProjetoPasta(ev.id,ev)+"/projeto.json", !mk214Migrou("projeto-"+ev.id));
+        if(pj){
+          mk214MarcarMigrou("projeto-"+ev.id);
+          ok("Projeto também está no Servidor MK principal (atualizado em "+esc(quando(pj.atualizadoEm))+").");
           var casOn=pj.cfg&&(pj.cfg.molduraCravada||pj.cfg.casamento);
           if(crav&&crav.id&&casOn&&casOn.id!==crav.id)
-            aviso("No servidor online a moldura ainda é outra; ela iguala na próxima sincronização deste aparelho.");
-        }else aviso("Não achei este projeto no servidor online ainda (pode sincronizar em instantes).");
-      }catch(e4){ aviso("Não consegui conferir o servidor online agora (internet?)."); }
+            aviso("No Servidor MK a moldura ainda é outra; ela iguala na próxima sincronização deste aparelho.");
+        }else aviso("Não achei este projeto no Servidor MK ainda (pode sincronizar em instantes).");
+      }catch(e4){ aviso("Não consegui conferir o Servidor MK agora (internet?)."); }
     }
   }catch(e){
     erro("A conferência tropeçou: "+esc(e&&e.message||e));
@@ -20691,7 +20844,7 @@ window.__mkCravada={gravar:gravarCravada,ler:lerCravada,capturar:capturarEscolha
   document.querySelectorAll("h3,p,li,label,button").forEach(function(e){var x=(e.textContent||"").trim();
    if(/^(📁 )?(QR Google Drive|Google Drive MK|Google Drive \(sobe)/.test(x))e.style.display="none";});
   var st=document.getElementById("qrFonteStatus");
-  if(st&&/Drive/i.test(st.textContent))st.textContent="Servidor MK é o principal. CSMM e Supabase MK são base de apoio para continuar se ele parar.";
+  if(st&&/Drive/i.test(st.textContent))st.textContent="Servidor MK é o principal para tudo. A reserva online só entra se ele cair — emergência.";
  }
  // bloqueia qualquer envio ao Drive vindo de codigo antigo
  function travar(){ if(window.MK360Drive){ var d=window.MK360Drive;
@@ -21309,7 +21462,7 @@ window.__mkQuadros={adicionar:adicionarQuadro,remover:removerQuadro,
    Nunca na tela limpa do cliente (body.mk138-limpo). */
 (function(){
 "use strict";
-var VERSAO_PAGINA="mk-captura-360-v213"; /* v213: qualidade top 720; trava do evento intacta */
+var VERSAO_PAGINA="mk-captura-360-v214"; /* v214: Servidor MK principal p/ tudo, reserva so emergencia; trava do evento intacta */
 var faixa=null, versaoNova=null, adiadoAte=0, conferindo=false;
 function telaCliente(){ try{ return document.body.classList.contains("mk138-limpo"); }catch(e){ return false; } }
 function montar(){
@@ -22758,14 +22911,16 @@ window.addEventListener("online",function(){ setTimeout(function(){resgatar209(f
 })();
 </script>
 <script>
-/* v209 HIBRIDO DE VERDADE (01/01/2027): tres servidores — Servidor MK
-   (computador, principal), MK nuvem (restrito/parado) e CSMM (online).
-   Fila NAO trava num so: cada item sobe em PARALELO pras fontes
-   disponiveis, a primeira que terminar libera o QR e a fila anda;
-   as outras terminam em segundo plano como espelho. Progresso do
-   cliente = maior % entre as fontes. Quando o Servidor MK voltar,
-   o que subiu so no CSMM migra de volta sozinho, nome/caminho
-   deterministicos (upsert): nao duplica e nao apaga nada. */
+/* v214 SERVIDOR MK PRINCIPAL (02/01/2027, ordem dele): "coloca o
+   nosso servidor como principal para tudo, QR Code para tudo, e
+   deixa o reserva só para reserva mesmo". Acabou o paralelo/espelho
+   da v209: upload SEQUENCIAL — Servidor MK primeiro e so ele se
+   responder (zero chamada na reserva, fila grande NAO manda pra
+   reserva). CSMM so entra se o principal falhar de verdade
+   (ping/upload) ou o aparelho ainda nao tiver a chave depois da
+   tentativa automatica; MK nuvem e a reserva final. Quando o
+   principal voltar, o que subiu na reserva migra de volta sozinho,
+   nome deterministico (upsert): nao duplica e nao apaga master. */
 (function(){
 "use strict";
 var saude209={casa:null,em:0};
@@ -22779,25 +22934,44 @@ async function casaViva209(){
     saude209={casa:ok,em:Date.now()}; return ok;
   }catch(e){ return false; }
 }
-/* corrida generica: resolve no primeiro sucesso, resto segue fundo */
-function corrida209(tarefas){
-  return new Promise(function(resolve){
-    var restantes=tarefas.length, ganhou=false;
-    if(!restantes){ resolve(null); return; }
-    tarefas.forEach(function(t){
-      Promise.resolve().then(t.fn).then(function(r){
-        if(!ganhou){ ganhou=true; resolve({fonte:t.fonte,resultado:r}); }
-      }).catch(function(){
-        if(--restantes===0&&!ganhou) resolve(null);
-      });
-    });
-  });
+/* v214 decisao pura (testavel): principal vivo = plano comeca nele;
+   reserva so depois de falha real dele. Fila grande NAO muda o plano. */
+function escolher214(estado){
+  estado=estado||{};
+  if(estado.casaViva) return ["casa","csmm","servidor"];
+  return ["csmm","servidor"]; /* principal fora/sem chave: emergencia */
 }
-window.__mk209Corrida=corrida209;
-var espelhos209={};
-function espelhoFundo209(v,promessa,aoTerminar){
-  var chave=v.id;
-  espelhos209[chave]=Promise.resolve(promessa).then(aoTerminar).catch(function(){}).then(function(){ delete espelhos209[chave]; });
+async function executar214(plano,uploaders){
+  var tentativas=[], ultimoErro=null;
+  for(var i=0;i<plano.length;i++){
+    var fonte=plano[i];
+    if(!uploaders[fonte]) continue;
+    tentativas.push(fonte);
+    try{
+      var resultado=await uploaders[fonte]();
+      return {fonte:fonte,resultado:resultado,tentativas:tentativas};
+    }catch(e){ ultimoErro=e; /* so agora a proxima fonte (reserva) entra */ }
+  }
+  throw ultimoErro||new Error("Nenhum servidor respondeu agora.");
+}
+window.__mk214={escolher:escolher214,executar:executar214};
+/* aparelho sem chave: chave automatica v170 primeiro, espera curta
+   uma vez (cache negativo 60s pra nao travar cada item da fila);
+   so se nao liberar e que a reserva entra, como emergencia. */
+var _chave214NegEm=0;
+async function esperarChave214(){
+  try{
+    if(window.MKCasa&&MKCasa.configurada&&MKCasa.configurada()) return true;
+    if(Date.now()-_chave214NegEm<60000) return false;
+    if(window.__mkChave170) window.__mkChave170();
+    var fim=Date.now()+20000;
+    while(Date.now()<fim){
+      await new Promise(function(r){setTimeout(r,1000);});
+      if(window.MKCasa&&MKCasa.configurada&&MKCasa.configurada()){ saude209={casa:null,em:0}; return true; }
+    }
+    _chave214NegEm=Date.now();
+    return false;
+  }catch(e){ return false; }
 }
 async function subir209(v,btn,opts){
   opts=opts||{}; var auto=!!opts.auto;
@@ -22821,35 +22995,34 @@ async function subir209(v,btn,opts){
       if(p>pctMax.v){ pctMax.v=p;
         try{ sbPublicarProgresso(v,p,"subindo"); }catch(e){}
         if(btn) btn.textContent="☁ Enviando... "+p+"%";
-        try{ sbSetStatus("Enviando… "+p+"% (fonte mais rápida libera o QR)"); }catch(e){}
+        try{ sbSetStatus("Enviando… "+p+"% pro Servidor MK principal"); }catch(e){}
       }
     };
+    /* v214: principal primeiro e SO ele se responder — sem paralelo,
+       sem espelho, fila grande nao aciona a reserva. */
+    if(!(window.MKCasa&&MKCasa.configurada&&MKCasa.configurada())) await esperarChave214();
     var casaOk=await casaViva209();
-    var tarefas=[
-      {fonte:"csmm",fn:function(){ return sbUploadArquivo(path,blobEnvio,prog,"csmm").then(function(){ return {fonte:"csmm"}; }); }}
-    ];
-    /* MK nuvem restrito: entra na corrida, mas nao segura ninguem —
-       vigia de 15s sem byte do sbUploadArquivo derruba ele sozinho */
-    tarefas.push({fonte:"servidor",fn:function(){ return sbUploadArquivo(path,blobEnvio,prog,"servidor").then(function(){ return {fonte:"servidor"}; }); }});
-    if(casaOk) tarefas.push({fonte:"casa",fn:function(){
-      return MKCasa.enviarVideoCliente(v,blobEnvio,prog).then(function(j){ return {fonte:"casa",casa:j}; }); }});
-    /* espelhos: todos rodam; primeiro sucesso libera */
-    var promessas=tarefas.map(function(t){
-      return {fonte:t.fonte,p:Promise.resolve().then(t.fn)};
+    var plano214=escolher214({casaViva:casaOk,fila:(typeof sbFilaGet==="function"?sbFilaGet().length:0)});
+    var vencedor=await executar214(plano214,{
+      casa:function(){
+        return MKCasa.enviarVideoCliente(v,blobEnvio,prog).then(function(j){ return {fonte:"casa",casa:j}; });
+      },
+      csmm:function(){
+        /* emergencia real: principal falhou — reserva assume e o
+           progresso do cliente passa a sair por ela */
+        window.__mk214Reserva=window.__mk214Reserva||{};
+        window.__mk214Reserva["video:"+v.id]=Date.now();
+        try{ sbPublicarProgresso(v,pctMax.v,"subindo"); }catch(e){}
+        try{ sbSetStatus("⚠ Servidor MK não respondeu — reserva de emergência assumiu pra não parar o evento."); }catch(e){}
+        return sbUploadArquivo(path,blobEnvio,prog,"csmm").then(function(){ return {fonte:"csmm"}; });
+      },
+      servidor:function(){
+        return sbUploadArquivo(path,blobEnvio,prog,"servidor").then(function(){ return {fonte:"servidor"}; });
+      }
     });
-    var vencedor=await corrida209(promessas.map(function(x){
-      return {fonte:x.fonte,fn:function(){ return x.p; }}; }));
-    if(!vencedor) throw new Error("Nenhum servidor respondeu agora.");
     var fonteUso=vencedor.fonte;
+    if(fonteUso!=="casa") saude209={casa:false,em:Date.now()};
     v.fontes209=v.fontes209||{};
-    promessas.forEach(function(x){
-      espelhoFundo209(v,x.p,async function(r){
-        var atual=await idbGet("videos",v.id); if(!atual) return;
-        atual.fontes209=atual.fontes209||{}; atual.fontes209[x.fonte]=Date.now();
-        if(r&&r.casa){ atual.casaNome=r.casa.nome; atual.casaUrl=r.casa.urlCompleta; atual.casaBase=r.casa.base; }
-        await idbPut("videos",atual);
-      });
-    });
     v.fontes209[fonteUso]=Date.now();
     if(vencedor.resultado&&vencedor.resultado.casa){
       v.casaNome=vencedor.resultado.casa.nome; v.casaUrl=vencedor.resultado.casa.urlCompleta; v.casaBase=vencedor.resultado.casa.base;
@@ -22862,7 +23035,7 @@ async function subir209(v,btn,opts){
     try{ if(typeof lastSavedVideo!=="undefined"&&lastSavedVideo&&lastSavedVideo.id===v.id) lastSavedVideo=v; }catch(e){}
     sbFilaRemove(v.id);
     try{ sbPublicarProgresso(v,100,"pronto"); sbLimparProgresso(v,20000); }catch(e){}
-    try{ sbSetStatus("✅ Enviado ("+(fonteUso==="casa"?"Servidor MK":fonteUso==="csmm"?"CSMM":"MK nuvem")+") — QR liberado; espelho pras outras fontes em segundo plano."); }catch(e){}
+    try{ sbSetStatus(fonteUso==="casa"?"✅ Enviado pro Servidor MK principal — QR liberado.":"⚠ Enviado pela reserva de emergência — QR liberado; migra pro Servidor MK sozinho quando ele voltar."); }catch(e){}
     try{ sbAtualizarGaleriaJson(v.eventId); }catch(e){}
     try{ updateSbBox(); updateEventGalleryBox(); }catch(e){}
     if(btn){ btn.disabled=false; btn.textContent=oldLabel||"☁ Enviar p/ servidor"; }
@@ -22901,9 +23074,10 @@ async function processarFila209(){
   filaRodando209=false;
   return enviados;
 }
-/* migracao de volta: MK voltou -> o que so esta no CSMM/nuvem vai
-   pro Servidor MK; e o que so esta no MK ganha copia CSMM pro QR.
-   Deterministico/upsert: nao duplica, nao apaga fonte nenhuma. */
+/* migracao de volta v214: MK voltou -> o que subiu na reserva vai
+   pro Servidor MK e o QR passa a sair dele. SEM espelho de rotina
+   principal->reserva. Deterministico/upsert: nao duplica, nao
+   apaga master nem a copia da reserva. */
 var migrando209=false;
 async function migrar209(){
   if(migrando209||typeof idbAll!=="function") return 0;
@@ -22917,16 +23091,11 @@ async function migrar209(){
       if(casaOk&&v.sbLink&&!v.casaNome){
         try{ var j=await MKCasa.enviarVideoCliente(v,copia,null);
           v.casaNome=j.nome; v.casaUrl=j.urlCompleta; v.casaBase=j.base;
-          v.fontes209=v.fontes209||{}; v.fontes209.casa=Date.now(); v.migrado209Em=Date.now();
+          v.sbFonte="casa"; v.sbLink=j.urlCompleta;
+          v.fontes209=v.fontes209||{}; v.fontes209.casa=Date.now(); v.migrado209Em=Date.now(); v.atualizadoEm=Date.now();
           await idbPut("videos",v); n++;
+          try{ sbAtualizarGaleriaJson(v.eventId); }catch(e){}
         }catch(e){ saude209={casa:false,em:Date.now()}; break; }
-      }else if(v.casaNome&&!v.sbLink){
-        try{ var path=sbPathFor(v);
-          await sbUploadArquivo(path,copia,null,"csmm");
-          v.sbPath=path; v.sbFonte="csmm"; v.sbLink=sbPublicUrl(path,"csmm");
-          v.sbUploadedAt=Date.now(); v.fontes209=v.fontes209||{}; v.fontes209.csmm=Date.now();
-          await idbPut("videos",v); n++;
-        }catch(e){}
       }
     }
   }catch(e){}
@@ -23019,14 +23188,17 @@ function candidato211(v){
 window.__mk211Candidato=candidato211;
 async function tamanhoRemoto211(v){
   try{
-    var r=await fetch(v.sbLink,{method:"HEAD",cache:"no-store"});
+    var r=await fetch(v.casaUrl||v.sbLink,{method:"HEAD",cache:"no-store"}); /* v214 principal */
     var n=parseInt(r.headers.get("content-length")||"",10);
     if(r.ok && n>0) return n;
   }catch(e){}
   return 0;
 }
 function urlsMaster211(v){
+  /* v214: resgate baixa do principal primeiro; link antigo da
+     reserva so fallback pra recuperar video legado */
   var urls=[];
+  if(v.casaUrl) urls.push(v.casaUrl);
   if(v.sbLink) urls.push(v.sbLink);
   try{ if(v.sbPath && typeof sbPublicUrl==="function"){ urls.push(sbPublicUrl(v.sbPath,"csmm")); urls.push(sbPublicUrl(v.sbPath,"servidor")); } }catch(e){}
   return urls.filter(function(u,i){ return u && urls.indexOf(u)===i; });
